@@ -92,7 +92,8 @@
     if (dt > 250) dt = STEP;
     acc += dt;
     let steps = 0;
-    while (acc >= STEP && steps < 4) { tick(); acc -= STEP; steps++; }
+    // 1 ms of slack absorbs rAF jitter, so 60/120 Hz displays step evenly (1 tick per 1 or 2 refreshes)
+    while (acc >= STEP - 1 && steps < 4) { tick(); acc -= STEP; steps++; }
     if (steps >= 4) acc = 0;
     render();
   }

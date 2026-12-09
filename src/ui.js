@@ -615,7 +615,7 @@
       // the vanquished: King Grumble on his back, Baron Gloomhorn sulking
       ctx.fillStyle = '#7a4a6a'; ctx.fillRect(0, gy, vw, vh - gy); ctx.fillStyle = '#c46a96'; ctx.fillRect(0, gy, vw, 1);
       A.draw(ctx, Math.floor(this.t / 12) % 2 ? 'king_flip' : 'king_flip2', Math.round(vw * 0.22), gy, {});
-      A.draw(ctx, 'baron_hurt', Math.round(vw * 0.8), gy, { flip: true });
+      A.draw(ctx, 'baron_kneel', Math.round(vw * 0.8), gy, { flip: true });
       J.drawJamie(ctx, Math.floor(this.t / 20) % 2 ? 'win' : 'jump', Math.round(vw / 2), gy - (Math.floor(this.t / 20) % 2 ? 0 : 6), { scarf: 'blow', t: this.t });
       if (this.t > 300 && Math.floor(this.t / 30) % 2) text(ctx, 'THE END', vw / 2, vh - 10, { align: 'center', color: '#ffe27a' });
     },
