@@ -115,12 +115,44 @@
     }
   };
 
+  // ======================= PROMPTS / TOASTS =======================
+  // wording follows the device in use: TAP on touch, the pad's own button names on a controller
+  ui.verb = () => (J.input.lastDevice === 'touch' ? 'TAP' : 'PRESS');
+  ui.prompt = (what) => {
+    const d = J.input.lastDevice;
+    if (d === 'touch') return 'TAP TO ' + what;
+    return 'PRESS ' + (d === 'pad' ? J.input.padLabel('jump') : 'JUMP') + ' TO ' + what;
+  };
+  ui.controlsLine = () => {
+    const d = J.input.lastDevice;
+    if (d === 'pad') { const P = J.input.padLabel; return 'D-PAD/STICK MOVE   ' + P('jump') + ' JUMP   ' + P('action') + '/RT ACTION   ' + P('pause') + ' PAUSE'; }
+    if (d === 'keys') return 'ARROWS MOVE   Z/SPACE JUMP   X/SHIFT ACTION   ESC PAUSE';
+    return '';
+  };
+  let toastMsg = null;
+  ui.toast = (msg) => { toastMsg = { text: msg, at: performance.now() }; };
+  ui.drawToast = (ctx) => {
+    if (!toastMsg) return;
+    const age = performance.now() - toastMsg.at;
+    if (age > 2600) { toastMsg = null; return; }
+    const a = Math.min(1, age / 150, (2600 - age) / 400);
+    const s = toastMsg.text, w = F.width(s) + 30, vw = J.view.w;
+    const x = Math.round(vw / 2 - w / 2), y = Math.round(J.view.h - 34 + (1 - Math.min(1, age / 150)) * 8);
+    ctx.globalAlpha = a;
+    panel(ctx, x, y, w, 15, 'rgba(28,16,44,0.95)', '#ffe27a');
+    // tiny controller glyph
+    ctx.fillStyle = '#ffe27a'; ctx.fillRect(x + 5, y + 5, 11, 6); ctx.fillRect(x + 4, y + 7, 13, 4);
+    ctx.fillStyle = '#2a1631'; ctx.fillRect(x + 6, y + 7, 3, 1); ctx.fillRect(x + 7, y + 6, 1, 3); ctx.fillRect(x + 13, y + 6, 1, 1); ctx.fillRect(x + 14, y + 8, 1, 1);
+    text(ctx, s, x + 20, y + 4, { color: '#fff6d8' });
+    ctx.globalAlpha = 1;
+  };
+
   // ======================= MENUS =======================
   // vertical menu: items [{label, act}] ; returns chosen index on confirm
   // Row pitch: 18 game px with a mouse/keys; on touch at least ~44 CSS px per row
   // (finger-sized), capped so a six-item menu still fits on a phone.
   const rowPitch = () => {
-    if (!J.isTouch) return 18;
+    if (!J.isTouch || J.input.lastDevice !== 'touch') return 18;
     const cssPerPx = J.view.scale / (J.view.dpr || 1);
     return Math.max(18, Math.min(Math.floor((J.view.h - 52) / 6), Math.ceil(44 / cssPerPx)));
   };
@@ -148,8 +180,9 @@
     draw(ctx, cx, y, t) {
       this.rects = [];
       const pitch = rowPitch(), ph = pitch - 4, ty = Math.round((ph - 6) / 2);
-      const label = (it, i) => (this.armed === i ? 'SURE? ' + (J.isTouch ? 'TAP' : 'PRESS') + ' AGAIN' : typeof it.label === 'function' ? it.label() : it.label);
-      const w = Math.max(...this.items.map((it, i) => Math.max(F.width(label(it, i)), F.width(typeof it.label === 'function' ? it.label() : it.label)))) + 28;
+      const name = (it) => (typeof it.label === 'function' ? it.label() : it.label);
+      const label = (it, i) => (this.armed === i ? (it.ask || name(it)) + '? ' + ui.verb() + ' AGAIN' : name(it));
+      const w = Math.max(...this.items.map((it, i) => Math.max(F.width(label(it, i)), F.width(name(it))))) + 28;
       this.items.forEach((it, i) => {
         const s = label(it, i);
         const yy = y + i * pitch;
@@ -188,15 +221,15 @@
       for (const d of this.dust) { ctx.fillStyle = d.t < 12 ? '#e8dcc8' : '#b8a898'; const s = d.t < 12 ? 3 : 2; ctx.fillRect(Math.round(d.x - d.t * 0.6), Math.round(d.y - d.t * 0.3), s, s); }
       const jx = Math.round(vw * 0.56 + Math.sin(this.t * 0.02 + 0.6) * vw * 0.02);
       const f = 'run' + (1 + Math.floor(this.t / 4) % 6);
-      J.drawJamie(ctx, f, jx, gy, {});
+      J.drawJamie(ctx, f, jx, gy, { scarf: 'blow', t: this.t });
       for (let i = 0; i < 5; i++) { // coin arc ahead of him
         const cx = jx + 26 + i * 14, cy = gy - 26 - Math.round(Math.sin((i / 4) * Math.PI) * 14);
         A.draw(ctx, 'coin' + [0, 0, 0, 1, 2, 3, 2, 1][Math.floor(this.t / 7) % 8], cx, cy, {});
       }
       // coin bobbing overhead
       ui.logo(ctx, vw / 2, Math.round(vh * 0.12), this.t, vh > 260 ? 4 : 3);
-      if (Math.floor(this.t / 30) % 2 === 0) text(ctx, J.isTouch ? 'TAP TO PLAY' : 'PRESS JUMP TO PLAY', vw / 2, Math.round(vh * 0.62), { align: 'center', color: '#fff6d8' });
-      text(ctx, J.isTouch ? 'LEFT: MOVE   RIGHT: JUMP / ACTION' : 'ARROWS MOVE  Z/SPACE JUMP  X ACTION  ESC PAUSE', vw / 2, vh - 12, { align: 'center', color: '#e8dcc8' });
+      if (Math.floor(this.t / 30) % 2 === 0) text(ctx, ui.prompt('PLAY'), vw / 2, Math.round(vh * 0.62), { align: 'center', color: '#fff6d8' });
+      text(ctx, J.input.lastDevice === 'touch' ? 'LEFT: MOVE   RIGHT: JUMP / ACTION' : ui.controlsLine(), vw / 2, vh - 12, { align: 'center', color: '#e8dcc8' });
     },
   };
 
@@ -317,7 +350,7 @@
       const moving = Math.abs(this.tok.x - this.target.x) + Math.abs(this.tok.y - this.target.y) > 0.004;
       const hop = moving ? Math.round(Math.abs(Math.sin(t * 0.3)) * 6) : Math.round(Math.abs(Math.sin(t * 0.08)) * 2);
       ctx.fillStyle = 'rgba(20,10,30,0.45)'; ctx.fillRect(tx - 5, ty - 1, 11, 2); ctx.fillRect(tx - 3, ty - 2, 7, 4);
-      J.drawJamie(ctx, moving ? (Math.floor(t / 6) % 2 ? 'run1' : 'run2') : (Math.floor(t / 90) % 6 === 5 ? 'blink' : 'idle'), tx, ty - 1 - hop, { flip: this.target.x < this.tok.x });
+      J.drawJamie(ctx, moving ? (Math.floor(t / 6) % 2 ? 'run1' : 'run2') : (Math.floor(t / 90) % 6 === 5 ? 'blink' : 'idle'), tx, ty - 1 - hop, { flip: this.target.x < this.tok.x, scarf: moving ? 'blow' : 'hang', t });
       // info panel
       const d = J.LEVELS[this.sel - 1];
       const pw = Math.min(vw - 16, 300), px = Math.round(vw / 2 - pw / 2), py = vh - 40;
@@ -445,8 +478,8 @@
       const o = J.save.opts;
       this.menu = new Menu([
         { label: 'RESUME', act: () => J.game.resume() },
-        { label: 'RESTART LEVEL', confirm: true, act: () => J.game.restartLevel() },
-        { label: 'WORLD MAP', confirm: true, act: () => J.game.go('map') },
+        { label: 'RESTART LEVEL', ask: 'RESTART', confirm: true, act: () => J.game.restartLevel() },
+        { label: 'WORLD MAP', ask: 'QUIT TO MAP', confirm: true, act: () => J.game.go('map') },
         { label: () => 'MUSIC: ' + (o.music ? 'ON' : 'OFF'), act: () => { J.audio.toggleMusic(); } },
         { label: () => 'SOUND FX: ' + (o.sfx ? 'ON' : 'OFF'), act: () => { J.audio.toggleSfx(); } },
         { label: () => 'SCREEN SHAKE: ' + (o.shake ? 'ON' : 'OFF'), act: () => { o.shake = !o.shake; J.writeSave(); } },
@@ -468,6 +501,8 @@
       const L = J.game.level;
       text(ctx, 'LEVEL ' + L.index + ' - ' + L.def.name.toUpperCase(), vw / 2, top + 20, { align: 'center', color: '#c8c0e0' });
       this.menu.draw(ctx, vw / 2, top + 34, this.t);
+      const cl = ui.controlsLine();
+      if (cl && top + 34 + this.menu.height() + 14 < vh) text(ctx, cl, vw / 2, vh - 11, { align: 'center', color: '#c8c0e0' });
     },
   };
 
@@ -520,7 +555,7 @@
       }
       if (this.shown >= this.rows.length) {
         const s = 'SCORE ' + J.session.score; text(ctx, s, vw / 2, 66 + this.rows.length * 16 + 10, { align: 'center', color: '#ffffff' });
-        if (Math.floor(this.t / 30) % 2) text(ctx, J.isTouch ? 'TAP TO CONTINUE' : 'PRESS JUMP', vw / 2, vh - 20, { align: 'center' });
+        if (Math.floor(this.t / 30) % 2) text(ctx, ui.prompt('CONTINUE'), vw / 2, vh - 20, { align: 'center' });
       }
     },
   };
@@ -538,14 +573,14 @@
       F.gradient(ctx, 'GAME OVER', Math.round(vw / 2 - F.width('GAME OVER', 4) / 2), Math.round(vh * 0.3), 4, ['#ffffff', '#ff8a8a', '#c02a3a'], OUT, 3);
       const gx = Math.round(vw / 2), gy = Math.round(vh * 0.68);
       ctx.fillStyle = '#2a1e3a'; ctx.fillRect(gx - 14, gy, 28, 2);
-      J.drawJamie(ctx, 'sad', gx, gy, { over: Math.floor(this.t / 70) % 4 === 3 ? undefined : undefined });
+      J.drawJamie(ctx, 'sad', gx, gy, { scarf: 'hang', t: this.t });
       const cy = gy - 40; // rain cloud
       ctx.fillStyle = OUT; ctx.fillRect(gx - 11, cy - 4, 22, 9); ctx.fillRect(gx - 7, cy - 7, 10, 4); ctx.fillRect(gx + 1, cy - 6, 8, 3);
       ctx.fillStyle = '#6a6a8a'; ctx.fillRect(gx - 10, cy - 3, 20, 7); ctx.fillRect(gx - 6, cy - 6, 8, 4); ctx.fillRect(gx + 2, cy - 5, 6, 3);
       ctx.fillStyle = '#8a8aa8'; ctx.fillRect(gx - 9, cy - 3, 8, 2); ctx.fillRect(gx - 5, cy - 5, 5, 2);
       ctx.fillStyle = '#4a4a6a'; ctx.fillRect(gx - 10, cy + 3, 20, 1);
       for (let i = 0; i < 4; i++) { const ry = (this.t * 1.5 + i * 7) % 26; ctx.fillStyle = '#8ee0ff'; ctx.fillRect(gx - 8 + i * 5, cy + 6 + Math.round(ry), 1, 3); }
-      if (this.t > 60 && Math.floor(this.t / 30) % 2) text(ctx, J.isTouch ? 'TAP TO CONTINUE' : 'PRESS JUMP TO CONTINUE', vw / 2, vh - 24, { align: 'center' });
+      if (this.t > 60 && Math.floor(this.t / 30) % 2) text(ctx, ui.prompt('CONTINUE'), vw / 2, vh - 24, { align: 'center' });
     },
   };
 
@@ -571,7 +606,7 @@
       ctx.fillStyle = '#7a4a6a'; ctx.fillRect(0, gy, vw, vh - gy); ctx.fillStyle = '#c46a96'; ctx.fillRect(0, gy, vw, 1);
       A.draw(ctx, Math.floor(this.t / 12) % 2 ? 'king_flip' : 'king_flip2', Math.round(vw * 0.22), gy, {});
       A.draw(ctx, 'baron_hurt', Math.round(vw * 0.8), gy, { flip: true });
-      J.drawJamie(ctx, Math.floor(this.t / 20) % 2 ? 'win' : 'jump', Math.round(vw / 2), gy - (Math.floor(this.t / 20) % 2 ? 0 : 6), {});
+      J.drawJamie(ctx, Math.floor(this.t / 20) % 2 ? 'win' : 'jump', Math.round(vw / 2), gy - (Math.floor(this.t / 20) % 2 ? 0 : 6), { scarf: 'blow', t: this.t });
       if (this.t > 300 && Math.floor(this.t / 30) % 2) text(ctx, 'THE END', vw / 2, vh - 10, { align: 'center', color: '#ffe27a' });
     },
   };

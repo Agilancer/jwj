@@ -196,6 +196,17 @@
       this.t++;
       const p = this.p;
       if (this.comp > 0) this.comp--;
+      // Walked into from the side, Jamie steps up onto the spring and is launched (big with
+      // JUMP held or buffered), so a runner is never dropped into the pit a spring guards.
+      // A mid-air bump below the top just stops at the lip.
+      if (p.ground !== this && p.state !== 'dead' && p.y + p.h > this.y + 2 && p.y < this.y + this.h && p.x + p.w > this.x + 2 && p.x < this.x + this.w - 2) {
+        if (p.onGround || (p.vy >= 0 && p.y + p.h - this.y < 10)) { p.y = this.y - p.h; p.vy = 0; p.onGround = true; p.ground = this; }
+        else {
+          const left = p.x + p.w / 2 < this.cx;
+          p.x = left ? this.x + 2 - p.w : this.x + this.w - 2;
+          if (left ? p.vx > 0 : p.vx < 0) p.vx = 0;
+        }
+      }
       if (p.onGround && p.ground === this && this.comp === 0) {
         this.comp = 14;
         const big = J.input.held.jump || p.buffer > 0; p.buffer = 0;

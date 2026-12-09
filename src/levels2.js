@@ -51,7 +51,7 @@
     // secret vine to a summit ledge with gem 3
     m.coins(151, 10, 3, -1);
     m.hidden(155, 10, 'vine');
-    m.fill(157, 3, 162, 3, 'I'); m.set(161, 2, '3'); m.set(159, 2, '+'); m.coins(158, 1, 4);
+    m.fill(157, 3, 162, 3, 'I'); m.set(161, 2, '3'); m.coins(158, 1, 4); // the vine block is this secret
     // conclusion: an icy slide down to the bell
     m.stairs(158, 2, 1, 13, 'X'); // the visible step up to the summit (no secret needed)
     m.ground(162, 170, 9);
@@ -173,7 +173,6 @@
     m.e(95, 2, 'gull'); m.e(105, 3, 'gull');
     m.coins(86, 4, 20, -1);
     m.ground(107, 120, 10);
-    m.set(108, 9, 'k');
     m.e(112, 9, 'frog'); m.e(117, 9, 'spikeback');
     m.set(114, 4, 'o'); m.set(113, 5, 'o'); m.set(115, 5, 'o'); m.hidden(114, 5, '1up'); // a coin crown around an empty middle
     // circling clouds
@@ -186,6 +185,7 @@
     m.door(145, 3, { to: 'palace', door: 0, secret: true, hidden: true });
     m.coins(143, 3, 2);
     m.door(150, 10, { hidden: true });
+    m.set(147, 10, 'k'); // second checkpoint on the shelf ground, before the long sky run
     m.e(156, 2, 'nimbo');
     // conclusion: falling clouds (keep moving!) to the bell isle
     m.e(155, 11, 'plat:fall::3');
@@ -261,7 +261,7 @@
     m.fill(158, 2, 168, 4, '.'); m.fill(161, 5, 162, 5, 'f'); m.fill(160, 9, 161, 9, 'X'); m.set(166, 4, '3'); m.set(164, 4, '+'); m.coins(163, 3, 4);
     m.set(190, 13, 'E');
     add({
-      name: 'Gear Works', short: '9 GEAR WORKS', theme: 'factory', music: 'factory', tagline: 'MIND THE MACHINERY!', secrets: 3, par: 250,
+      name: 'Gear Works', short: '9 GEAR WORKS', theme: 'factory', music: 'factory', tagline: 'MIND THE MACHINERY!', secrets: 4, par: 250,
       rooms: { main: m.room({ bgwall: 'windows' }), vault: bonusRoom('factory', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: 'heart' }) },
     });
   })();

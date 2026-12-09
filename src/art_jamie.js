@@ -443,6 +443,16 @@
     const off = { L: 0, T: q > 0 ? Math.ceil(q / 2) : Math.round(q / 2), H: q };
     const parts = [['L', lay.p.l, lay.legs], ['T', lay.p.t, lay.torso], ['H', lay.p.h, lay.head]];
     if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+    // menus and cut-scenes: a static scarf (gameplay simulates its own in player.js)
+    const f = flip ? -1 : 1, ny = Math.round(y + (lay.neckY + 1 + q) * sc);
+    if (o.scarf) {
+      const t = o.t || 0, pts = [];
+      for (let k = 0; k <= 4; k++) {
+        if (o.scarf === 'blow') pts.push([x - f * (3 + k * 3) * sc, ny + Math.round((Math.sin(t * 0.25 + k * 1.3) * Math.min(k, 2) * 0.6 + k * 0.4) * sc)]);
+        else pts.push([x - f * (3 + Math.round(k * 0.7 + Math.sin(t * 0.05) * k * 0.2)) * sc, ny + k * 2 * sc]);
+      }
+      J.drawScarfTail(ctx, pts, f, sc);
+    }
     for (const [k, nm, pos] of parts) {
       const d = A.defs[nm];
       const c = o.sil ? A.silhouette(nm, o.sil, flip) : A.get(nm, o.variant || '', flip);
@@ -453,7 +463,29 @@
       else ctx.drawImage(c, Math.round(dx), Math.round(dy), d.w * sc, d.h * sc);
     }
     lay.squash = q;
+    if (o.scarf) J.drawScarfKnotAt(ctx, x, ny, f, sc);
     if (o.alpha !== undefined) ctx.globalAlpha = 1;
     return lay;
+  };
+  const SCARF = ['#a8341c', '#ef6c27', '#ffb65c'];
+  // 2-px cloth band with a 1-px outline through the given points, forked frayed tip
+  J.drawScarfTail = (ctx, nodes, facing, sc = 1) => {
+    const pts = [], w = 2 * sc;
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const a = nodes[i], b = nodes[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+      for (let k = 0; k < n; k++) pts.push([Math.round(a[0] + (b[0] - a[0]) * (k / n)), Math.round(a[1] + (b[1] - a[1]) * (k / n)), i]);
+    }
+    ctx.fillStyle = '#2a1631';
+    for (const [x, y] of pts) ctx.fillRect(x - 1, y - 1, w + 2, w + 2);
+    for (const [x, y, i] of pts) { ctx.fillStyle = i === 0 ? SCARF[0] : SCARF[1]; ctx.fillRect(x, y, w, w); ctx.fillStyle = (i + y) % 3 === 0 ? SCARF[2] : SCARF[1]; ctx.fillRect(x, y, w, sc); }
+    const tip = pts[pts.length - 1];
+    if (tip) { const d = J.sign(tip[0] - pts[0][0]) || -facing; ctx.fillStyle = '#2a1631'; ctx.fillRect(tip[0] + d * w, tip[1] - 1, 2 * sc, 2 * sc); ctx.fillRect(tip[0] + d * w, tip[1] + w - 1, 2 * sc, 2 * sc); ctx.fillStyle = SCARF[1]; ctx.fillRect(tip[0] + d * w, tip[1], sc, sc); ctx.fillRect(tip[0] + d * w, tip[1] + w, sc, sc); }
+  };
+  J.drawScarfKnotAt = (ctx, x, ny, facing, sc = 1) => {
+    const x0 = x - 4 * sc;
+    ctx.fillStyle = '#2a1631'; ctx.fillRect(x0 - sc, ny - sc, 10 * sc, 4 * sc);
+    ctx.fillStyle = SCARF[1]; ctx.fillRect(x0, ny, 8 * sc, 2 * sc);
+    ctx.fillStyle = SCARF[2]; ctx.fillRect(x0 + sc, ny, 4 * sc, sc);
+    ctx.fillStyle = SCARF[0]; ctx.fillRect(x0 + (facing > 0 ? 0 : 6 * sc), ny, 2 * sc, 2 * sc);
   };
 })();

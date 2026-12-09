@@ -25,6 +25,7 @@
     beginPlay() {
       this.level = new J.Level(this.levelIndex, { checkpoint: this.checkpoint, secrets: this.secrets });
       this.setScene('play');
+      if (document.hidden) this.pause(); // backgrounded during the fade: come back paused
     },
     restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; this.go('intro', { index: this.levelIndex, retry: true }); },
     resume() { this.sceneName = 'play'; this.scene = playScene; document.body.classList.remove('menu'); J.audio.duck(false); J.input.clear(); },
@@ -40,6 +41,10 @@
       const L = game.level;
       if (J.input.pressed.pause && L.state !== 'win' && L.player.state !== 'dead') { game.pause(); return; }
       L.update();
+      if (J.isTouch) { // fade the touch controls while Jamie is behind them
+        const p = L.player, k = J.view.scale / (J.view.dpr || 1), dpr = J.view.dpr || 1;
+        J.input.overlap((p.x - L.cam.ix) * k + J.view.letterbox / dpr, (p.y - L.cam.iy) * k + (J.view.letterboxY || 0) / dpr, p.w * k, p.h * k);
+      }
       if (L.over === 'dead' && !game.fade) {
         J.session.lives--;
         game.checkpoint = L.checkpoint; game.secrets = Array.from(L.secretsFound);
@@ -111,6 +116,7 @@
     game.scene.draw(ctx);
     if (game.sceneName === 'play' && game.level) drawDoorIris(ctx, game.level);
     drawFade(ctx);
+    ui.drawToast(ctx);
     J.present();
   }
 

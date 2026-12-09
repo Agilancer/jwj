@@ -12,10 +12,10 @@
       let rows = def.map;
       this.w = Math.max(...rows.map((r) => r.length));
       this.baseH = rows.length;
-      // Touch screens: the thumbs cover the bottom of the view, so the camera frames the
-      // ground higher. Give it room to do that by continuing each column's bottom tile
-      // down a few rows (ground stays ground, pits stay pits, water stays water).
-      const ext = J.isTouch ? 5 : 0;
+      // Touch screens: the camera frames the ground a little higher than on desktop (the
+      // thumbs rest on the bottom corners). Give it room to do that by continuing each
+      // column's bottom tile down a few rows (ground stays ground, pits stay pits).
+      const ext = J.isTouch ? 3 : 0;
       if (ext > 0) {
         const last = rows[rows.length - 1];
         let pad = '';
@@ -190,7 +190,8 @@
       this.focus = p.facing; this.look = this.focus * J.view.w * 0.1;
       this.groundY = p.y + p.h;
       this.x = this.clampX(level, p.x + p.w / 2 - J.view.w / 2 + this.look);
-      this.y = this.clampY(level, this.groundY - J.view.h * Camera.frame());
+      this.fr = Camera.frame();
+      this.y = this.clampY(level, this.groundY - J.view.h * this.fr);
     }
     clampX(level, x) { const W = level.room.pxW; if (W <= J.view.w) return Math.round((W - J.view.w) / 2); return J.clamp(x, 0, W - J.view.w); }
     clampY(level, y) { return J.clamp(y, Math.min(0, level.room.pxH - J.view.h), Math.max(0, level.room.pxH - J.view.h)); }
@@ -212,11 +213,14 @@
       else {
         const sy = feet - this.y;
         if (sy < vh * 0.28) this.groundY = feet + vh * 0.36; // rising high: follow
-        else if (sy > vh * 0.86) this.groundY = feet;
+        else if (sy > vh * 0.88) this.groundY = feet;
         if (this.groundY === null) this.groundY = feet;
       }
       if (p.vy > 6 && !p.onGround) this.groundY = Math.max(this.groundY, feet);
-      const ty = this.groundY - vh * Camera.frame();
+      // swimming / flying: there is as much to see below as above, so centre a bit more
+      const want = p.swimming || p.flying ? 0.6 : Camera.frame();
+      this.fr = this.fr === undefined ? want : J.approach(this.fr, want, 0.004);
+      const ty = this.groundY - vh * this.fr;
       const k = p.onGround ? 0.1 : 0.14;
       this.y += (ty - this.y) * k;
       this.y = this.clampY(level, this.y);
@@ -224,7 +228,9 @@
       if (this.shakeT > 0 && J.save.opts.shake) { this.shakeT--; const a = this.shake * (this.shakeT / this.shakeDur); this.sx = Math.round((Math.random() * 2 - 1) * a); this.sy = Math.round((Math.random() * 2 - 1) * a); }
       else { this.sx = 0; this.sy = 0; }
     }
-    static frame() { return J.isTouch && !document.body.classList.contains('hide-touch') ? 0.52 : 0.64; }
+    // where the ground line sits, as a share of the view height: low in the frame, like
+    // the classics, so most of the screen is the path ahead and above Jamie
+    static frame() { return J.isTouch && !document.body.classList.contains('hide-touch') ? 0.76 : 0.8; }
     kick(amount, frames = 12) { if (amount >= this.shake * (this.shakeT / (this.shakeDur || 1))) { this.shake = amount; this.shakeT = frames; this.shakeDur = frames; } }
     get ix() { return Math.round(this.x) + this.sx; }
     get iy() { return Math.round(this.y) + this.sy; }

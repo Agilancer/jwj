@@ -281,8 +281,21 @@
       for (let i = 0; i < 5; i++) cloud(sea, 60 + i * 130 + r() * 40, 60 + r() * 50, 50 + r() * 30, ['#b8d8f4', '#e8f4ff', '#ffffff']);
       for (let y = 200; y < BH; y++) for (let x = 0; x < BW; x++) { let c = y < 202 ? '#bfe8ff' : y < 230 ? '#3aa0e0' : '#2a8ad0'; if ((x * 7 + y * 13) % 41 === 0 && y > 203) c = '#a8e4ff'; putWrap(sea, x, y, c); }
       headland(sea, 20, 120, 34, 201, 61); headland(sea, 300, 70, 20, 201, 63); headland(sea, 470, 110, 28, 201, 67);
-      const palms = mk(); for (let i = 0; i < 7; i++) { const x = i * 95 + 30; tree(palms, x, 300, 60 + (i % 3) * 14, ['#3a2a2a', '#2a8a5a'], 'palm'); }
-      mountains(palms, 320, ridge(67, 12, [3, 4]), { mid: '#f0d08a', light: '#fff0b8', edge: '#fff4c8' });
+      // palms stand on sandy islets out in the bay; the waterline sits ~100 px above the
+      // view bottom, between the sea's horizon and the foreground, at every view height
+      const palms = mk();
+      const islets = [[40, 44, 2], [235, 34, 1], [390, 50, 2], [560, 30, 1]];
+      for (const [ix, iw, np] of islets) {
+        const wl = 190, hh = 7;
+        for (let k = -iw / 2; k <= iw / 2; k++) {
+          const u = k / (iw / 2), top = Math.round(wl - hh * Math.sqrt(Math.max(0, 1 - u * u)) - (Math.abs(u) < 0.5 ? 1 : 0));
+          for (let y = top; y < wl; y++) putWrap(palms, ix + k, y, y === top ? '#fff4c8' : y < top + 2 ? (u < 0.2 ? '#fff0b8' : '#f0d08a') : y > wl - 3 ? '#c8a868' : '#f0d08a');
+          putWrap(palms, ix + k, top - 1, '#6a4a3a');
+          putWrap(palms, ix + k, wl, dith(ix + k, wl, 0.8) ? '#e8f8ff' : '#bfe8ff');          // foam
+          if (Math.abs(u) < 0.85) putWrap(palms, ix + k, wl + 1, dith(ix + k, wl + 1, 0.5) ? '#2a7ac0' : '#3aa0e0'); // reflection
+        }
+        for (let j = 0; j < np; j++) { const px = ix - iw * 0.2 + j * iw * 0.35, base = wl - hh + 1 + (j ? 1 : 0); tree(palms, Math.round(px), base, 34 + ((ix + j * 7) % 3) * 8, ['#3a2a2a', '#2a8a5a'], 'palm'); }
+      }
       return { sky, layers: [{ B: sea, f: 0.08, yf: 0.08 }, { B: palms, f: 0.3, yf: 0.25, off: 30 }], particles: 'sparkle' };
     },
     sky() {

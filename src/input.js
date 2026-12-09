@@ -26,6 +26,7 @@
       if (!keyState[b]) latch[b] = true;
       keyState[b] = true; e.preventDefault();
       input.lastDevice = 'keys';
+      document.body.classList.remove('pad');
       if (J.isTouch) document.body.classList.add('hide-touch');
     }
     if (e.code === 'KeyM' && J.audio) J.audio.toggleMusic();
@@ -101,7 +102,7 @@
   function onStart(e) {
     if (J.audio) J.audio.unlock();
     document.body.classList.add('touch');
-    document.body.classList.remove('hide-touch');
+    document.body.classList.remove('hide-touch', 'pad');
     J.isTouch = true;
     input.lastDevice = 'touch';
     for (const t of e.changedTouches) {
@@ -148,21 +149,133 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- gamepad ----------
-  let padState = {}; BTNS.forEach((b) => (padState[b] = false));
-  function pollPad() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const s = { left: false, right: false, up: false, down: false, jump: false, action: false, pause: false };
-    for (const p of pads) {
-      if (!p || !p.connected) continue;
-      const B = (i) => p.buttons[i] && p.buttons[i].pressed;
-      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
-      s.left ||= B(14) || ax < -0.4; s.right ||= B(15) || ax > 0.4;
-      s.up ||= B(12) || ay < -0.55; s.down ||= B(13) || ay > 0.55;
-      s.jump ||= B(0) || B(1); s.action ||= B(2) || B(3) || B(7) || B(5);
-      s.pause ||= B(9) || B(8);
-    }
-    BTNS.forEach((b) => { if (s[b] && !padState[b]) { latch[b] = true; input.lastDevice = 'pad'; } padState[b] = s[b]; });
+  // Works the same on desktop and phone browsers (Chrome/Edge/Firefox/Safari, including
+  // Xbox, PlayStation, Switch Pro, 8BitDo and MFi pads on iOS/Android). Standard mapping:
+  // face buttons 0-3 (0 bottom, 1 right, 2 left, 3 top), bumpers 4/5, triggers 6/7,
+  // Select 8, Start 9, d-pad 12-15, left stick axes 0/1. Pads without the standard
+  // mapping get a best guess (d-pad on resting-at-zero axes 6/7 or a hat-switch axis).
+  const padState = {}; BTNS.forEach((b) => (padState[b] = false));
+  const known = new Map(); // gamepad index -> { id, family, rest, hat, stick }
+  let activePad = -1;
+  const family = (id) => {
+    const s = (id || '').toLowerCase();
+    if (/dualsense|dualshock|playstation|sony|054c/.test(s)) return 'ps';
+    if (/pro controller|joy-con|nintendo|057e/.test(s)) return 'switch';
+    if (/xbox|xinput|microsoft|045e/.test(s)) return 'xbox';
+    return 'generic';
+  };
+  // radial dead zone with hysteresis; the angle rules match the touch d-pad
+  // (horizontal wins easily, down needs a near-vertical push so running never crouches)
+  function stickDirs(ax, ay, prev) {
+    const out = { left: false, right: false, up: false, down: false };
+    if (Math.hypot(ax, ay) < 0.24) return out;
+    const AX = Math.abs(ax), AY = Math.abs(ay);
+    const hd = ax < 0 ? 'left' : 'right';
+    if (AX > (prev[hd] ? 0.3 : 0.45) && AX > AY * 0.47) out[hd] = true;
+    if (ay < 0 && AY > (prev.up ? 0.35 : 0.5) && AY > AX * 0.75) out.up = true;
+    if (ay > 0 && AY > (prev.down ? 0.4 : 0.55) && AY > AX * 1.2) out.down = true;
+    return out;
   }
+  // 8-way hat switch reported on one axis: -1 = up, then clockwise in steps of 2/7;
+  // it idles outside [-1, 1] (only trusted once that idle value has been seen)
+  function hatDirs(v) {
+    const out = { left: false, right: false, up: false, down: false };
+    if (v === undefined || v < -1.05 || v > 1.05) return out;
+    const i = Math.round((v + 1) * 3.5) % 8;
+    out.up = i === 7 || i <= 1; out.right = i >= 1 && i <= 3; out.down = i >= 3 && i <= 5; out.left = i >= 5;
+    return out;
+  }
+  const listPads = () => { try { return navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { return []; } };
+  function padConnected(p) {
+    known.set(p.index, { id: p.id, family: family(p.id), rest: Array.from(p.axes), hat: -1, stick: { left: false, right: false, up: false, down: false } });
+    if (J.ui && J.ui.toast) J.ui.toast('CONTROLLER CONNECTED');
+  }
+  function padGone(index) {
+    known.delete(index);
+    if (index === activePad) activePad = -1;
+    BTNS.forEach((b) => (padState[b] = false));
+    if (known.size === 0 && input.lastDevice === 'pad') {
+      input.lastDevice = J.isTouch ? 'touch' : 'keys';
+      document.body.classList.remove('pad');
+      if (J.isTouch) document.body.classList.remove('hide-touch');
+      // like a console: losing the controller mid-level pauses the game
+      if (J.game && J.game.sceneName === 'play') J.game.pause();
+    }
+    if (J.ui && J.ui.toast) J.ui.toast('CONTROLLER DISCONNECTED');
+  }
+  // the events are only hints (some browsers fire them late or not at all); polling decides
+  window.addEventListener('gamepadconnected', () => {});
+  window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad && known.has(e.gamepad.index)) padGone(e.gamepad.index); });
+  function pollPad() {
+    const list = listPads();
+    const seen = new Set();
+    const s = { left: false, right: false, up: false, down: false, jump: false, action: false, pause: false };
+    let active = false;
+    for (const p of list) {
+      if (!p || p.connected === false) continue;
+      seen.add(p.index);
+      if (!known.has(p.index) || known.get(p.index).id !== p.id) padConnected(p);
+      const k = known.get(p.index);
+      const btn = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
+      const d = { left: false, right: false, up: false, down: false };
+      const st = stickDirs(p.axes[0] || 0, p.axes[1] || 0, k.stick); k.stick = st;
+      if (p.mapping === 'standard') {
+        d.up = btn(12); d.down = btn(13); d.left = btn(14); d.right = btn(15);
+      } else {
+        // d-pad as two axes that rest at zero (Firefox/Linux style)
+        if (p.axes.length >= 8 && Math.abs(k.rest[6] || 0) < 0.1 && Math.abs(k.rest[7] || 0) < 0.1) {
+          d.left = p.axes[6] < -0.5; d.right = p.axes[6] > 0.5; d.up = p.axes[7] < -0.5; d.down = p.axes[7] > 0.5;
+        }
+        // hat switch axis (Chrome/macOS style)
+        if (k.hat < 0) for (let i = 2; i < p.axes.length; i++) if (p.axes[i] > 1.05 && p.axes[i] < 1.6) { k.hat = i; break; }
+        if (k.hat >= 0) { const h = hatDirs(p.axes[k.hat]); d.left ||= h.left; d.right ||= h.right; d.up ||= h.up; d.down ||= h.down; }
+      }
+      const ps = {
+        left: d.left || st.left, right: d.right || st.right, up: d.up || st.up, down: d.down || st.down,
+        jump: btn(0) || btn(1),
+        action: btn(2) || btn(3) || btn(4) || btn(5) || btn(6) || btn(7),
+        pause: btn(9) || btn(8),
+      };
+      let any = false;
+      BTNS.forEach((b) => { if (ps[b]) { s[b] = true; any = true; } });
+      if (any) { activePad = p.index; active = true; }
+    }
+    known.forEach((v, i) => { if (!seen.has(i)) padGone(i); });
+    BTNS.forEach((b) => { if (s[b] && !padState[b]) latch[b] = true; padState[b] = s[b]; });
+    if (active && input.lastDevice !== 'pad') {
+      input.lastDevice = 'pad';
+      document.body.classList.add('pad');
+      // phone + controller: hide the on-screen controls (a tap brings them back)
+      if (J.isTouch) document.body.classList.add('hide-touch');
+    }
+  }
+  // short rumble on the pad that was used last (Chrome/Edge/Safari support dual-rumble)
+  function rumble(ms) {
+    const p = activePad >= 0 ? listPads()[activePad] : null;
+    if (!p) return;
+    const mag = Math.min(1, 0.2 + ms / 60), dur = Math.max(60, ms * 2.5);
+    try {
+      const act = p.vibrationActuator;
+      if (act && act.playEffect) { const r = act.playEffect('dual-rumble', { startDelay: 0, duration: dur, weakMagnitude: mag, strongMagnitude: mag * 0.75 }); if (r && r.catch) r.catch(() => {}); }
+      else if (p.hapticActuators && p.hapticActuators[0] && p.hapticActuators[0].pulse) p.hapticActuators[0].pulse(mag, dur);
+    } catch (e) { /* ignore */ }
+  }
+  // what the jump / action / pause buttons are called on the pad in use (for prompts)
+  input.padLabel = (what) => {
+    const f = known.has(activePad) ? known.get(activePad).family : 'generic';
+    const L = {
+      xbox: { jump: 'A', action: 'X', pause: 'START' },
+      ps: { jump: 'CROSS', action: 'SQUARE', pause: 'OPTIONS' },
+      switch: { jump: 'B', action: 'Y', pause: '+' },
+      generic: { jump: 'A', action: 'X', pause: 'START' },
+    }[f];
+    return L[what];
+  };
+  input.padCount = () => known.size;
+
+  // menus: holding a direction repeats it (after a short delay), outside gameplay only
+  const DIRS = ['left', 'right', 'up', 'down'];
+  const repT = { left: 0, right: 0, up: 0, down: 0 };
 
   input.update = () => {
     pollPad();
@@ -176,7 +289,32 @@
       input.prev[b] = h;
       latch[b] = false;
     });
+    const menus = !J.game || J.game.sceneName !== 'play';
+    DIRS.forEach((d) => {
+      if (!menus || !input.held[d]) { repT[d] = 0; return; }
+      repT[d]++;
+      if (repT[d] > 22 && (repT[d] - 22) % 7 === 0) input.pressed[d] = true;
+    });
+    // a thumb already resting on the d-pad when a level starts counts at once
+    if (!menus) touches.forEach((t) => { if (t.kind === 'none' && !t.rechecked) { t.rechecked = true; t.kind = classify({ clientX: t.x, clientY: t.y }); recompute(); } });
   };
+  // Jamie stands low in the frame, so the on-screen controls fade back whenever he
+  // (in CSS px) is behind them, e.g. at the left edge of a room under the d-pad
+  let rectsAt = -1e9, rDpad = null, rBtns = null, dimD = false, dimB = false;
+  input.overlap = (x, y, w, h) => {
+    if (!els.dpad || !J.isTouch) return;
+    const now = performance.now();
+    if (now - rectsAt > 1000) {
+      rectsAt = now; rDpad = els.dpad.getBoundingClientRect();
+      const a = els.a.getBoundingClientRect(), b = els.b.getBoundingClientRect();
+      rBtns = { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+    }
+    const hit = (r) => !!r && r.width !== 0 && x < r.right && x + w > r.left && y < r.bottom && y + h > r.top;
+    const d = hit(rDpad), bb = hit(rBtns);
+    if (d !== dimD) { dimD = d; els.dpad.classList.toggle('dim', d); }
+    if (bb !== dimB) { dimB = bb; els.a.classList.toggle('dim', bb); els.b.classList.toggle('dim', bb); }
+  };
+  window.addEventListener('resize', () => { rectsAt = -1e9; });
   input.consumeTaps = () => { const t = input.taps; input.taps = []; return t; };
   input.clear = () => { BTNS.forEach((b) => { input.pressed[b] = false; latch[b] = false; }); input.taps = []; };
   J.input = input;
@@ -199,5 +337,9 @@
     } catch (e) { fsPending = false; }
   };
   // short vibration for impacts (stomp, hurt, heavy landings) on phones
-  J.haptic = (ms) => { if (J.isTouch && input.lastDevice === 'touch' && navigator.vibrate && J.save.opts.haptics) { try { navigator.vibrate(ms); } catch (e) { /* ignore */ } } };
+  J.haptic = (ms) => {
+    if (!J.save.opts.haptics) return;
+    if (input.lastDevice === 'pad') { rumble(ms); return; }
+    if (J.isTouch && input.lastDevice === 'touch' && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* ignore */ } }
+  };
 })();

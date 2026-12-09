@@ -140,7 +140,7 @@
     slowmo: (t) => { osc('sine', t, 0.8, 900, 150, 0.15, null, { vib: 6, vibDepth: 0.05 }); },
   };
   let lastPlay = {};
-  const HAPTIC = { stomp: 12, hurt: 40, thud: 22, pound: 22, die: 60, bossHit: 30 };
+  const HAPTIC = { stomp: 12, hurt: 40, thud: 22, pound: 22, die: 60, bosshit: 30 };
   A.play = (name, opts = {}) => {
     if (HAPTIC[name] && J.haptic) J.haptic(HAPTIC[name]);
     if (!A.ready || !J.save.opts.sfx || !SFX[name]) return;
