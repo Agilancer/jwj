@@ -137,7 +137,7 @@
     if (age > 2600) { toastMsg = null; return; }
     const a = Math.min(1, age / 150, (2600 - age) / 400);
     const s = toastMsg.text, w = F.width(s) + 30, vw = J.view.w;
-    const x = Math.round(vw / 2 - w / 2), y = Math.round(J.view.h - 34 + (1 - Math.min(1, age / 150)) * 8);
+    const x = Math.round(vw / 2 - w / 2), y = Math.round(20 + (J.view.safeT || 0) - (1 - Math.min(1, age / 150)) * 8); // top centre, clear of HUD corners and map panel
     ctx.globalAlpha = a;
     panel(ctx, x, y, w, 15, 'rgba(28,16,44,0.95)', '#ffe27a');
     // tiny controller glyph
