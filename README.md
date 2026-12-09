@@ -26,9 +26,13 @@ sideways. "Add to Home Screen" gives fullscreen landscape play.
 | Action | Touch | Keyboard | Gamepad |
 |---|---|---|---|
 | Move / look up / crouch | D-pad | Arrows / WASD | D-pad / stick |
-| Jump (hold for higher) | **A** | Z / Space / K | South |
-| Power action | **B** | X / Shift / J | West |
-| Pause | ❚❚ | Esc / P | Start |
+| Jump (hold for higher) | **A** | Z / Space / K | South / East |
+| Power action | **B** | X / Shift / J | West / North / bumpers / triggers |
+| Pause | ❚❚ | Esc / P | Start / Select |
+
+Controllers (Xbox, PlayStation, Switch Pro, 8BitDo, MFi…) work in desktop and phone
+browsers. Press any button to connect. On a phone, a connected pad hides the on-screen
+controls, and a tap brings them back.
 
 Progress (unlocked levels, gems, secrets, options) is saved in `localStorage`.
 

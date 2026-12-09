@@ -70,10 +70,8 @@
     let cx = vw / 2, cy = vh / 2;
     if (game.sceneName === 'play' && game.level) { const p = game.level.player; cx = p.x + p.w / 2 - game.level.cam.ix; cy = p.y + p.h / 2 - game.level.cam.iy; }
     const R = Math.hypot(vw, vh) * (1 - k);
-    ctx.save();
     ctx.fillStyle = '#140c1c';
-    ctx.beginPath(); ctx.rect(0, 0, vw, vh); ctx.arc(cx, cy, Math.max(0, R), 0, Math.PI * 2, true); ctx.fill('evenodd');
-    ctx.restore();
+    J.pxIris(ctx, cx, cy, R);
   }
   // in-level door transition (iris on Jamie)
   function drawDoorIris(ctx, L) {
@@ -81,7 +79,7 @@
     const k = tr.t < 22 ? tr.t / 22 : 1 - (tr.t - 22) / 22;
     const p = L.player, cx = p.x + p.w / 2 - L.cam.ix, cy = p.y + p.h / 2 - L.cam.iy;
     const R = Math.hypot(J.view.w, J.view.h) * (1 - k) + 6 * (1 - k);
-    ctx.fillStyle = '#140c1c'; ctx.beginPath(); ctx.rect(0, 0, J.view.w, J.view.h); ctx.arc(cx, cy, Math.max(0, R), 0, Math.PI * 2, true); ctx.fill('evenodd');
+    ctx.fillStyle = '#140c1c'; J.pxIris(ctx, cx, cy, R);
   }
 
   // ---------- loop ----------

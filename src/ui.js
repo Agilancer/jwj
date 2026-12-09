@@ -313,13 +313,14 @@
       const unlocked = J.save.unlocked || 1;
       if (!this.isles || this.isles.width !== vw || this.isles.height !== vh) this.isles = this.buildIslands(vw, vh);
       ctx.drawImage(this.isles, 0, 0);
-      NODES.forEach((n, i) => { ui.mapProp(ctx, J.LEVELS[i].theme, Math.round(n[0] * vw), Math.round(my(n[1])), t); });
       // path
       for (let i = 0; i < NODES.length - 1; i++) {
         const a = NODES[i], b = NODES[i + 1];
         const open = i + 2 <= unlocked;
         for (let k = 0; k <= 12; k++) { const f = k / 12; const x = (a[0] + (b[0] - a[0]) * f) * vw, y = my(a[1] + (b[1] - a[1]) * f) - Math.sin(f * Math.PI) * 10; ctx.fillStyle = OUT; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); ctx.fillStyle = open ? '#fff6d8' : '#8a7a8a'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); }
       }
+      // landmarks stand over the path dots
+      NODES.forEach((n, i) => { ui.mapProp(ctx, J.LEVELS[i].theme, Math.round(n[0] * vw), Math.round(my(n[1])), t); });
       // nodes: pixel discs, padlock when locked, flag when cleared, gem pips
       const disc = (x, y, r, col) => { ctx.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy) + 0.3); ctx.fillRect(x - hw, y + dy, hw * 2 + 1, 1); } };
       NODES.forEach((n, i) => {
@@ -332,9 +333,14 @@
         disc(x, y, 6, !open ? '#6a5a6a' : cleared ? '#ffc93a' : boss ? '#ff5a4a' : '#fff6d8');
         ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x - 3, y - 4, 3, 1); ctx.fillRect(x - 4, y - 3, 1, 2);
         if (open) text(ctx, String(lvl), x, y - 3, { align: 'center', color: OUT, outline: null });
-        else { // padlock
-          ctx.fillStyle = OUT; ctx.fillRect(x - 3, y - 1, 7, 6); ctx.fillRect(x - 2, y - 5, 1, 4); ctx.fillRect(x + 2, y - 5, 1, 4); ctx.fillRect(x - 1, y - 6, 3, 1);
-          ctx.fillStyle = '#c8c0e0'; ctx.fillRect(x - 2, y, 5, 4); ctx.fillStyle = '#8a7aa8'; ctx.fillRect(x - 2, y + 3, 5, 1); ctx.fillStyle = OUT; ctx.fillRect(x, y + 1, 1, 2);
+        else { // padlock: steel shackle over a brass body with a keyhole
+          ctx.fillStyle = OUT; ctx.fillRect(x - 3, y - 6, 7, 6);
+          ctx.fillStyle = '#6a5a6a'; ctx.fillRect(x - 1, y - 4, 3, 3);
+          ctx.fillStyle = '#d8d0e8'; ctx.fillRect(x - 2, y - 5, 1, 5); ctx.fillRect(x + 2, y - 5, 1, 5); ctx.fillRect(x - 1, y - 5, 3, 1);
+          ctx.fillStyle = OUT; ctx.fillRect(x - 4, y - 1, 9, 7);
+          ctx.fillStyle = '#e8b030'; ctx.fillRect(x - 3, y, 7, 5);
+          ctx.fillStyle = '#ffe27a'; ctx.fillRect(x - 3, y, 7, 1); ctx.fillStyle = '#a8741a'; ctx.fillRect(x - 3, y + 4, 7, 1);
+          ctx.fillStyle = OUT; ctx.fillRect(x, y + 1, 1, 3);
         }
         if (cleared) { // little pennant on a pole, flapping
           const fx = x + 7, fy = y - 14, w = Math.floor(t / 12) % 2;
@@ -346,7 +352,7 @@
         if (open) for (let k = 0; k < 3; k++) { ctx.fillStyle = OUT; ctx.fillRect(x - 6 + k * 5, y + 9, 4, 4); ctx.fillStyle = g[k] ? '#8ee0ff' : '#4a3a5a'; ctx.fillRect(x - 5 + k * 5, y + 10, 2, 2); }
       });
       // token: full-size Jamie hopping between islands, with a shadow
-      const tx = Math.round(this.tok.x * vw), ty = Math.round(my(this.tok.y));
+      const tx = Math.round(this.tok.x * vw) - 13, ty = Math.round(my(this.tok.y)) + 2; // beside the disc, so its number shows
       const moving = Math.abs(this.tok.x - this.target.x) + Math.abs(this.tok.y - this.target.y) > 0.004;
       const hop = moving ? Math.round(Math.abs(Math.sin(t * 0.3)) * 6) : Math.round(Math.abs(Math.sin(t * 0.08)) * 2);
       ctx.fillStyle = 'rgba(20,10,30,0.45)'; ctx.fillRect(tx - 5, ty - 1, 11, 2); ctx.fillRect(tx - 3, ty - 2, 7, 4);
@@ -360,11 +366,15 @@
       text(ctx, 'SECRETS ' + Math.min(sec, d.secrets || 3) + '/' + (d.secrets || 3), px + 8, py + 19, { color: '#c8c0e0' });
       const g = J.save.gems[this.sel] || [0, 0, 0];
       for (let k = 0; k < 3; k++) A.draw(ctx, g[k] ? 'gem_s' : 'gem_empty', px + 100 + k * 10, py + 26, {});
-      this.playRect = { x: px + pw - 64, y: py + 8, w: 56, h: 20 };
+      // tap targets at least ~44 CSS px tall on touch (larger than the drawn buttons)
+      const mh = J.isTouch ? Math.ceil(44 / (J.view.scale / (J.view.dpr || 1))) : 16;
+      this.playRect = { x: px + pw - 70, y: Math.round(py + 17 - Math.max(22, mh) / 2), w: 68, h: Math.max(22, mh) };
       panel(ctx, px + pw - 62, py + 10, 52, 15, 'rgba(255,170,60,0.95)', '#fff6c0');
       text(ctx, 'PLAY', px + pw - 36, py + 14, { align: 'center', color: OUT, outline: '#fff6c0' });
-      this.backRect = { x: 2, y: 2, w: 40, h: 16 };
-      text(ctx, '{ TITLE', 6, 6, { color: '#fff6d8' });
+      const sl = J.view.safeL || 0;
+      this.backRect = { x: 0, y: 0, w: sl + 54, h: Math.max(18, mh) };
+      panel(ctx, sl + 3, 3, 46, 13, 'rgba(28,16,44,0.85)', '#8a7aa8');
+      text(ctx, '{ TITLE', sl + 8, 6, { color: '#fff6d8' });
       text(ctx, 'WORLD OF JAMIE', vw / 2, 6, { align: 'center', color: '#ffe27a' });
     },
   };
@@ -546,7 +556,7 @@
       ctx.fillStyle = 'rgba(16,8,28,0.72)'; ctx.fillRect(0, 0, vw, vh);
       F.gradient(ctx, 'LEVEL CLEAR!', Math.round(vw / 2 - F.width('LEVEL CLEAR!', 3) / 2), 16, 3, ['#ffffff', '#ffe27a', '#ff9a2a'], OUT, 3);
       const pw = Math.min(260, vw - 20), px = Math.round(vw / 2 - pw / 2);
-      panel(ctx, px, 50, pw, 22 + this.rows.length * 16);
+      panel(ctx, px, 50, pw, 22 + this.rows.length * 16, '#1c102c');
       for (let i = 0; i < this.shown; i++) {
         const r = this.rows[i], y = 60 + i * 16;
         text(ctx, r[0], px + 10, y, { color: '#fff6d8' });
@@ -574,7 +584,7 @@
       const gx = Math.round(vw / 2), gy = Math.round(vh * 0.68);
       ctx.fillStyle = '#2a1e3a'; ctx.fillRect(gx - 14, gy, 28, 2);
       J.drawJamie(ctx, 'sad', gx, gy, { scarf: 'hang', t: this.t });
-      const cy = gy - 40; // rain cloud
+      const cy = gy - 36; // rain cloud
       ctx.fillStyle = OUT; ctx.fillRect(gx - 11, cy - 4, 22, 9); ctx.fillRect(gx - 7, cy - 7, 10, 4); ctx.fillRect(gx + 1, cy - 6, 8, 3);
       ctx.fillStyle = '#6a6a8a'; ctx.fillRect(gx - 10, cy - 3, 20, 7); ctx.fillRect(gx - 6, cy - 6, 8, 4); ctx.fillRect(gx + 2, cy - 5, 6, 3);
       ctx.fillStyle = '#8a8aa8'; ctx.fillRect(gx - 9, cy - 3, 8, 2); ctx.fillRect(gx - 5, cy - 5, 5, 2);

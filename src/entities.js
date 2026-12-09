@@ -47,8 +47,8 @@
     collect() { this.dead = true; this.level.addCoin(this.cx, this.y); this.level.sparkle(this.cx, this.cy, 4); }
     draw(ctx, cx, cy) {
       if (this.loose && this.life - this.t < 60 && this.t % 4 < 2) return;
-      const f = Math.floor(this.level.t / 7) % 8; // every coin spins in step, so rows read as one shape
-      const fr = [0, 0, 0, 1, 2, 3, 2, 1][f];
+      const f = Math.floor(this.level.t / 6) % 10; // every coin spins in step, so rows read as one shape
+      const fr = [0, 0, 0, 0, 0, 1, 2, 3, 2, 1][f]; // the full face shows half the time
       this.spr(ctx, 'coin' + fr, cx, cy);
     }
   }
@@ -604,6 +604,7 @@
   function stompBounce(p, L, x, y) {
     const held = J.input.held.jump;
     p.vy = held ? -J.PHYS.STOMP_HELD : -J.PHYS.STOMP; p.jumpHeld = held; p.onGround = false; p.airJumps = 0; p.canDash = true;
+    p.stompGrace = held ? 0 : 10;
     p.poundT = 0;
     p.stompChain = (p.stompChain || 0) + 1;
     const table = [100, 200, 400, 800, 1000, 2000, 4000, 8000];

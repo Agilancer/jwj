@@ -98,10 +98,19 @@
       for (let k = -1; k < 7; k++) { putWrap(B, cx + k, base - h, out); putWrap(B, cx + k, base - h + 1, k < 2 ? lit : mid); }
       for (let k = -1; k < 7; k++) putWrap(B, cx + k, base, out);
     };
-    const n = 3 + Math.floor(r() * 2);
-    for (let i = 0; i < n; i++) col(x + i * 14, 22 + Math.floor(r() * 16) - (i % 2) * 8, i % 2 === 1);
-    // arch over the first pair
-    for (let a = 0; a <= 16; a++) { const t = a / 16 * Math.PI, ax = x + 3 + 14 * (1 - Math.cos(t)) / 2 * 1, ay = base - 30 - Math.sin(t) * 6; for (let k = 0; k < 3; k++) putWrap(B, ax + k * 0.3, ay - k, k === 0 ? dk : mid); }
+    const n = 3 + Math.floor(r() * 2), hs = [];
+    for (let i = 0; i < n; i++) { const h = 22 + Math.floor(r() * 16) - (i % 2) * 8; hs.push(h); col(x + i * 14, h, i % 2 === 1); }
+    // a broken arch springs from the first column toward the second and ends in a jagged break
+    {
+      const cx = x + 10, cy = base - hs[0] - 1, RX = 11, RY = 10, rx = 6, ry = 5;
+      for (let py = cy - RY; py <= cy; py++) for (let px = cx - RX; px <= cx + RX; px++) {
+        const dx = px - cx, dy = py - cy;
+        const o = (dx * dx) / (RX * RX) + (dy * dy) / (RY * RY), iN = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
+        if (o > 1 || iN < 1) continue;
+        if (dx > 1 + ((py * 7) % 3)) continue; // the right half has fallen
+        putWrap(B, px, py, o > 0.8 ? out : iN < 1.4 ? dk : dx < -5 ? lit : mid);
+      }
+    }
     // fallen blocks
     for (let i = 0; i < 3; i++) { const bx = x + n * 14 + 2 + i * 7, bw = 5 + (i % 2) * 2; for (let y = 0; y < 3 + (i % 2); y++) for (let k = 0; k < bw; k++) putWrap(B, bx + k, base - y, y === 3 || k === 0 ? out : k < 2 ? lit : mid); }
   }
@@ -279,7 +288,7 @@
       sun(sky, 120, 50, 15, '#fffbe0', ['#fff0b0', '#c8ecff']);
       const sea = mk(); const r = J.rng(8);
       for (let i = 0; i < 5; i++) cloud(sea, 60 + i * 130 + r() * 40, 60 + r() * 50, 50 + r() * 30, ['#b8d8f4', '#e8f4ff', '#ffffff']);
-      for (let y = 200; y < BH; y++) for (let x = 0; x < BW; x++) { let c = y < 202 ? '#bfe8ff' : y < 230 ? '#3aa0e0' : '#2a8ad0'; if ((x * 7 + y * 13) % 41 === 0 && y > 203) c = '#a8e4ff'; putWrap(sea, x, y, c); }
+      for (let y = 200; y < BH; y++) for (let x = 0; x < BW; x++) { let c = y < 202 ? '#bfe8ff' : y < 222 ? '#3aa0e0' : y >= 238 ? '#2a8ad0' : dith(x, y, (y - 222) / 16) ? '#2a8ad0' : '#3aa0e0'; if ((x * 7 + y * 13) % 41 === 0 && y > 203) c = '#a8e4ff'; putWrap(sea, x, y, c); }
       headland(sea, 20, 120, 34, 201, 61); headland(sea, 300, 70, 20, 201, 63); headland(sea, 470, 110, 28, 201, 67);
       // palms stand on sandy islets out in the bay; the waterline sits ~100 px above the
       // view bottom, between the sea's horizon and the foreground, at every view height

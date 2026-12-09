@@ -225,14 +225,15 @@
   }
   A.toggleMusic = () => {
     J.save.opts.music = !J.save.opts.music; J.writeSave();
-    if (musicBus) musicBus.gain.value = J.save.opts.music ? 0.42 : 0;
+    if (musicBus) musicBus.gain.value = J.save.opts.music ? 0.42 * (ducked ? 0.3 : 1) : 0;
   };
   A.toggleSfx = () => {
     J.save.opts.sfx = !J.save.opts.sfx; J.writeSave();
     if (sfxBus) sfxBus.gain.value = J.save.opts.sfx ? 0.7 : 0;
   };
   // duck(true) lowers the music (pause menu), duck(false) restores it
-  A.duck = (v) => { if (musicBus) { const base = J.save.opts.music ? 0.42 : 0; musicBus.gain.setTargetAtTime(v ? base * 0.3 : base, ctx.currentTime, 0.05); } };
+  let ducked = false;
+  A.duck = (v) => { ducked = !!v; if (musicBus) { const base = J.save.opts.music ? 0.42 : 0; musicBus.gain.setTargetAtTime(v ? base * 0.3 : base, ctx.currentTime, 0.05); } };
   // stop all sound while the page is hidden; resume on the next gesture
   A.suspend = () => { if (ctx && ctx.state === 'running') ctx.suspend(); };
 

@@ -252,7 +252,7 @@
         if (x < -20 || y < -20 || x > J.view.w + 20 || y > J.view.h + 20) continue;
         const k = 1 - p.t / p.life;
         if (p.type === 'sprite') { J.art.draw(ctx, p.sprite, x, y, { alpha: p.fade ? k : 1 }); continue; }
-        if (p.type === 'ring') { ctx.strokeStyle = p.color; ctx.globalAlpha = k; ctx.lineWidth = 1; const r = p.r0 + (p.r1 - p.r0) * (p.t / p.life); ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; continue; }
+        if (p.type === 'ring') { ctx.fillStyle = p.color; ctx.globalAlpha = k; J.pxRing(ctx, x, y, p.r0 + (p.r1 - p.r0) * (p.t / p.life)); ctx.globalAlpha = 1; continue; }
         if (p.type === 'text') { // dark backing strip keeps pop-up words legible on any background
           const ty = y - Math.round(p.t * 0.4), tw = J.font.width(p.text);
           if (p.text.length > 4) { ctx.fillStyle = 'rgba(20,10,30,0.55)'; ctx.fillRect(x - Math.ceil(tw / 2) - 3, ty - 2, tw + 6, 10); }
@@ -591,7 +591,8 @@
         const x = ((i * 160 - this.cam.x * 0.2) % (J.view.w + 200) + J.view.w + 200) % (J.view.w + 200) - 100;
         ctx.globalAlpha = 0.05 + 0.02 * Math.sin(this.t * 0.02 + i);
         ctx.fillStyle = '#fff6c0';
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 40, 0); ctx.lineTo(x + 140, J.view.h); ctx.lineTo(x + 80, J.view.h); ctx.closePath(); ctx.fill();
+        const vh = J.view.h; // slanted beam drawn in whole-pixel row spans (no soft edges)
+        for (let y = 0; y < vh; y++) { const f = y / vh, l = Math.round(x + 80 * f), r = Math.round(x + 40 + 100 * f); ctx.fillRect(l, y, r - l, 1); }
       }
       ctx.restore();
     }

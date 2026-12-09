@@ -12,6 +12,34 @@ J.params = new URLSearchParams(location.search);
 J.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 J.lerp = (a, b, t) => a + (b - a) * t;
 J.sign = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+// pixel-exact circles (no anti-aliased edges on the low-res canvas)
+J.pxRing = (ctx, cx, cy, r) => {
+  cx = Math.round(cx); cy = Math.round(cy); r = Math.round(r);
+  if (r <= 0) { ctx.fillRect(cx, cy, 1, 1); return; }
+  let x = r, y = 0, err = 1 - r;
+  while (x >= y) {
+    ctx.fillRect(cx + x, cy + y, 1, 1); ctx.fillRect(cx - x, cy + y, 1, 1); ctx.fillRect(cx + x, cy - y, 1, 1); ctx.fillRect(cx - x, cy - y, 1, 1);
+    if (x !== y) { ctx.fillRect(cx + y, cy + x, 1, 1); ctx.fillRect(cx - y, cy + x, 1, 1); ctx.fillRect(cx + y, cy - x, 1, 1); ctx.fillRect(cx - y, cy - x, 1, 1); }
+    y++;
+    if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
+  }
+};
+J.pxDisc = (ctx, cx, cy, r) => {
+  cx = Math.round(cx); cy = Math.round(cy); r = Math.round(r);
+  for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy) + 0.5); ctx.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); }
+};
+// everything outside a circle of radius R (iris wipes), in row spans
+J.pxIris = (ctx, cx, cy, R) => {
+  const vw = J.view.w, vh = J.view.h; cx = Math.round(cx); cy = Math.round(cy); R = Math.max(0, R);
+  const top = Math.max(0, Math.min(vh, Math.ceil(cy - R))), bot = Math.max(0, Math.min(vh, Math.floor(cy + R) + 1));
+  if (top > 0) ctx.fillRect(0, 0, vw, top);
+  if (bot < vh) ctx.fillRect(0, bot, vw, vh - bot);
+  for (let y = top; y < bot; y++) {
+    const dy = y + 0.5 - cy, hw = Math.round(Math.sqrt(Math.max(0, R * R - dy * dy)));
+    if (cx - hw > 0) ctx.fillRect(0, y, cx - hw, 1);
+    if (cx + hw < vw) ctx.fillRect(cx + hw, y, vw - (cx + hw), 1);
+  }
+};
 J.approach = (v, target, amt) => (v < target ? Math.min(v + amt, target) : Math.max(v - amt, target));
 J.ease = {
   outQuad: (t) => 1 - (1 - t) * (1 - t),
