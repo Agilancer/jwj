@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>sheet</title>
+<style>body{margin:0;background:#6b7a8f;font:10px monospace;color:#fff} canvas{image-rendering:pixelated}</style></head>
+<body><canvas id="game" style="display:none"></canvas><div id="touch"></div><div id="dpad"></div><div id="btnA"></div><div id="btnB"></div><div id="btnPause"></div>
+<canvas id="out"></canvas>
+<script src="../src/core.js"></script>
+<script src="../src/font.js"></script>
+<script src="../src/art.js"></script>
+<script src="../src/art_jamie.js"></script>
+<script src="../src/art_things.js"></script>
+<script src="../src/art_enemies_a.js"></script>
+<script src="../src/art_enemies_b.js"></script>
+<script src="../src/art_bosses.js"></script>
+<script>
+  (function(){ if (window.EXTRA) {} })();
+</script>
+<script>
+const q = new URLSearchParams(location.search);
+const filt = q.get('f') || '';
+const SC = +(q.get('s') || 6);
+const extra = (q.get('x') || '').split(',').filter(Boolean);
+function go(){
+  const names = Object.keys(J.art.defs).filter(n => n.includes(filt) || !filt);
+  const out = document.getElementById('out'); const W = +(q.get('w')||1800);
+  let x = 8, y = 16, rowH = 0; const pos = [];
+  for (const n of names) { const d = J.art.defs[n]; const w = d.w*SC, h = d.h*SC; if (x + w > W) { x = 8; y += rowH + 22; rowH = 0; } pos.push([n,x,y]); x += w + 14; rowH = Math.max(rowH, h); }
+  out.width = W; out.height = y + rowH + 30;
+  const c = out.getContext('2d'); c.imageSmoothingEnabled = false;
+  c.fillStyle = q.get('bg') || '#7d8ca3'; c.fillRect(0,0,out.width,out.height);
+  for (const [n,px,py] of pos) { const d = J.art.defs[n]; const cv = J.art.get(n, q.get('v')||''); c.drawImage(cv, px, py, d.w*SC, d.h*SC); c.fillStyle='#fff'; c.fillText(n + ' ' + d.w + 'x' + d.h, px, py - 4);
+    const bad = d.rows.some(r => r.length !== d.w); if (bad) { c.fillStyle='#f00'; c.fillText('ROW WIDTHS!', px, py + d.h*SC + 10); }
+  }
+  document.title = 'ready';
+}
+window.addEventListener('load', go);
+</script></body></html>

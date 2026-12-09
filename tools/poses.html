@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#7d8ca3} canvas{image-rendering:pixelated}</style></head>
+<body><canvas id="game" style="display:none"></canvas><canvas id="out"></canvas>
+<script src="../src/core.js"></script><script src="../src/font.js"></script><script src="../src/art.js"></script><script src="../src/art_jamie.js"></script>
+<script>
+const q = new URLSearchParams(location.search); const SC = +(q.get('s')||8); const v = q.get('v')||'';
+const names = Object.keys(J.JAMIE_POSES);
+const out = document.getElementById('out'); const per = 9; const cw = 26, ch = 36;
+out.width = per*cw*SC; out.height = Math.ceil(names.length/per)*ch*SC + 10;
+const c = out.getContext('2d'); c.imageSmoothingEnabled = false;
+const low = J.makeCanvas(per*cw, Math.ceil(names.length/per)*ch);
+low.ctx.fillStyle = q.get('bg')||'#8fd0ff'; low.ctx.fillRect(0,0,low.width,low.height);
+names.forEach((n,i)=>{ const x = (i%per)*cw + 13, y = Math.floor(i/per)*ch + 32; low.ctx.fillStyle='#5b8a3a'; low.ctx.fillRect(x-12,y,24,4); J.drawJamie(low.ctx, n, x, y, {variant: v, flip: q.get('flip')==='1'}); J.font.draw(low.ctx, n.slice(0,4), x-11, y+ -32 + 0, {color:'#234', scale:1}); });
+c.drawImage(low,0,0,low.width*SC,low.height*SC);
+</script></body></html>
