@@ -8,8 +8,9 @@
 
   // def(name, palette, grid, opts) ; palette maps char -> '#rrggbb' ('.' and ' ' are transparent)
   art.def = (name, pal, grid, opts = {}) => {
-    const rows = rowsOf(grid);
+    let rows = rowsOf(grid);
     const w = Math.max(...rows.map((r) => r.length));
+    rows = rows.map((r) => r.padEnd(w, '.'));
     art.defs[name] = { name, pal, rows, w, h: rows.length, ax: opts.ax ?? 0, ay: opts.ay ?? 0 };
     return art.defs[name];
   };

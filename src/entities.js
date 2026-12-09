@@ -47,7 +47,7 @@
     collect() { this.dead = true; this.level.addCoin(this.cx, this.y); this.level.sparkle(this.cx, this.cy, 4); }
     draw(ctx, cx, cy) {
       if (this.loose && this.life - this.t < 60 && this.t % 4 < 2) return;
-      const f = Math.floor(this.level.t / 7 + this.phase) % 8;
+      const f = Math.floor(this.level.t / 7) % 8; // every coin spins in step, so rows read as one shape
       const fr = [0, 0, 0, 1, 2, 3, 2, 1][f];
       this.spr(ctx, 'coin' + fr, cx, cy);
     }
@@ -146,15 +146,27 @@
     update() {
       this.t++;
       const L = this.level, p = this.p;
-      if (!this.rung && playerAlive(p) && p.x + p.w > this.x - 2 && p.x < this.x + this.w + 2 && p.y < this.y + this.h && p.y + p.h > this.y) {
+      // anything that passes the pole counts, even a leap clean over the bell (it rings at full height)
+      if (!this.rung && playerAlive(p) && p.x + p.w > this.x - 2 && p.x < this.x + this.w + 2 && p.y < this.y + this.h) {
         this.rung = true; this.swing = 1;
+        // Bell chime: the strike height (feet on the pole, 0 = base, 1 = bell) sets the score on a
+        // continuous curve (every pixel of height counts); crossing 30% / 60% / 90% adds a chime.
         const frac = J.clamp(1 - (p.y + p.h - this.y) / this.h, 0, 1);
-        const pts = [100, 400, 800, 2000, 5000][Math.min(4, Math.floor(frac * 5))];
+        this.chimes = 1 + (frac >= 0.3) + (frac >= 0.6) + (frac >= 0.9);
+        this.power = 0.35 + frac * 0.65;
+        const pts = Math.round((50 + 2950 * frac * frac) / 10) * 10 + (this.chimes - 1) * 250;
         L.popScore(this.cx, p.y - 8, pts, '#ffe27a');
-        if (frac > 0.92) { J.session.lives++; L.popText(this.cx, p.y - 24, '1UP', '#9be466'); }
+        L.popText(this.cx, p.y - 24, ['DING', 'DING-DONG', 'DING-DONG-DING', 'GRAND CHIME!'][this.chimes - 1], this.chimes === 4 ? '#8ee0ff' : '#ffffff');
         L.win(this);
       }
-      if (this.swing) this.swing++;
+      if (this.swing) {
+        this.swing++;
+        // the extra chimes ring out one after another
+        if (this.chimes > 1 && this.swing % 18 === 0 && this.swing / 18 < this.chimes) {
+          J.audio.play('bell');
+          this.level.particles.add({ type: 'ring', x: this.x + 17, y: this.y + 16, r0: 3, r1: 14 + this.swing / 4, life: 16, color: '#ffe27a' });
+        }
+      }
     }
     draw(ctx, cx, cy) {
       const X = Math.round(this.x - cx), Y = Math.round(this.y - cy);
@@ -170,7 +182,7 @@
       // top knob + arm + bell
       ctx.fillStyle = '#2a1631'; ctx.fillRect(X - 1, Y + 1, 6, 6); ctx.fillStyle = '#ffc93a'; ctx.fillRect(X, Y + 2, 4, 4); ctx.fillStyle = '#fff0a0'; ctx.fillRect(X, Y + 2, 2, 1);
       ctx.fillStyle = '#2a1631'; ctx.fillRect(X + 4, Y + 6, 16, 3); ctx.fillStyle = '#8a4a12'; ctx.fillRect(X + 4, Y + 7, 15, 1);
-      const a = this.swing ? Math.sin(this.swing * 0.3) * 0.5 * Math.max(0, 1 - this.swing / 160) : Math.sin(this.level.t * 0.05) * 0.06;
+      const a = this.swing ? Math.sin(this.swing * 0.3) * 0.5 * (this.power || 1) * Math.max(0, 1 - this.swing / 160) : Math.sin(this.level.t * 0.05) * 0.06;
       ctx.save(); ctx.translate(X + 17, Y + 9); ctx.rotate(a);
       A.draw(ctx, 'goalbell', 0, 0, {});
       ctx.restore();
@@ -283,10 +295,18 @@
       const p = this.p;
       this.near = playerAlive(p) && p.state === 'normal' && p.onGround && Math.abs(p.cx - this.cx) < 9 && Math.abs(p.bottom - (this.y + this.h)) < 4;
       if (this.near && J.input.pressed.up && this.d.to) this.level.useDoor(this);
+      if (this.d.hidden) {
+        // hidden doors shimmer into view only when Jamie is right beside them
+        const dd = playerAlive(p) ? Math.hypot(p.cx - this.cx, p.bottom - (this.y + this.h)) : 999;
+        this.reveal = J.clamp(1 - (dd - 20) / 36, 0, 1);
+        if (this.reveal > 0 && this.reveal < 1 && this.t % 6 === 0) this.level.particles.add({ type: 'sprite', sprite: 'spark1', x: this.x + J.rr(2, 14), y: this.y + J.rr(2, 30), life: 16, fade: true });
+      }
     }
     draw(ctx, cx, cy) {
-      if (this.d.hidden) return;
-      this.spr(ctx, 'door', cx, cy);
+      if (this.d.hidden) {
+        if (!this.reveal) return;
+        ctx.globalAlpha = this.reveal; this.spr(ctx, 'door', cx, cy); ctx.globalAlpha = 1;
+      } else this.spr(ctx, 'door', cx, cy);
       if (this.near && this.d.to) { const k = Math.floor(this.level.t / 15) % 2; J.font.draw(ctx, '^', Math.round(this.cx - cx), Math.round(this.y - cy - 10 - k), { color: '#ffffff', outline: '#2a1631', align: 'center' }); }
     }
   }
@@ -685,6 +705,8 @@
     draw(ctx, cx, cy) {
       if (this.flatT > 0) { if (this.flat) this.spr(ctx, this.flat, cx, cy, { flip: this.dir < 0 }); return; }
       const st = this.stunT > 0 ? { oy: 0 } : {};
+      // two-frame walkers get a four-beat cycle: contact, lift, contact, lift (1 px bob between poses)
+      if (!this.stunT && this.gravity && this.onGround && this.frames.length === 2 && Math.abs(this.vx) > 0.05 && !this.noBob) st.oy = Math.floor(this.t / Math.max(2, this.animRate / 2)) % 2 ? -1 : 0;
       this.drawFrame(ctx, cx, cy, this.frameName(), st);
     }
   }
@@ -1131,6 +1153,21 @@
     }
     hit(k, s) { if (k === 'star' || k === 'mega') return 'block'; void s; return 'block'; }
     frameName() { return this.mode === 0 ? (Math.abs(this.p.cx - this.cx) < 70 ? 'thud_angry' : 'thud_idle') : 'thud_angry'; }
+    draw(ctx, cx, cy) {
+      // piston rod up to the ceiling the press hangs from
+      const L = this.level;
+      if (this.rodTop === undefined) { let ty = Math.floor(this.homeY / TS) - 1; while (ty > 0 && !SOLID.has(L.room.tileAt(Math.floor(this.cx / TS), ty))) ty--; this.rodTop = (ty + 1) * TS; }
+      const x = Math.round(this.cx - cx) - 3, y0 = Math.round(this.rodTop - cy), y1 = Math.round(this.y - 4 - cy);
+      if (y1 > y0) {
+        ctx.fillStyle = '#2a1631'; ctx.fillRect(x - 1, y0, 8, y1 - y0);
+        ctx.fillStyle = '#a2a6c8'; ctx.fillRect(x, y0, 6, y1 - y0);
+        ctx.fillStyle = '#eef0ff'; ctx.fillRect(x + 1, y0, 1, y1 - y0);
+        ctx.fillStyle = '#5c5c80'; ctx.fillRect(x + 5, y0, 1, y1 - y0);
+      }
+      super.draw(ctx, cx, cy);
+      // steam while the press resets
+      if (this.mode === 3 && L.t % 6 === 0 && this.onScreen()) L.particles.add({ x: this.cx + J.rr(-12, 12), y: this.y + 4, vy: -0.6, vx: J.rr(-0.3, 0.3), life: 26, color: '#e8e8f4', size: 3, fade: true, shrink: true });
+    }
   }
   class Cannon extends Enemy {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'cannon', w: 16, h: 16, frames: ['cannon'], gravity: false, stompable: false, fireproof: true, iceproof: true, yoyoproof: true, score: 0, harmful: false }); this.solid = true; this.cool = 60 + (x % 90); this.fixedDir = o.args[0] === 'l' ? -1 : o.args[0] === 'r' ? 1 : 0; this.recoil = 0; }

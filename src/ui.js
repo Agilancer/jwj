@@ -29,7 +29,12 @@
   // ======================= HUD =======================
   ui.drawHUD = (ctx, L) => {
     const p = L.player, S = J.session;
-    const vw = J.view.w;
+    // keep clear of notches and (on touch) the pause button in the top-right corner
+    const sl = J.view.safeL || 0, sr = J.view.safeR || 0, st = J.view.safeT || 0;
+    const touchUI = document.body.classList.contains('touch') && !document.body.classList.contains('hide-touch');
+    const rightPad = touchUI ? Math.ceil(54 * (J.view.dpr || 1) / J.view.scale) + 4 : 6;
+    ctx.save(); ctx.translate(sl, st);
+    let vw = J.view.w - sl - sr;
     // hearts
     for (let i = 0; i < 3; i++) {
       const full = i < p.hearts;
@@ -40,15 +45,16 @@
     A.draw(ctx, 'j_head', 4, 13, {});
     text(ctx, 'x' + S.lives, 19, 18);
     // coins
-    A.draw(ctx, 'coin_s', 37, 11, {});
-    text(ctx, 'x' + String(S.coins).padStart(2, '0'), 42, 5);
+    A.draw(ctx, 'coin_s', 38, 13, {});
+    text(ctx, 'x' + String(S.coins).padStart(2, '0'), 43, 5);
     // gems
     for (let i = 0; i < 3; i++) A.draw(ctx, L.gems[i] ? 'gem_s' : 'gem_empty', 72 + i * 10, 12, {});
     // power
-    if (p.power || p.invincible > 0 || p.mega > 0 || p.magnet > 0 || p.shield || L.slowmo > 0) {
+    if (p.power || p.lantern || p.invincible > 0 || p.mega > 0 || p.magnet > 0 || p.shield || L.slowmo > 0) {
       let x = 108;
-      const icon = (k, frac) => { A.draw(ctx, J.POWER_ICON[k], x + 8, 18, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 19, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 20, Math.round(12 * frac), 1); } x += 18; };
+      const icon = (k, frac) => { panel(ctx, x - 1, 1, 18, 19, 'rgba(28,16,44,0.6)', '#8a7aa8'); A.draw(ctx, J.POWER_ICON[k], x + 8, 18, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 19, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 20, Math.round(12 * frac), 1); } x += 18; };
       if (p.power) icon(p.power);
+      if (p.lantern) icon('lantern');
       if (p.shield) icon('shield');
       if (p.invincible > 0) icon('soda', p.invincible / 600);
       if (p.mega > 0) icon('muffin', p.mega / 600);
@@ -57,8 +63,17 @@
     }
     // score + level
     const sc = String(S.score).padStart(7, '0');
-    text(ctx, sc, vw - 54 - F.width(sc), 5, { align: 'left' });
-    text(ctx, (L.def.short || ('L' + L.index)), vw - 54 - F.width(L.def.short || ('L' + L.index)), 15, { color: '#c8c0e0' });
+    text(ctx, sc, vw - rightPad - F.width(sc), 5, { align: 'left' });
+    // level name: only for the first few seconds, on a dark strip so it reads on any sky
+    if (L.t < 300) {
+      const nm = L.def.short || ('L' + L.index), nw = F.width(nm), a = Math.min(1, (300 - L.t) / 40);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(20,10,30,0.6)'; ctx.fillRect(vw - rightPad - nw - 3, 14, nw + 6, 10);
+      text(ctx, nm, vw - rightPad - nw, 15, { color: '#fff6d8' });
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    vw = J.view.w; // centred elements below use the full view
     // boss bar
     if (L.boss && !L.boss.dead) {
       const b = L.boss, w = Math.min(160, vw - 120), x = Math.round(vw / 2 - w / 2), y = J.view.h - 16;
@@ -102,27 +117,47 @@
 
   // ======================= MENUS =======================
   // vertical menu: items [{label, act}] ; returns chosen index on confirm
+  // Row pitch: 18 game px with a mouse/keys; on touch at least ~44 CSS px per row
+  // (finger-sized), capped so a six-item menu still fits on a phone.
+  const rowPitch = () => {
+    if (!J.isTouch) return 18;
+    const cssPerPx = J.view.scale / (J.view.dpr || 1);
+    return Math.max(18, Math.min(Math.floor((J.view.h - 52) / 6), Math.ceil(44 / cssPerPx)));
+  };
+  ui.rowPitch = rowPitch;
   class Menu {
-    constructor(items) { this.items = items; this.sel = 0; this.rects = []; }
+    // items: { label, act, confirm? } — confirm items need a second press ("SURE?")
+    constructor(items) { this.items = items; this.sel = 0; this.rects = []; this.armed = -1; }
+    pick(i) {
+      const it = this.items[i];
+      if (it.confirm && this.armed !== i) { this.armed = i; J.audio.play('move'); return null; }
+      this.armed = -1; J.audio.play('select'); return it;
+    }
     update() {
       const inp = J.input;
-      if (inp.pressed.down) { this.sel = (this.sel + 1) % this.items.length; J.audio.play('move'); }
-      if (inp.pressed.up) { this.sel = (this.sel + this.items.length - 1) % this.items.length; J.audio.play('move'); }
-      for (const t of inp.consumeTaps()) for (let i = 0; i < this.rects.length; i++) { const r = this.rects[i]; if (t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h) { this.sel = i; J.audio.play('select'); return this.items[i]; } }
-      if (inp.pressed.jump || inp.pressed.action) { J.audio.play('select'); return this.items[this.sel]; }
+      if (inp.pressed.down) { this.sel = (this.sel + 1) % this.items.length; this.armed = -1; J.audio.play('move'); }
+      if (inp.pressed.up) { this.sel = (this.sel + this.items.length - 1) % this.items.length; this.armed = -1; J.audio.play('move'); }
+      for (const t of inp.consumeTaps()) for (let i = 0; i < this.rects.length; i++) {
+        const r = this.rects[i];
+        if (t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h) { if (this.sel !== i) this.armed = -1; this.sel = i; return this.pick(i); }
+      }
+      if (inp.pressed.jump || inp.pressed.action) return this.pick(this.sel);
       return null;
     }
+    height() { return this.items.length * rowPitch(); }
     draw(ctx, cx, y, t) {
       this.rects = [];
-      const w = Math.max(...this.items.map((it) => F.width(typeof it.label === 'function' ? it.label() : it.label))) + 28;
+      const pitch = rowPitch(), ph = pitch - 4, ty = Math.round((ph - 6) / 2);
+      const label = (it, i) => (this.armed === i ? 'SURE? ' + (J.isTouch ? 'TAP' : 'PRESS') + ' AGAIN' : typeof it.label === 'function' ? it.label() : it.label);
+      const w = Math.max(...this.items.map((it, i) => Math.max(F.width(label(it, i)), F.width(typeof it.label === 'function' ? it.label() : it.label)))) + 28;
       this.items.forEach((it, i) => {
-        const s = typeof it.label === 'function' ? it.label() : it.label;
-        const yy = y + i * 18;
-        const on = i === this.sel;
-        panel(ctx, cx - w / 2, yy, w, 14, on ? 'rgba(255,170,60,0.9)' : 'rgba(28,16,44,0.85)', on ? '#fff6c0' : '#8a7aa8');
-        text(ctx, s, cx, yy + 4, { align: 'center', color: on ? '#2a1631' : '#fff6d8', outline: on ? '#fff6c0' : OUT });
-        if (on) text(ctx, '}', cx - w / 2 - 8 + Math.round(Math.sin(t * 0.2) * 1.5), yy + 4, { color: '#ffe27a' });
-        this.rects.push({ x: cx - w / 2 - 6, y: yy - 2, w: w + 12, h: 18 });
+        const s = label(it, i);
+        const yy = y + i * pitch;
+        const on = i === this.sel, warn = this.armed === i;
+        panel(ctx, cx - w / 2, yy, w, ph, warn ? 'rgba(220,70,60,0.95)' : on ? 'rgba(255,170,60,0.9)' : 'rgba(28,16,44,0.85)', on ? '#fff6c0' : '#8a7aa8');
+        text(ctx, s, cx, yy + ty, { align: 'center', color: warn ? '#fff6d8' : on ? '#2a1631' : '#fff6d8', outline: warn ? OUT : on ? '#fff6c0' : OUT });
+        if (on) text(ctx, '}', cx - w / 2 - 8 + Math.round(Math.sin(t * 0.2) * 1.5), yy + ty, { color: '#ffe27a' });
+        this.rects.push({ x: cx - w / 2 - 6, y: yy - 2, w: w + 12, h: pitch });
       });
     }
   }
@@ -145,9 +180,19 @@
       ctx.fillStyle = '#5cbc48'; ctx.fillRect(0, gy, vw, 4); ctx.fillStyle = '#9be466'; ctx.fillRect(0, gy, vw, 1);
       ctx.fillStyle = '#8a5a3a'; ctx.fillRect(0, gy + 4, vw, vh - gy);
       for (let x = -((this.scroll * 1.0) % 16); x < vw; x += 16) { ctx.fillStyle = '#6e4430'; ctx.fillRect(Math.round(x), gy + 10, 6, 3); ctx.fillRect(Math.round(x) + 9, gy + 20, 4, 2); }
-      // Jamie running
-      const f = 'run' + (1 + Math.floor(this.t / 5) % 6);
-      J.drawJamie(ctx, f, Math.round(vw * 0.5), gy, {});
+      // key art: King Grumble lumbers after Jamie, who sprints for the coins ahead
+      const kx = Math.round(vw * 0.2 + Math.sin(this.t * 0.02) * vw * 0.04);
+      A.draw(ctx, 'king' + (1 + Math.floor(this.t / 8) % 4), kx, gy, {});
+      if (this.t % 10 === 0) this.dust = (this.dust || []).concat([{ x: kx - 28, y: gy - 2, t: 0 }]);
+      this.dust = (this.dust || []).filter((d) => ++d.t < 24);
+      for (const d of this.dust) { ctx.fillStyle = d.t < 12 ? '#e8dcc8' : '#b8a898'; const s = d.t < 12 ? 3 : 2; ctx.fillRect(Math.round(d.x - d.t * 0.6), Math.round(d.y - d.t * 0.3), s, s); }
+      const jx = Math.round(vw * 0.56 + Math.sin(this.t * 0.02 + 0.6) * vw * 0.02);
+      const f = 'run' + (1 + Math.floor(this.t / 4) % 6);
+      J.drawJamie(ctx, f, jx, gy, {});
+      for (let i = 0; i < 5; i++) { // coin arc ahead of him
+        const cx = jx + 26 + i * 14, cy = gy - 26 - Math.round(Math.sin((i / 4) * Math.PI) * 14);
+        A.draw(ctx, 'coin' + [0, 0, 0, 1, 2, 3, 2, 1][Math.floor(this.t / 7) % 8], cx, cy, {});
+      }
       // coin bobbing overhead
       ui.logo(ctx, vw / 2, Math.round(vh * 0.12), this.t, vh > 260 ? 4 : 3);
       if (Math.floor(this.t / 30) % 2 === 0) text(ctx, J.isTouch ? 'TAP TO PLAY' : 'PRESS JUMP TO PLAY', vw / 2, Math.round(vh * 0.62), { align: 'center', color: '#fff6d8' });
@@ -157,7 +202,12 @@
 
   // ======================= WORLD MAP =======================
   const NODES = [[0.07, 0.68], [0.165, 0.36], [0.26, 0.64], [0.355, 0.3], [0.45, 0.62], [0.545, 0.34], [0.64, 0.68], [0.735, 0.36], [0.83, 0.64], [0.925, 0.32]];
-  const REGION_COL = { meadow: '#7ed05a', forest: '#3e9a46', cave: '#7a6aa8', desert: '#e8c070', castle: '#8a8aa8', snow: '#e8f0ff', beach: '#f0d898', sky: '#b8e0ff', factory: '#a07a6a', lava: '#c04a2a' };
+  // dark / mid / light top colours for each world's island
+  const REGION3 = {
+    meadow: ['#3e9a3a', '#7ed05a', '#b8f07a'], forest: ['#24603a', '#3e9a46', '#6ac060'], cave: ['#4a3a78', '#7a6aa8', '#a898d0'],
+    desert: ['#c89040', '#e8c070', '#fff0a8'], castle: ['#5a5a78', '#8a8aa8', '#b8b8d0'], snow: ['#a8c0e8', '#e8f0ff', '#ffffff'],
+    beach: ['#c8a868', '#f0d898', '#fff4c8'], sky: ['#78a8e0', '#b8e0ff', '#e8f8ff'], factory: ['#6a4a42', '#a07a6a', '#c8a090'], lava: ['#7a2a1a', '#c04a2a', '#f07a3a'],
+  };
   ui.map = {
     enter() {
       this.t = 0; J.audio.playSong('map'); J.input.clear();
@@ -176,7 +226,10 @@
       const taps = inp.consumeTaps();
       for (const t of taps) {
         const vw = J.view.w, vh = J.view.h;
-        for (let i = 0; i < NODES.length; i++) { const nx = NODES[i][0] * vw, ny = NODES[i][1] * vh * 0.82 + 8; if (Math.hypot(t.x - nx, t.y - ny) < 14) { if (i + 1 <= unlocked) { if (this.sel === i + 1) return this.play(); this.sel = i + 1; this.place(); J.audio.play('move'); } else J.audio.play('bump'); } }
+        // nearest island within reach: first tap selects, tapping the selected island plays
+        let hit = -1, bd = Math.max(16, Math.min(vw * 0.064, vh * 0.15));
+        for (let i = 0; i < NODES.length; i++) { const d = Math.hypot(t.x - NODES[i][0] * vw, t.y - (NODES[i][1] * vh * 0.82 + 8)); if (d < bd) { bd = d; hit = i; } }
+        if (hit >= 0) { if (hit + 1 > unlocked) J.audio.play('bump'); else if (this.sel === hit + 1) return this.play(); else { this.sel = hit + 1; this.place(); J.audio.play('move'); } continue; }
         if (this.playRect && t.x >= this.playRect.x && t.x <= this.playRect.x + this.playRect.w && t.y >= this.playRect.y && t.y <= this.playRect.y + this.playRect.h) return this.play();
         if (this.backRect && t.x >= this.backRect.x && t.x <= this.backRect.x + this.backRect.w && t.y >= this.backRect.y && t.y <= this.backRect.y + this.backRect.h) { J.game.go('title'); return; }
       }
@@ -184,48 +237,87 @@
       if (inp.pressed.pause) J.game.go('title');
     },
     play() { J.audio.play('select'); J.game.startLevel(this.sel); },
+    // islands are pixel-exact span ellipses, rendered once per view size into a cache
+    buildIslands(vw, vh) {
+      const c = J.makeCanvas(vw, vh), g = c.ctx;
+      const my = (y) => y * vh * 0.82 + 8;
+      const span = (cx, cy, rx, ry, col, test) => {
+        for (let dy = -ry; dy <= ry; dy++) {
+          const hw = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))) + 0.0001);
+          if (!test) { g.fillStyle = col; g.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); continue; }
+          for (let dx = -hw; dx <= hw; dx++) { const cc = test(dx, dy, hw); if (cc) { g.fillStyle = cc; g.fillRect(cx + dx, cy + dy, 1, 1); } }
+        }
+      };
+      const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const dz = (x, y, v) => v * 16 > B4[(y & 3) * 4 + (x & 3)];
+      NODES.forEach((n, i) => {
+        const th = J.LEVELS[i].theme, cols = REGION3[th] || REGION3.meadow;
+        const x = Math.round(n[0] * vw), y = Math.round(my(n[1]));
+        const r = Math.min(vw * 0.064, vh * 0.15) * (J.LEVELS[i].boss ? 1.12 : 1);
+        const rx = Math.round(r), ry = Math.round(r * 0.6);
+        span(x, y + 4, rx + 4, ry + 3, null, (dx, dy) => (dz(x + dx, y + dy, 0.55) ? '#3e78c8' : null)); // shallows
+        span(x, y + 4, rx + 1, ry + 1, OUT);                         // outline (cliff base)
+        span(x, y + 4, rx, ry, null, (dx, dy) => (dy > ry * 0.2 ? '#8a6040' : '#a87a50')); // cliff face
+        span(x, y, rx + 1, ry + 1, OUT);
+        span(x, y, rx, ry, '#e8c890');                                // beach rim
+        span(x, y, rx - 1, ry - 1, null, (dx, dy) => (dy < -ry * 0.4 && dx < 0 ? '#fff0c0' : null));
+        span(x, y - 1, rx - 3, ry - 3, null, (dx, dy, hw) => {       // region top, lit from the upper left
+          const u = dx / Math.max(1, rx - 3) + dy / Math.max(1, ry - 3);
+          if (u < -0.75 && (u < -0.95 || dz(x + dx, y + dy, 0.5))) return cols[2];
+          if (u > 0.6 && (u > 0.85 || dz(x + dx, y + dy, 0.5))) return cols[0];
+          if (Math.abs(dx) === hw) return cols[0];
+          return cols[1];
+        });
+      });
+      return c;
+    },
     draw(ctx) {
       const vw = J.view.w, vh = J.view.h, t = this.t;
-      // sea
+      // sea: deep blue with drifting wave dashes
       ctx.fillStyle = '#2a5aa8'; ctx.fillRect(0, 0, vw, vh);
       for (let y = 0; y < vh; y += 6) for (let x = (y / 6 % 2) * 12; x < vw; x += 24) { ctx.fillStyle = '#3a74c8'; ctx.fillRect(Math.round(x + Math.sin(t * 0.03 + y) * 3), y, 6, 1); }
       const my = (y) => y * vh * 0.82 + 8;
-      // land mass blobs per region
       const unlocked = J.save.unlocked || 1;
-      NODES.forEach((n, i) => {
-        const th = J.LEVELS[i].theme;
-        const x = n[0] * vw, y = my(n[1]);
-        const r = Math.min(vw * 0.064, vh * 0.15) * (J.LEVELS[i].boss ? 1.12 : 1);
-        ctx.fillStyle = OUT; ctx.beginPath(); ctx.ellipse(x, y + 3, r + 2, r * 0.62 + 2, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#c8a870'; ctx.beginPath(); ctx.ellipse(x, y + 3, r, r * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = REGION_COL[th] || '#7ed05a'; ctx.beginPath(); ctx.ellipse(x, y, r - 2, r * 0.6 - 2, 0, 0, Math.PI * 2); ctx.fill();
-      });
-      NODES.forEach((n, i) => { // region props
-        const th = J.LEVELS[i].theme; const x = Math.round(n[0] * vw), y = Math.round(my(n[1]));
-        ui.mapProp(ctx, th, x, y, t);
-      });
+      if (!this.isles || this.isles.width !== vw || this.isles.height !== vh) this.isles = this.buildIslands(vw, vh);
+      ctx.drawImage(this.isles, 0, 0);
+      NODES.forEach((n, i) => { ui.mapProp(ctx, J.LEVELS[i].theme, Math.round(n[0] * vw), Math.round(my(n[1])), t); });
       // path
       for (let i = 0; i < NODES.length - 1; i++) {
         const a = NODES[i], b = NODES[i + 1];
         const open = i + 2 <= unlocked;
         for (let k = 0; k <= 12; k++) { const f = k / 12; const x = (a[0] + (b[0] - a[0]) * f) * vw, y = my(a[1] + (b[1] - a[1]) * f) - Math.sin(f * Math.PI) * 10; ctx.fillStyle = OUT; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); ctx.fillStyle = open ? '#fff6d8' : '#8a7a8a'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); }
       }
-      // nodes
+      // nodes: pixel discs, padlock when locked, flag when cleared, gem pips
+      const disc = (x, y, r, col) => { ctx.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy) + 0.3); ctx.fillRect(x - hw, y + dy, hw * 2 + 1, 1); } };
       NODES.forEach((n, i) => {
         const x = Math.round(n[0] * vw), y = Math.round(my(n[1]));
         const lvl = i + 1, open = lvl <= unlocked, cleared = (J.save.cleared || {})[lvl];
         const boss = J.LEVELS[i].boss;
-        ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = !open ? '#6a5a6a' : cleared ? '#ffc93a' : boss ? '#ff5a4a' : '#fff6d8'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x - 3, y - 4, 3, 2);
-        text(ctx, open ? String(lvl) : '#', x + (lvl >= 10 ? 0 : 0), y - 3, { align: 'center', color: OUT, outline: null });
+        disc(x, y + 1, 8, OUT);
+        disc(x, y + 1, 7, !open ? '#4a3a52' : cleared ? '#c8901a' : boss ? '#a8302a' : '#c8b898');
+        disc(x, y, 7, OUT);
+        disc(x, y, 6, !open ? '#6a5a6a' : cleared ? '#ffc93a' : boss ? '#ff5a4a' : '#fff6d8');
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x - 3, y - 4, 3, 1); ctx.fillRect(x - 4, y - 3, 1, 2);
+        if (open) text(ctx, String(lvl), x, y - 3, { align: 'center', color: OUT, outline: null });
+        else { // padlock
+          ctx.fillStyle = OUT; ctx.fillRect(x - 3, y - 1, 7, 6); ctx.fillRect(x - 2, y - 5, 1, 4); ctx.fillRect(x + 2, y - 5, 1, 4); ctx.fillRect(x - 1, y - 6, 3, 1);
+          ctx.fillStyle = '#c8c0e0'; ctx.fillRect(x - 2, y, 5, 4); ctx.fillStyle = '#8a7aa8'; ctx.fillRect(x - 2, y + 3, 5, 1); ctx.fillStyle = OUT; ctx.fillRect(x, y + 1, 1, 2);
+        }
+        if (cleared) { // little pennant on a pole, flapping
+          const fx = x + 7, fy = y - 14, w = Math.floor(t / 12) % 2;
+          ctx.fillStyle = OUT; ctx.fillRect(fx - 1, fy - 1, 3, 15); ctx.fillStyle = '#e8e0f0'; ctx.fillRect(fx, fy, 1, 13);
+          ctx.fillStyle = OUT; ctx.fillRect(fx + 1, fy - 1, 7, 6);
+          ctx.fillStyle = '#ff5a4a'; ctx.fillRect(fx + 1, fy, 6 - w, 2); ctx.fillRect(fx + 1, fy + 2, 4 + w, 2); ctx.fillStyle = '#ffb0a0'; ctx.fillRect(fx + 1, fy, 3, 1);
+        }
         const g = J.save.gems[lvl] || [0, 0, 0];
         if (open) for (let k = 0; k < 3; k++) { ctx.fillStyle = OUT; ctx.fillRect(x - 6 + k * 5, y + 9, 4, 4); ctx.fillStyle = g[k] ? '#8ee0ff' : '#4a3a5a'; ctx.fillRect(x - 5 + k * 5, y + 10, 2, 2); }
       });
-      // token
+      // token: full-size Jamie hopping between islands, with a shadow
       const tx = Math.round(this.tok.x * vw), ty = Math.round(my(this.tok.y));
-      const hop = Math.abs(Math.sin(t * 0.12)) * 3;
-      A.draw(ctx, 'j_tiny_idle', tx, ty - 6 - Math.round(hop), {});
+      const moving = Math.abs(this.tok.x - this.target.x) + Math.abs(this.tok.y - this.target.y) > 0.004;
+      const hop = moving ? Math.round(Math.abs(Math.sin(t * 0.3)) * 6) : Math.round(Math.abs(Math.sin(t * 0.08)) * 2);
+      ctx.fillStyle = 'rgba(20,10,30,0.45)'; ctx.fillRect(tx - 5, ty - 1, 11, 2); ctx.fillRect(tx - 3, ty - 2, 7, 4);
+      J.drawJamie(ctx, moving ? (Math.floor(t / 6) % 2 ? 'run1' : 'run2') : (Math.floor(t / 90) % 6 === 5 ? 'blink' : 'idle'), tx, ty - 1 - hop, { flip: this.target.x < this.tok.x });
       // info panel
       const d = J.LEVELS[this.sel - 1];
       const pw = Math.min(vw - 16, 300), px = Math.round(vw / 2 - pw / 2), py = vh - 40;
@@ -243,19 +335,83 @@
       text(ctx, 'WORLD OF JAMIE', vw / 2, 6, { align: 'center', color: '#ffe27a' });
     },
   };
-  ui.mapProp = (ctx, th, x, y, t) => {
-    const R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
+  // world-map landmarks: small pixel set-pieces standing on the back-left of each island
+  ui.mapProp = (ctx, th, x0, y0, t) => {
+    const r = Math.min(J.view.w * 0.064, J.view.h * 0.15);
+    const x = Math.round(x0 - r * 0.55), y = Math.round(y0 - 3);
+    const R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+    // outlined triangle (peak / pine / pyramid): base width w at y+b, height h, lit left half
+    const tri = (a, b, w, h, lit, shade, step = 1) => {
+      for (let k = 0; k < h; k++) { const hw = Math.max(0, Math.round(((k + 1) / h) * w / 2)); R(OUT, a - hw - 1, b - h + k, hw * 2 + 3, 1); }
+      for (let k = 0; k < h; k++) { const hw = Math.round(((k + 1) / h) * w / 2) - 1; if (hw < 0) continue; R(lit, a - hw, b - h + k + 1, hw + 1, 1); R(shade, a + 1, b - h + k + 1, hw, 1); if (step > 1 && k % step === step - 1) R(shade, a - hw, b - h + k + 1, hw * 2 + 1, 1); }
+    };
     switch (th) {
-      case 'meadow': R(OUT, -16, -10, 6, 7); R('#4cb43a', -15, -9, 4, 5); R(OUT, 12, -6, 5, 6); R('#ff8a6a', 13, -5, 3, 2); break;
-      case 'forest': for (const k of [-16, -9, 11]) { R(OUT, k, -16, 7, 12); R('#1d6a3a', k + 1, -15, 5, 9); R('#5e3a24', k + 3, -6, 1, 3); } break;
-      case 'cave': R(OUT, -17, -12, 8, 10); R('#5a4a7a', -16, -11, 6, 8); R('#8ee0ff', 10, -10, 3, 6); R('#d6a8ff', 14, -8, 2, 4); break;
-      case 'desert': R(OUT, -18, -14, 13, 11); R('#e8a458', -17, -13, 11, 9); R('#ffd283', -17, -13, 5, 2); R('#4cb43a', 12, -10, 3, 8); break;
-      case 'castle': R(OUT, -18, -18, 12, 15); R('#8a8aa8', -17, -17, 10, 13); R(OUT, -15, -10, 4, 6); R('#ff5a4a', -13, -22, 4, 3); break;
-      case 'snow': R(OUT, -18, -14, 12, 11); R('#ffffff', -17, -13, 10, 9); R('#a6c8f0', -12, -13, 5, 9); break;
-      case 'beach': R(OUT, 12, -16, 3, 14); R('#9a6a44', 13, -15, 1, 12); R('#4cb43a', 9, -18, 9, 3); break;
-      case 'sky': R('#ffffff', -18, -14, 12, 5); R('#ffffff', -15, -16, 7, 3); R('#ffffff', 10, -12, 9, 4); break;
-      case 'factory': R(OUT, -17, -18, 7, 15); R('#7a6a7a', -16, -17, 5, 13); R('#c8c8e0', -16, -21 - (t % 40) / 10, 3, 3); break;
-      case 'lava': R(OUT, -18, -16, 14, 13); R('#5a2a2a', -17, -15, 12, 11); R('#ff7a1e', -13, -17, 4, 3); R('#ffd860', -12, -18, 2, 1); break;
+      case 'meadow': // oak + cottage
+        R(OUT, -1, -6, 4, 7); R('#7a4a2a', 0, -6, 2, 6);
+        [5, 9, 11, 11, 11, 9, 5].forEach((w, k) => { R(OUT, -Math.floor(w / 2) - 1, -18 + k, w + 2, 1); });
+        R(OUT, -3, -19, 7, 1); R(OUT, -3, -11, 7, 1);
+        [3, 7, 9, 9, 9, 7, 3].forEach((w, k) => { const a = -Math.floor(w / 2); R('#3e9a3a', a, -18 + k, w, 1); if (k < 4) R('#7ed05a', a, -18 + k, Math.ceil(w * 0.55), 1); });
+        R('#b8f07a', -3, -16, 2, 1); R('#b8f07a', -4, -15, 1, 1);
+        R(OUT, 6, -8, 10, 9); R('#f4e8d0', 7, -6, 8, 6); R('#c84a3a', 6, -11, 10, 4); R(OUT, 7, -12, 8, 1); R('#ff8a6a', 7, -10, 4, 1); R('#5a3a24', 10, -4, 2, 4); R('#8ee0ff', 13, -5, 1, 1);
+        break;
+      case 'forest':
+        tri(-6, 0, 9, 13, '#3e9a46', '#24603a', 3); tri(2, -2, 11, 17, '#4cb43a', '#2a7a3a', 3); tri(10, 0, 9, 12, '#3e9a46', '#24603a', 3);
+        R('#5e3a24', 1, -2, 2, 2);
+        break;
+      case 'cave': // rock hill with a glowing crystal cave mouth
+        tri(2, 0, 22, 14, '#8a7ab0', '#5a4a7a');
+        R(OUT, -1, -7, 7, 7); R('#140c1c', 0, -6, 5, 6); R('#8ee0ff', 1, -3, 1, 3); R('#d6a8ff', 3, -2, 1, 2);
+        if (t % 40 < 20) R('#ffffff', 1, -4, 1, 1);
+        R(OUT, 12, -7, 3, 7); R('#8ee0ff', 13, -6, 1, 6); R(OUT, 15, -5, 3, 5); R('#d6a8ff', 16, -4, 1, 4);
+        break;
+      case 'desert': // stepped pyramid + cactus
+        tri(2, 0, 22, 12, '#ffd283', '#d09a50', 3);
+        R(OUT, 1, -4, 3, 4); R('#5a2a1a', 2, -3, 1, 3);
+        R(OUT, 14, -10, 5, 10); R('#4cb43a', 15, -9, 3, 9); R(OUT, 12, -7, 3, 4); R('#4cb43a', 13, -6, 1, 3); R('#8ad060', 15, -9, 1, 6);
+        break;
+      case 'castle': { // boss keep with towers and pennants
+        const towers = [[-6, 18], [10, 18]];
+        R(OUT, -5, -14, 16, 14); R('#8a8aa8', -4, -13, 14, 13); R('#b8b8d0', -4, -13, 3, 13);
+        for (const [a, h] of towers) { R(OUT, a - 1, -h - 1, 7, h + 1); R('#9a9ab8', a, -h, 5, h); R('#c8c8e0', a, -h, 1, h); R(OUT, a - 1, -h - 3, 2, 2); R(OUT, a + 2, -h - 3, 2, 2); R(OUT, a + 5, -h - 3, 1, 2); R('#ffc85a', a + 2, -h + 6, 1, 2); }
+        const w = Math.floor(t / 10) % 2;
+        R(OUT, -4, -26, 1, 7); R('#ff5a4a', -3, -26, 4 - w, 2); R(OUT, 12, -26, 1, 7); R('#ff5a4a', 13, -26, 4 - w, 2);
+        R(OUT, 1, -7, 6, 7); R('#2a1631', 2, -6, 4, 6); R('#5a4a6a', 2, -6, 4, 1);
+        break;
+      }
+      case 'snow': // snow-capped peak + pine
+        tri(2, 0, 24, 18, '#a6c0ec', '#7290cc');
+        for (let k = 0; k < 7; k++) { const hw = Math.round(((k + 1) / 18) * 12) - 1; if (hw >= 0) { R('#ffffff', 2 - hw, -18 + k + 1, hw + 1, 1); R('#d6e2f8', 3, -18 + k + 1, hw, 1); } }
+        tri(15, 0, 7, 10, '#3a5e82', '#2a4a6a', 3);
+        break;
+      case 'beach': { // palm + striped lighthouse
+        R(OUT, 13, -14, 3, 14); R('#9a6a44', 14, -13, 1, 13); R(OUT, 8, -17, 13, 4); R('#4cb43a', 9, -16, 11, 2); R('#2a8a3a', 10, -15, 2, 2); R('#2a8a3a', 17, -15, 2, 2);
+        R(OUT, -3, -20, 8, 20); R('#fff6d8', -2, -19, 6, 19); R('#e8343c', -2, -15, 6, 3); R('#e8343c', -2, -9, 6, 3); R('#e8343c', -2, -3, 6, 3);
+        R(OUT, -2, -23, 6, 4); R(t % 60 < 30 ? '#fff27a' : '#ffc93a', -1, -22, 4, 2); R(OUT, -1, -25, 4, 2);
+        break;
+      }
+      case 'sky': { // cloud with a little sky temple
+        R('#ffffff', -6, -6, 20, 5); R('#ffffff', -3, -9, 9, 4); R('#ffffff', 6, -8, 6, 3); R('#d6e8ff', -6, -2, 20, 1);
+        R(OUT, -2, -19, 12, 1); R('#fff6d8', -1, -18, 10, 2); R(OUT, -2, -16, 12, 1);
+        for (const a of [-1, 3, 7]) { R(OUT, a, -15, 3, 8); R('#fff6d8', a + 1, -15, 1, 8); }
+        R(OUT, 1, -22, 6, 3); R('#ffc93a', 2, -21, 4, 1);
+        break;
+      }
+      case 'factory': { // works with chimney, puffing smoke and a gear
+        R(OUT, -6, -12, 16, 12); R('#7a6a7a', -5, -11, 14, 11); R('#a07a6a', -5, -11, 14, 2);
+        for (const a of [-3, 2, 7]) { R('#ffc85a', a, -7, 2, 2); }
+        R(OUT, 6, -22, 5, 10); R('#5a4a5a', 7, -21, 3, 9); R('#c84a3a', 7, -19, 3, 1);
+        for (let k = 0; k < 3; k++) { const ph = (t / 30 + k / 3) % 1, sx = 8 + Math.round(ph * 6), sy = -24 - Math.round(ph * 10); R(ph < 0.7 ? '#c8c8e0' : '#8a8aa8', sx, sy, 3 - Math.floor(ph * 2), 3 - Math.floor(ph * 2)); }
+        R(OUT, 11, -7, 7, 7); R('#c8c8e0', 12, -6, 5, 5); R(OUT, 14, -4, 1, 1); R(OUT, 13, -8, 1, 1); R(OUT, 15, -8, 1, 1); R(OUT, 18, -5, 1, 1);
+        break;
+      }
+      case 'lava': { // boss volcano, lava crown and glow
+        tri(3, 0, 26, 18, '#5a2a2a', '#3a1818');
+        R('#ff7a1e', 0, -17, 7, 2); R('#ffd860', 2, -17, 3, 1);
+        const f = Math.floor(t / 8) % 3;
+        R('#ff5a1e', 1 + f, -16, 2, 5 + f); R('#ffb040', 2 + f, -15, 1, 3);
+        for (let k = 0; k < 2; k++) { const ph = (t / 40 + k / 2) % 1; R('#6a5a6a', 2 + Math.round(Math.sin(ph * 6) * 2), -20 - Math.round(ph * 12), 3, 3); }
+        break;
+      }
       default: break;
     }
   };
@@ -289,8 +445,8 @@
       const o = J.save.opts;
       this.menu = new Menu([
         { label: 'RESUME', act: () => J.game.resume() },
-        { label: 'RESTART LEVEL', act: () => J.game.restartLevel() },
-        { label: 'WORLD MAP', act: () => J.game.go('map') },
+        { label: 'RESTART LEVEL', confirm: true, act: () => J.game.restartLevel() },
+        { label: 'WORLD MAP', confirm: true, act: () => J.game.go('map') },
         { label: () => 'MUSIC: ' + (o.music ? 'ON' : 'OFF'), act: () => { J.audio.toggleMusic(); } },
         { label: () => 'SOUND FX: ' + (o.sfx ? 'ON' : 'OFF'), act: () => { J.audio.toggleSfx(); } },
         { label: () => 'SCREEN SHAKE: ' + (o.shake ? 'ON' : 'OFF'), act: () => { o.shake = !o.shake; J.writeSave(); } },
@@ -307,10 +463,11 @@
       J.game.level.draw(ctx);
       ctx.fillStyle = 'rgba(16,8,28,0.7)'; ctx.fillRect(0, 0, J.view.w, J.view.h);
       const vw = J.view.w, vh = J.view.h;
-      text(ctx, 'PAUSED', vw / 2, Math.round(vh * 0.1), { align: 'center', color: '#ffe27a', scale: 2 });
+      const top = Math.max(6, Math.round(Math.min(vh * 0.1, (vh - this.menu.height() - 36) / 2)));
+      text(ctx, 'PAUSED', vw / 2, top, { align: 'center', color: '#ffe27a', scale: 2 });
       const L = J.game.level;
-      text(ctx, 'LEVEL ' + L.index + ' - ' + L.def.name.toUpperCase(), vw / 2, Math.round(vh * 0.1) + 20, { align: 'center', color: '#c8c0e0' });
-      this.menu.draw(ctx, vw / 2, Math.round(vh * 0.1) + 36, this.t);
+      text(ctx, 'LEVEL ' + L.index + ' - ' + L.def.name.toUpperCase(), vw / 2, top + 20, { align: 'center', color: '#c8c0e0' });
+      this.menu.draw(ctx, vw / 2, top + 34, this.t);
     },
   };
 
@@ -379,7 +536,15 @@
       const vw = J.view.w, vh = J.view.h;
       ctx.fillStyle = '#140c1c'; ctx.fillRect(0, 0, vw, vh);
       F.gradient(ctx, 'GAME OVER', Math.round(vw / 2 - F.width('GAME OVER', 4) / 2), Math.round(vh * 0.3), 4, ['#ffffff', '#ff8a8a', '#c02a3a'], OUT, 3);
-      J.drawJamie(ctx, 'hurt', Math.round(vw / 2), Math.round(vh * 0.68), {});
+      const gx = Math.round(vw / 2), gy = Math.round(vh * 0.68);
+      ctx.fillStyle = '#2a1e3a'; ctx.fillRect(gx - 14, gy, 28, 2);
+      J.drawJamie(ctx, 'sad', gx, gy, { over: Math.floor(this.t / 70) % 4 === 3 ? undefined : undefined });
+      const cy = gy - 40; // rain cloud
+      ctx.fillStyle = OUT; ctx.fillRect(gx - 11, cy - 4, 22, 9); ctx.fillRect(gx - 7, cy - 7, 10, 4); ctx.fillRect(gx + 1, cy - 6, 8, 3);
+      ctx.fillStyle = '#6a6a8a'; ctx.fillRect(gx - 10, cy - 3, 20, 7); ctx.fillRect(gx - 6, cy - 6, 8, 4); ctx.fillRect(gx + 2, cy - 5, 6, 3);
+      ctx.fillStyle = '#8a8aa8'; ctx.fillRect(gx - 9, cy - 3, 8, 2); ctx.fillRect(gx - 5, cy - 5, 5, 2);
+      ctx.fillStyle = '#4a4a6a'; ctx.fillRect(gx - 10, cy + 3, 20, 1);
+      for (let i = 0; i < 4; i++) { const ry = (this.t * 1.5 + i * 7) % 26; ctx.fillStyle = '#8ee0ff'; ctx.fillRect(gx - 8 + i * 5, cy + 6 + Math.round(ry), 1, 3); }
       if (this.t > 60 && Math.floor(this.t / 30) % 2) text(ctx, J.isTouch ? 'TAP TO CONTINUE' : 'PRESS JUMP TO CONTINUE', vw / 2, vh - 24, { align: 'center' });
     },
   };
@@ -400,8 +565,12 @@
       for (const c of this.conf) { ctx.fillStyle = c.c; ctx.fillRect(Math.round(c.x), Math.round(c.y), 2, 2); }
       const lines = ['THE MOLTEN CITADEL HAS FALLEN!', 'BARON GLOOMHORN IS NO MORE,', 'AND THE WORLD OF JAMIE IS FREE.', '', 'THANKS FOR PLAYING', 'JUMP WORLD JAMIE', '', 'STAR GEMS: ' + Object.values(J.save.gems).reduce((a, g) => a + g.reduce((x, y) => x + y, 0), 0) + '/30', 'SCORE: ' + J.session.score];
       const y0 = Math.round(vh + 10 - this.t * 0.5);
-      lines.forEach((l, i) => text(ctx, l, vw / 2, Math.max(20 + i * 12, y0 + i * 14), { align: 'center', color: i === 5 ? '#ffe27a' : '#fff6d8' }));
       const gy = vh - 20;
+      lines.forEach((l, i) => { const ly = Math.max(16 + i * 11, y0 + i * 14); if (ly < gy - 70) text(ctx, l, vw / 2, ly, { align: 'center', color: i === 5 ? '#ffe27a' : '#fff6d8' }); });
+      // the vanquished: King Grumble on his back, Baron Gloomhorn sulking
+      ctx.fillStyle = '#7a4a6a'; ctx.fillRect(0, gy, vw, vh - gy); ctx.fillStyle = '#c46a96'; ctx.fillRect(0, gy, vw, 1);
+      A.draw(ctx, Math.floor(this.t / 12) % 2 ? 'king_flip' : 'king_flip2', Math.round(vw * 0.22), gy, {});
+      A.draw(ctx, 'baron_hurt', Math.round(vw * 0.8), gy, { flip: true });
       J.drawJamie(ctx, Math.floor(this.t / 20) % 2 ? 'win' : 'jump', Math.round(vw / 2), gy - (Math.floor(this.t / 20) % 2 ? 0 : 6), {});
       if (this.t > 300 && Math.floor(this.t / 30) % 2) text(ctx, 'THE END', vw / 2, vh - 10, { align: 'center', color: '#ffe27a' });
     },

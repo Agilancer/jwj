@@ -32,9 +32,13 @@
 
   // ---------------- session (carried between levels) ----------------
   J.session = {
-    lives: 5, coins: 0, score: 0, hearts: 3, power: null,
-    reset() { this.lives = 5; this.coins = 0; this.score = 0; this.hearts = 3; this.power = null; },
-    applyTo(p) { p.hearts = 3; this.hearts = 3; p.setPower(this.power, true); },
+    lives: 5, coins: 0, score: 0, hearts: 3, power: null, lantern: false,
+    reset() { this.lives = 5; this.coins = 0; this.score = 0; this.hearts = 3; this.power = null; this.lantern = false; },
+    applyTo(p) {
+      p.hearts = 3; this.hearts = 3;
+      if (this.power === 'lantern') { this.power = null; this.lantern = true; } // ?power=lantern debug
+      p.lantern = this.lantern; p.setPower(this.power, true);
+    },
   };
 
   class Player {
@@ -54,7 +58,7 @@
       this.jumpHeld = false; this.airJumps = 0; this.fuel = 120; this.dashT = 0; this.canDash = true;
       this.poundT = 0; this.wallDir = 0; this.wallLock = 0;
       this.climbing = false;
-      this.scarf = Array.from({ length: 7 }, () => ({ x: 0, y: 0, px: 0, py: 0 }));
+      this.scarf = Array.from({ length: 5 }, () => ({ x: 0, y: 0, px: 0, py: 0 }));
       this.scarfInit = false;
       this.stompChain = 0;
       this.dropThrough = 0;
@@ -86,6 +90,8 @@
         case 'magnet': this.magnet = 1200; J.audio.play('magnet'); L.popText(this.cx, this.y - 10, 'COIN MAGNET', '#ff8a6a'); break;
         case 'watch': L.slowmo = 480; J.audio.play('slowmo'); L.popText(this.cx, this.y - 10, 'SLOW-MO', '#8ee0ff'); break;
         case 'shield': this.shield = true; J.audio.play('shield'); L.popText(this.cx, this.y - 10, 'SHIELD', '#8ee0ff'); break;
+        // the Lantern is passive: it rides along with any ability and lasts until a lost life
+        case 'lantern': this.lantern = J.session.lantern = true; J.audio.play('powerup'); L.popText(this.cx, this.y - 14, 'LANTERN', '#ffe27a'); sparkle(); L.flashMessage(J.POWER_HINTS.lantern); break;
         default:
           if (ABILITIES.includes(kind)) {
             J.audio.play('powerup');
@@ -125,7 +131,7 @@
       this.state = 'dead'; this.stateT = 0; this.deathKind = kind || 'hit';
       this.hearts = 0; this.vx = 0; this.vy = kind === 'pit' ? 0 : -6.5;
       this.invincible = 0; this.mega = 0; this.shield = false;
-      J.session.power = null; this.power = null;
+      J.session.power = null; this.power = null; J.session.lantern = false;
       J.audio.stopSong(); J.audio.setRate(1); J.audio.play('die');
       this.level.hitstop(kind === 'pit' ? 0 : 20);
     }
@@ -175,7 +181,7 @@
       let maxRun = K.RUN * (tiny ? 0.9 : 1) * (mega ? 1.05 : 1) * (this.invincible > 0 ? 1.12 : 1);
       if (this.overlapsTile([T.SAND])) maxRun *= 0.55;
       const ice = this.onGround && (this.groundTile === T.ICE || room.theme === 'snow' && this.groundTile === T.GROUND);
-      const crouching = this.onGround && inp.held.down && !this.dashT && this.state === 'normal' && !tiny;
+      const crouching = this.onGround && inp.held.down && !inp.held.left && !inp.held.right && !this.dashT && this.state === 'normal' && !tiny; // run+down never crouches by accident
       this.crouch = crouching;
       if (this.dashT > 0) {
         this.dashT--; this.vy = 0; this.vx = this.facing * 5.2;
@@ -396,7 +402,7 @@
       if (this.deathKind !== 'pit' || this.stateT > 1) {
         if (this.stateT > 24 && this.deathKind !== 'pit') { this.vy = Math.min(this.vy + 0.32, 8); this.y += this.vy; }
       }
-      if (this.stateT > 150) L.onPlayerDeath();
+      if (this.stateT > 72) L.onPlayerDeath();
     }
     updateScripted() {
       const L = this.level;
@@ -410,16 +416,20 @@
     updateScarf() {
       const s = this.scarf;
       const lay = this.layout || J.jamiePose('idle');
-      const neckX = this.cx - this.facing * 3, neckY = this.bottom + (this.mega > 0 ? lay.neckY * 2 + 4 : lay.neckY + 2);
+      const sc = this.mega > 0 ? 2 : 1;
+      const neckX = this.cx - this.facing * 3 * sc, neckY = this.bottom + (lay.neckY + 2 + (lay.squash || 0)) * sc;
       s[0].x = neckX; s[0].y = neckY;
       const wind = this.level.room.theme === 'sky' ? -0.15 : 0;
+      // the faster Jamie moves, the more the scarf streams out behind him
+      const speed = Math.min(1, Math.hypot(this.vx, this.vy) / 2.4);
+      const grav = 0.16 * (1 - speed * 0.75);
       for (let i = 1; i < s.length; i++) {
         const p = s[i];
-        const vx = (p.x - p.px) * 0.86, vy = (p.y - p.py) * 0.86;
+        const vx = (p.x - p.px) * 0.84, vy = (p.y - p.py) * 0.84;
         p.px = p.x; p.py = p.y;
-        p.x += vx - this.facing * 0.12 + wind; p.y += vy + 0.18 + Math.sin(this.level.t * 0.2 + i) * 0.05;
+        p.x += vx - this.facing * (0.1 + speed * 0.25) + wind; p.y += vy + grav - speed * 0.06 + Math.sin(this.level.t * 0.25 + i * 1.3) * (0.04 + speed * 0.12);
       }
-      const seg = this.mega > 0 ? 4 : 2.4;
+      const seg = 2.6 * sc;
       for (let it = 0; it < 3; it++) for (let i = 1; i < s.length; i++) {
         const a = s[i - 1], b = s[i];
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
@@ -427,23 +437,35 @@
         b.x -= dx * k; b.y -= dy * k;
       }
     }
-    drawScarf(ctx, cx, cy, variant) {
+    drawScarf(ctx, cx, cy) {
       if (this.power === 'tiny' || (this.state === 'dead' && this.stateT > 20)) return;
-      const col = SCARF_COL[variant] || SCARF_COL[''];
+      const col = SCARF_COL[''];
       const s = this.scarf;
-      const w = this.mega > 0 ? 2 : 1;
+      const sc = this.mega > 0 ? 2 : 1, w = 2 * sc;
       const pts = [];
       for (let i = 0; i < s.length - 1; i++) {
         const a = s[i], b = s[i + 1];
         const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)));
         for (let k = 0; k < n; k++) pts.push([Math.round(a.x + (b.x - a.x) * (k / n) - cx), Math.round(a.y + (b.y - a.y) * (k / n) - cy), i]);
       }
+      // a 2-px cloth band with a 1-px outline; the first segment tucks under the knot
       ctx.fillStyle = '#2a1631';
-      for (const [x, y] of pts) ctx.fillRect(x - w, y - w, 2 * w + 1, 2 * w + 1);
-      for (const [x, y, i] of pts) { ctx.fillStyle = i < 2 ? col[0] : col[1]; ctx.fillRect(x - w + 1, y - w + 1, 2 * w - 1, 2 * w - 1); ctx.fillStyle = i % 2 ? col[2] : col[1]; ctx.fillRect(x, y - w + 1, 1, 1); }
-      // frayed tip
+      for (const [x, y] of pts) ctx.fillRect(x - 1, y - 1, w + 2, w + 2);
+      for (const [x, y, i] of pts) { ctx.fillStyle = i === 0 ? col[0] : col[1]; ctx.fillRect(x, y, w, w); ctx.fillStyle = (i + y) % 3 === 0 ? col[2] : col[1]; ctx.fillRect(x, y, w, sc); }
+      // forked, frayed tip
       const tip = pts[pts.length - 1];
-      if (tip) { ctx.fillStyle = col[1]; ctx.fillRect(tip[0] - 1, tip[1] + 1, 1, 2); ctx.fillRect(tip[0] + 1, tip[1] + 1, 1, 1); }
+      if (tip) { const d = J.sign(tip[0] - (pts[0] ? pts[0][0] : tip[0])) || -this.facing; ctx.fillStyle = '#2a1631'; ctx.fillRect(tip[0] + d * w, tip[1] - 1, 2 * sc, 2 * sc); ctx.fillRect(tip[0] + d * w, tip[1] + w - 1, 2 * sc, 2 * sc); ctx.fillStyle = col[1]; ctx.fillRect(tip[0] + d * w, tip[1], sc, sc); ctx.fillRect(tip[0] + d * w, tip[1] + w, sc, sc); }
+    }
+    // the knot wraps the neck on the front layer, so the scarf clearly starts at the collar
+    drawScarfKnot(ctx, x, y, lay) {
+      if (this.power === 'tiny' || (this.state === 'dead' && this.stateT > 20)) return;
+      const col = SCARF_COL[''], sc = this.mega > 0 ? 2 : 1;
+      const ny = y + (lay.neckY + 1 + (lay.squash || 0)) * sc;
+      const x0 = x - 4 * sc;
+      ctx.fillStyle = '#2a1631'; ctx.fillRect(x0 - sc, ny - sc, 10 * sc, 4 * sc);
+      ctx.fillStyle = col[1]; ctx.fillRect(x0, ny, 8 * sc, 2 * sc);
+      ctx.fillStyle = col[2]; ctx.fillRect(x0 + sc, ny, 4 * sc, sc);
+      ctx.fillStyle = col[0]; ctx.fillRect(x0 + (this.facing > 0 ? 0 : 6 * sc), ny, 2 * sc, 2 * sc);
     }
     // ---------- rendering ----------
     pickPose() {
@@ -485,22 +507,24 @@
         if (this.jetting) { ctx.fillStyle = L.t % 4 < 2 ? '#ffe070' : '#ff8a20'; ctx.fillRect(x - this.facing * 8 - 4, y - 12, 2, 3 + (L.t % 3)); ctx.fillRect(x - this.facing * 8 + 2, y - 12, 2, 3 + ((L.t + 1) % 3)); }
         void ax; void ay;
       }
-      this.drawScarf(ctx, cx, cy, scarfVar);
+      this.drawScarf(ctx, cx, cy);
+      void scarfVar;
       if (this.power === 'tiny' && !this.mega) {
         let f = 'j_tiny_idle';
         if (!this.onGround) f = 'j_tiny_jump'; else if (Math.abs(this.vx) > 0.25) f = Math.floor(this.animDist / 5) % 2 ? 'j_tiny_run1' : 'j_tiny_run2';
         const d = J.art.defs[f];
-        J.art.draw(ctx, f, x + (flip ? 0 : 0), y, { flip, sx: this.sqx, sy: this.sqy });
+        J.art.draw(ctx, f, x, y + (this.sqy < 0.85 ? 1 : 0), { flip });
         void d;
       } else {
         const over = this.throwT > 0 && this.onGround && Math.abs(this.vx) > 0.25 ? { l: J.JAMIE_POSES['run' + (1 + Math.floor(this.animDist / 7.5) % 6)].l } : undefined;
         this.layout = J.drawJamie(ctx, pose, x, y, { flip, variant, sx: this.sqx, sy: this.sqy, scale: this.mega > 0 ? 2 : 1, over });
+        if (!['climb1', 'climb2', 'hurt'].includes(pose)) this.drawScarfKnot(ctx, x, y, this.layout);
       }
       // accessories in front
       const lay = this.layout || J.jamiePose('idle');
       const sc = this.mega > 0 ? 2 : 1;
-      if (this.power === 'hardhat') J.art.draw(ctx, 'acc_hardhat', x + (flip ? -1 : 1) * sc, y + (lay.head.y + 2) * sc * this.sqy, { flip, scale: sc });
-      if (this.power === 'lantern') { J.art.draw(ctx, 'acc_lantern', x + this.facing * 8 * sc, y - 12 * sc, { scale: sc }); }
+      if (this.power === 'hardhat') J.art.draw(ctx, 'acc_hardhat', x + (flip ? -1 : 1) * sc, y + (lay.head.y + 2 + (lay.squash || 0)) * sc, { flip, scale: sc });
+      if (this.lantern) { J.art.draw(ctx, 'acc_lantern', x + this.facing * 8 * sc, y - 12 * sc, { scale: sc }); }
       if (this.power === 'pogo' && !this.onGround) J.art.draw(ctx, 'acc_pogo', x, y - 2, {});
       if (this.floating) J.art.draw(ctx, 'acc_umbrella', x + this.facing * 4, y + (lay.head.y - 4) * sc, { scale: sc });
       if (this.power === 'gecko') { ctx.fillStyle = '#9be05a'; }

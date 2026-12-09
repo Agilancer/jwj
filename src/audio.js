@@ -21,7 +21,7 @@
   }
 
   A.unlock = () => {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    if (ctx) { if (ctx.state !== 'running' && !document.hidden) ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
@@ -29,7 +29,11 @@
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
     master.connect(comp); comp.connect(ctx.destination);
-    musicBus = ctx.createGain(); musicBus.gain.value = J.save.opts.music ? 0.42 : 0; musicBus.connect(master);
+    musicBus = ctx.createGain(); musicBus.gain.value = J.save.opts.music ? 0.42 : 0;
+    if (J.isTouch) { // phone speakers can't reproduce sub-bass; keep it from pumping the compressor
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110; hp.Q.value = 0.6;
+      musicBus.connect(hp); hp.connect(master);
+    } else musicBus.connect(master);
     sfxBus = ctx.createGain(); sfxBus.gain.value = J.save.opts.sfx ? 0.7 : 0; sfxBus.connect(master);
     // echo send used by the cavern theme
     echo = ctx.createDelay(1.0); echo.delayTime.value = 0.32;
@@ -136,7 +140,9 @@
     slowmo: (t) => { osc('sine', t, 0.8, 900, 150, 0.15, null, { vib: 6, vibDepth: 0.05 }); },
   };
   let lastPlay = {};
+  const HAPTIC = { stomp: 12, hurt: 40, thud: 22, pound: 22, die: 60, bossHit: 30 };
   A.play = (name, opts = {}) => {
+    if (HAPTIC[name] && J.haptic) J.haptic(HAPTIC[name]);
     if (!A.ready || !J.save.opts.sfx || !SFX[name]) return;
     const now = ctx.currentTime;
     if (!opts.force && lastPlay[name] && now - lastPlay[name] < 0.035) return; // avoid stacking
@@ -158,6 +164,7 @@
   };
   function playNote(inst, f, t, dur, send) {
     const I = INST[inst];
+    if (inst === 'bass' && J.isTouch && f < 130) playNote('sbass', f * 2, t, dur, send); // audible on phone speakers
     const o = { attack: I.attack, sustain: I.sustain || undefined, decay: I.decay, release: 0.04, send };
     if (I.vib && dur > 0.18) { o.vib = I.vib; o.vibDepth = I.vibDepth; o.vibDelay = 0.12; }
     if (!I.sustain) { osc(I.wave, t, Math.max(0.05, Math.min(dur, I.decay * 3)), f, 0, I.vol, musicBus, { attack: I.attack, send }); return; }
@@ -197,6 +204,9 @@
     if (!current) return;
     const c = current;
     const stepDur = 60 / (c.song.bpm * c.rate) / 4;
+    // after the tab was throttled or the context suspended, skip ahead instead of
+    // firing every missed note at once
+    if (c.next < ctx.currentTime - 0.05) c.next = ctx.currentTime + 0.02;
     while (c.next < ctx.currentTime + 0.12) {
       const i = c.step % c.len;
       if (c.once && c.step >= c.len) { A.stopSong(); if (c.song.after) A.playSong(c.song.after); return; }
@@ -221,7 +231,10 @@
     J.save.opts.sfx = !J.save.opts.sfx; J.writeSave();
     if (sfxBus) sfxBus.gain.value = J.save.opts.sfx ? 0.7 : 0;
   };
-  A.duck = (v) => { if (musicBus && J.save.opts.music) musicBus.gain.setTargetAtTime(0.42 * v, ctx.currentTime, 0.05); };
+  // duck(true) lowers the music (pause menu), duck(false) restores it
+  A.duck = (v) => { if (musicBus) { const base = J.save.opts.music ? 0.42 : 0; musicBus.gain.setTargetAtTime(v ? base * 0.3 : base, ctx.currentTime, 0.05); } };
+  // stop all sound while the page is hidden; resume on the next gesture
+  A.suspend = () => { if (ctx && ctx.state === 'running') ctx.suspend(); };
 
   // ---------------- songs (original compositions) ----------------
   const D4 = 'k . h . s . h . k . h k s . h .';

@@ -36,18 +36,24 @@
     m.e(89, 4, 'icicle'); m.e(95, 4, 'icicle'); m.e(101, 4, 'icicle'); m.e(107, 4, 'icicle');
     m.coins(85, 9, 24, -1);
     // snowfield: yetis, penguins, owl, a hidden 1up, the igloo door
+    m.set(114, 13, 'k');
     m.e(118, 13, 'yeti'); m.e(124, 13, 'penguin'); m.e(132, 9, 'owl');
-    m.str(120, 10, 'b?b'); m.hidden(127, 9, '1up');
+    m.str(119, 10, 'b?b');
+    m.coins(123, 10, 5); m.hidden(125, 10, '1up'); // the missing coin in the row is the tell
     m.fill(130, 10, 133, 13, 'X');
-    m.lucky(138, 10, 'soda');
-    m.door(142, 13, { to: 'igloo', door: 0, secret: true });
-    m.door(148, 13, {});
+    m.lucky(137, 10, 'soda');
+    // a snowdrift with a soft base: the igloo door hides inside, and the penguin that
+    // patrols here waddles straight through it
+    m.fill(140, 10, 143, 13, '#'); m.fill(140, 12, 143, 13, 'f');
+    m.door(142, 13, { to: 'igloo', door: 0, secret: true, hidden: true });
+    m.door(148, 13, { hidden: true });
     m.e(145, 13, 'penguin');
     // secret vine to a summit ledge with gem 3
     m.coins(151, 10, 3, -1);
     m.hidden(155, 10, 'vine');
     m.fill(157, 3, 162, 3, 'I'); m.set(161, 2, '3'); m.set(159, 2, '+'); m.coins(158, 1, 4);
     // conclusion: an icy slide down to the bell
+    m.stairs(158, 2, 1, 13, 'X'); // the visible step up to the summit (no secret needed)
     m.ground(162, 170, 9);
     m.fill(162, 9, 170, 9, 'I');
     m.stairs(171, 4, -1, 13, '#');
@@ -97,17 +103,25 @@
         m.e(87, 9, 'crab');
     // twist: jellyfish field over broken piers
     m.pit(98, 128); m.liquid(98, 128);
-    m.str(98, 11, '-----'); m.str(106, 10, '-----'); m.str(114, 11, '-----'); m.str(122, 10, '-------');
+    m.str(98, 11, '-----'); m.str(122, 10, '-------');
+    // two of the piers are gone: geyser rocks bridge the gaps
+    m.fill(108, 12, 109, 16, 'X'); m.e(108, 11, 'geyser:6:150:0');
+    m.fill(115, 12, 116, 16, 'X'); m.e(115, 11, 'geyser:6:150:75');
     m.e(104, 11, 'jelly:3'); m.e(112, 10, 'jelly:4'); m.e(120, 11, 'jelly:3');
     m.e(110, 4, 'gull'); m.e(118, 14, 'puffer:2');
     m.coins(99, 8, 28, -1);
     // mega muffin + brick reef to smash, hidden 1up, the grotto door
+    m.set(130, 13, 'k');
     m.lucky(132, 10, 'muffin');
+    m.coins(131, 10, 7, -3); m.hidden(134, 7, '1up'); // the arc is missing its top coin
     m.fill(138, 9, 141, 13, 'b');
     m.e(136, 13, 'crab'); m.e(145, 13, 'crab');
-    m.hidden(144, 9, '1up');
-    m.door(149, 13, { to: 'grotto', door: 0, secret: true });
-    m.door(155, 13, {});
+    // a geyser on the beach throws Jamie onto a rock shelf; the grotto door shimmers there
+    m.e(147, 13, 'geyser:6:150:40');
+    m.fill(149, 7, 153, 8, 'X');
+    m.door(151, 6, { to: 'grotto', door: 0, secret: true, hidden: true });
+    m.coins(149, 6, 2);
+    m.door(156, 13, { hidden: true });
     m.e(152, 5, 'gull');
     // conclusion: geyser to a sea stack with gem 3, then the bell
     m.pit(159, 168); m.liquid(159, 168);
@@ -159,15 +173,20 @@
     m.e(95, 2, 'gull'); m.e(105, 3, 'gull');
     m.coins(86, 4, 20, -1);
     m.ground(107, 120, 10);
+    m.set(108, 9, 'k');
     m.e(112, 9, 'frog'); m.e(117, 9, 'spikeback');
-    m.hidden(114, 6, '1up');
+    m.set(114, 4, 'o'); m.set(113, 5, 'o'); m.set(115, 5, 'o'); m.hidden(114, 5, '1up'); // a coin crown around an empty middle
     // circling clouds
     m.e(124, 9, 'plat:c:5:3:1:0:cloud');
     m.e(134, 8, 'plat:c:5:3:1:3:cloud');
     m.ground(140, 152, 11);
-    m.door(143, 10, { to: 'palace', door: 0, secret: true });
-    m.door(149, 10, {});
-    m.e(146, 4, 'nimbo');
+    // an updraft fan lifts Jamie to a cloud shelf; the palace door shimmers into view there
+    m.set(141, 10, 'F');
+    m.fill(143, 4, 147, 4, 'X');
+    m.door(145, 3, { to: 'palace', door: 0, secret: true, hidden: true });
+    m.coins(143, 3, 2);
+    m.door(150, 10, { hidden: true });
+    m.e(156, 2, 'nimbo');
     // conclusion: falling clouds (keep moving!) to the bell isle
     m.e(155, 11, 'plat:fall::3');
     m.e(160, 10, 'plat:fall::3');
@@ -210,10 +229,12 @@
     m.fill(60, 10, 63, 13, 'X');
     m.e(59, 10, 'zap');
     m.e(61, 9, 'cannon');
+    m.set(65, 10, 'X'); m.set(67, 10, 'X'); m.hidden(66, 10, '1up'); // a crate missing from the row
     m.set(68, 13, 'k');
     m.lucky(71, 10, 'watch');
     // twist: acid vat crossed on conveyor islands with vertical saws
     m.pit(76, 104); m.liquid(76, 104);
+    m.set(106, 13, 'k');
     m.fill(78, 12, 81, 12, '<'); m.fill(86, 11, 89, 11, '>'); m.fill(94, 12, 97, 12, '<'); m.fill(100, 11, 103, 11, '>');
     m.e(83, 5, 'saw:v:5:1.2'); m.e(91, 4, 'saw:v:5:1.4'); m.e(98, 5, 'saw:v:5:1');
     m.coins(79, 9, 24, -1);
@@ -221,14 +242,18 @@
     m.lucky(108, 10, 'dash');
     m.fill(113, 9, 122, 13, 'X'); m.col(113, 12, 'xx');
     m.fill(114, 12, 121, 13, '.'); m.set(120, 13, '1'); m.coins(115, 12, 4);
-    m.stairs(110, 3, 1, 13, 'X');
+    m.stairs(110, 3, 1, 11, 'X'); // raised steps leave a passage to the cracked wall
     m.e(118, 8, 'gearbot');
     m.e(126, 13, 'cannon:l');
-    m.e(130, 13, 'gearbot'); m.hidden(133, 9, '1up');
+    m.e(130, 13, 'gearbot');
     m.e(137, 9, 'saw:c:4:1.5');
-    m.door(142, 13, { to: 'vault', door: 0, secret: true });
-    m.door(148, 13, {});
-    m.e(145, 12, 'zap:ccw'); m.fill(144, 13, 146, 13, 'X');
+    // a belt that runs straight into a machine housing: its lower face is fake and the
+    // vault door hides inside
+    m.fill(132, 14, 138, 14, '>');
+    m.fill(139, 10, 142, 13, '#'); m.fill(139, 12, 141, 13, 'f');
+    m.door(141, 13, { to: 'vault', door: 0, secret: true, hidden: true });
+    m.door(150, 13, { hidden: true });
+    m.e(146, 12, 'zap:ccw'); m.fill(145, 13, 147, 13, 'X');
     // conclusion: conveyor gauntlet with pistons, gem 3 above the roof
     m.fill(152, 14, 175, 14, '<');
     m.fill(154, 2, 174, 5, '#');
@@ -260,7 +285,7 @@
     // shades drifting in a long hall
     m.e(44, 8, 'shade'); m.e(56, 6, 'shade');
     m.e(48, 13, 'imp'); m.e(52, 13, 'guard');
-    m.str(46, 10, 'b?b'); m.hidden(50, 6, '1up');
+    m.str(46, 10, 'b?b'); m.set(46, 6, 'o'); m.set(48, 6, 'o'); m.hidden(47, 6, '1up'); // the gap in the coin pair is the tell
     // crumbling bridge over lava with an orbiting wisp
     m.pit(60, 76); m.liquid(60, 76);
     m.str(60, 12, '='.repeat(17));
@@ -272,25 +297,39 @@
     m.e(89, 11, 'plat:fall::3'); m.e(94, 10, 'plat:fall::3'); m.e(99, 11, 'plat:fall::3');
     m.e(96, 14, 'magma:1:7');
     m.str(93, 6, '---'); m.set(94, 5, '1');
-    m.e(110, 13, 'imp'); m.e(116, 7, 'wisp');
+    // the forge approach: imps, a flame block, then a coin trail that runs straight into
+    // the wall of a forge chimney (its face is fake: the forge door hides behind it)
+    m.e(108, 13, 'imp'); m.e(116, 7, 'wisp:2:1.3:1');
     m.str(112, 10, 'b!b'); m.items.push({ x: 113, y: 10, item: 'flame' });
-    m.door(120, 13, { to: 'forge', door: 0, secret: true });
-    m.door(126, 13, {});
+    m.fill(118, 2, 122, 3, '#'); m.fill(118, 10, 122, 13, '#');
+    m.fill(118, 12, 120, 13, 'f');
+    m.coins(115, 13, 3);
+    m.door(120, 13, { to: 'forge', door: 0, secret: true, hidden: true });
+    m.door(126, 13, { hidden: true });
+    m.e(124, 13, 'imp');
     m.e(123, 6, 'shade');
-    // fake wall pocket with gem 3
-    m.fill(130, 2, 134, 13, '#'); m.fill(130, 11, 131, 13, 'f'); m.fill(132, 11, 133, 13, '.'); m.set(133, 13, '3'); m.set(132, 13, '+');
-    m.fill(130, 11, 131, 13, 'f');
-    m.fill(134, 11, 134, 13, '.');
-    m.e(140, 13, 'guard');
+    // escalation: a crumbling causeway over a magma pool, blobs leaping through it
+    m.pit(128, 139); m.liquid(128, 139);
+    m.str(128, 12, '='.repeat(12));
+    m.e(131, 14, 'magma:0:7'); m.e(137, 14, 'magma:2:7');
+    m.e(134, 7, 'wisp:3:1.4:2');
+    m.coins(129, 9, 10, -1);
+    m.e(141, 13, 'guard'); m.e(144, 7, 'shade');
     m.set(146, 13, 'k');
     m.set(150, 10, 'T'); m.set(160, 10, 'T');
     m.door(155, 13, { to: 'citadel', door: 0 });
+    // gem 3: past the boss door the hall ends in a wall; the coin trail runs into its soft base
+    m.coins(161, 13, 4);
+    m.fill(166, 2, 175, 13, '#'); m.fill(166, 11, 167, 13, 'f');
+    m.fill(168, 11, 174, 13, '.'); m.set(173, 13, '3'); m.set(170, 13, '+'); m.coins(168, 12, 2);
     // the Baron's arena
     const t = new R(34, 16, { theme: 'lava', music: 'boss', bossGoal: [29, 13], bgwall: 'windows' });
     t.fill(0, 0, 33, 1, '#'); t.ground(0, 33, 14); t.fill(0, 0, 0, 15, '#'); t.fill(33, 0, 33, 15, '#');
     t.door(2, 13, {});
-    t.set(5, 9, 'T'); t.set(16, 8, 'T'); t.set(28, 9, 'T');
-    t.str(7, 10, '---'); t.str(24, 10, '---');
+    t.set(5, 9, 'T'); t.set(12, 7, 'T'); t.set(21, 7, 'T'); t.set(28, 9, 'T');
+    // arena gimmick: the refuge ledges are crumbling obsidian; they give way under Jamie and
+    // re-form a few seconds later, so the shockwave dodge has to be timed, not camped
+    t.str(7, 10, '==='); t.str(24, 10, '==='); t.str(15, 6, '===');
     t.e(24, 13, 'boss:baron');
     add({
       name: 'Molten Citadel', short: '10 MOLTEN CITADEL', theme: 'lava', music: 'lava', tagline: 'FACE BARON GLOOMHORN!', secrets: 3, par: 280, boss: true,

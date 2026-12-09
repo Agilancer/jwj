@@ -4,12 +4,14 @@ top-left lighting, selective outlines and hand-placed details).
 Output: a JS snippet printed to stdout (paste/append into src/art_bosses.js)."""
 import math
 
-W, H = 48, 48
+K = 1.4                 # geometry below is authored on a 48-px grid and rasterised at K x
+W, H = 68, 68
 RAMPS = {
+    'rim': ['6', '6', '6', '6'],
     'scale': ['1', '2', '3', '4'],
     'scaleB': ['0', '1', '2', '3'],  # far-side limbs, darker
     'cape': ['A', 'A', 'E', 'I'],
-    'horn': ['g', 'G', 'y', 'Y'],
+    'horn': ['K', 'k', 't', 'T'],   # old bone, not gold
     'iron': ['0', 'Z', 's', 'S'],
     'chest': ['1', '1', '2', '2'],
 }
@@ -29,6 +31,7 @@ class Canvas:
             self.shade[y][x] = s
 
     def ellipse(self, cx, cy, rx, ry, mat, light=0.0):
+        cx, cy, rx, ry = cx * K, cy * K, rx * K, ry * K
         self.n += 1
         for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
             for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
@@ -38,6 +41,7 @@ class Canvas:
                     self.put(x, y, mat, s)
 
     def poly(self, pts, mat, light=0.0):
+        pts = [(x * K, y * K) for x, y in pts]
         self.n += 1
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
@@ -49,6 +53,7 @@ class Canvas:
                     self.put(x, y, mat, s)
 
     def thick_path(self, pts, widths, mat, light=0.0, ridges=0):
+        pts = [(x * K, y * K) for x, y in pts]; widths = [w * K for w in widths]
         self.n += 1
         for i, ((x, y), w) in enumerate(zip(pts, widths)):
             r = w / 2
@@ -129,18 +134,18 @@ def build(p):
     c.ellipse(40 + hx, 17 + hy, 5.5, 4.2, 'scale', light=0.25)  # snout
     mo = p.get('mouth', 0)
     c.ellipse(38 + hx, 21 + hy + mo, 6.5, 2.6, 'scale', light=-0.1)  # jaw
-    # ---- horn (ram curl, side view) ----
+    # ---- horn (big ram curl, side view) ----
     pts, ws = [], []
-    steps = 22
+    steps = 30
     for i in range(steps):
         t = i / (steps - 1)
-        th = -1.05 - t * 3.6
-        r = 7.2 - t * 4.0
-        pts.append((29.5 + hx + math.cos(th) * r, 11.5 + hy + math.sin(th) * r))
-        ws.append(4.4 - t * 2.0)
-    c.thick_path(pts, ws, 'horn', light=0.25, ridges=4)
-    # far horn tip peeking above the head
-    c.thick_path([(36 + hx, 7 + hy), (37 + hx, 4 + hy), (36 + hx, 2 + hy)], [3, 2.4, 1.6], 'horn', light=0.5)
+        th = -1.15 - t * 4.3
+        r = 8.4 - t * 4.6
+        pts.append((29.5 + hx + math.cos(th) * r, 13.0 + hy + math.sin(th) * r))
+        ws.append(5.8 - t * 3.0)
+    c.thick_path(pts, ws, 'horn', light=0.25, ridges=5)
+    # far horn: a sharp spike sweeping up and back over the head
+    c.thick_path([(35 + hx, 8 + hy), (37 + hx, 4 + hy), (37.5 + hx, 1.5 + hy), (36.5 + hx, -0.5 + hy)], [3.4, 2.8, 2.0, 1.2], 'horn', light=0.5)
 
     # ---- resolve to chars with outlines ----
     g = [['.'] * W for _ in range(H)]
@@ -158,6 +163,21 @@ def build(p):
                     ch = RAMPS[m][0] if m not in ('scale', 'scaleB', 'chest') else '0'
                     break
             g[y][x] = ch
+    # warm rim light: the citadel's lava glows from below-right, so the last lit pixel on
+    # the right/bottom silhouette of hide, horn and iron catches a hot orange edge
+    rim = [row[:] for row in g]
+    for y in range(H):
+        for x in range(W):
+            m = c.mat[y][x]
+            if m not in ('scale', 'horn', 'iron', 'chest') or g[y][x] in '0o':
+                continue
+            right = x + 1 >= W or c.mat[y][x + 1] is None
+            below = y + 1 >= H or c.mat[y + 1][x] is None
+            if right or (below and m != 'iron'):
+                rim[y][x] = '6' if m != 'horn' else 'O'
+            elif (x + 2 < W and c.mat[y][x + 2] is None and m == 'scale'):
+                rim[y][x] = '5'
+    g = rim
     # outer outline
     out = [row[:] for row in g]
     for y in range(H):
@@ -175,62 +195,96 @@ def build(p):
         if 0 <= x < W and 0 <= y < H:
             g[y][x] = ch
 
-    # ---- details ----
+    def S(v):
+        return int(round(v * K))
+
+    def solid(x, y):
+        return 0 <= x < W and 0 <= y < H and g[y][x] not in '.o'
+
+    # ---- details (final-pixel coordinates) ----
     # cape lining stripe + clasp
-    for yy in range(18 + by, 30 + by):
-        xx = 9 - (yy - 18 - by) // 3 - flare // 3
-        if g[yy][xx] not in '.o':
+    for yy in range(S(18 + by), S(30 + by)):
+        xx = S(9 - flare / 3) - (yy - S(18 + by)) // 3
+        if solid(xx, yy):
             px(xx, yy, 'D')
-    for (x, y) in ((23, 16), (24, 16), (23, 17), (24, 17)):
-        px(x, y + by, 'y')
-    px(23, 16 + by, 'Y')
-    # magma cracks on chest
-    cracks = [(29, 24), (30, 25), (30, 26), (29, 27), (30, 28), (31, 29), (31, 30), (30, 31), (31, 32), (33, 26), (34, 27), (33, 28), (34, 29), (27, 29), (28, 30)]
-    for (x, y) in cracks:
-        yy = y + by + int(cr * 0.6)
-        if g[yy][x] not in '.o':
-            px(x, yy, 'x' if (x + y) % 3 else '7')
-    # eye (angry brow) or shut
-    ex, ey = 37 + hx, 12 + hy
+            if solid(xx + 1, yy):
+                px(xx + 1, yy, 'D')
+    cx0, cy0 = S(23.5), S(16 + by)
+    for (dx, dy, ch) in ((0, 0, 'Y'), (1, 0, 'y'), (2, 0, 'y'), (0, 1, 'y'), (1, 1, 'y'), (2, 1, 'G'), (0, 2, 'y'), (1, 2, 'G'), (2, 2, 'G')):
+        px(cx0 + dx, cy0 + dy, ch)
+    # chest: three armour plates split by clean glowing lava seams
+    ccx, ccy, crx, cry = 31 * K, (29 + by + cr * 0.6) * K, 6.5 * K, 6.5 * K
+    for k, off in enumerate((-2.6, 1.4)):
+        sy = int(round(ccy + off * K))
+        for x in range(int(ccx - crx) + 2, int(ccx + crx) - 1):
+            dx = (x + 0.5 - ccx) / crx
+            if dx * dx >= 0.8:
+                continue
+            yy = sy + int(round(dx * dx * 2))    # seams curve with the barrel chest
+            if solid(x, yy) and c.mat[yy][x] == 'chest':
+                edge = dx * dx > 0.55
+                px(x, yy, '7' if edge else 'x')
+                if solid(x, yy + 1) and c.mat[yy + 1][x] == 'chest' and not edge:
+                    px(x, yy + 1, '7')
+    # eye: angry brow over a 2x2 white-hot core with an orange glow ring
+    ex, ey = S(37 + hx), S(12 + hy)
     if p.get('shut'):
-        for x in range(ex - 1, ex + 3):
-            px(x, ey + 1, 'o')
-        px(ex - 2, ey, 'o'); px(ex + 3, ey, 'o')
-    else:
         for x in range(ex - 2, ex + 4):
-            px(x, ey - 2, 'o')
-        px(ex - 3, ey - 3, 'o'); px(ex + 4, ey - 1, 'o')
-        for (x, y, ch) in ((ex - 1, ey - 1, 'x'), (ex, ey - 1, 'U'), (ex + 1, ey - 1, 'U'), (ex + 2, ey - 1, 'O'), (ex + 3, ey - 1, 'o'),
-                           (ex - 1, ey, 'U'), (ex, ey, 'U'), (ex + 1, ey, 'e'), (ex + 2, ey, 'e'), (ex + 3, ey, 'o'),
-                           (ex - 1, ey + 1, 'O'), (ex, ey + 1, 'O'), (ex + 1, ey + 1, 'O'), (ex + 2, ey + 1, 'o')):
-            px(x, y, ch)
-        px(ex - 1, ey - 1, 'W')
-    # nostril
-    px(44 + hx, 15 + hy, 'o'); px(43 + hx, 15 + hy, '1')
-    # mouth / jaw line + tusk
-    if mo:
-        for x in range(34 + hx, 45 + hx):
-            for yy in range(19 + hy, 20 + hy + mo):
-                if g[yy][x] not in '.':
-                    px(x, yy, 'D' if yy > 19 + hy else 'o')
-        for x in range(35 + hx, 44 + hx):
-            if g[20 + hy + mo // 2][x] == 'D':
-                px(x, 20 + hy + mo // 2, 'x' if x % 2 else 'O')
-        px(41 + hx, 20 + hy + mo - 1, 'T'); px(41 + hx, 19 + hy + mo - 2, 'T'); px(42 + hx, 20 + hy + mo - 1, 'w')
+            px(x, ey + 1, 'o')
+        px(ex - 3, ey, 'o'); px(ex + 4, ey, 'o'); px(ex - 3, ey - 1, 'o')
     else:
-        for x in range(34 + hx, 45 + hx):
-            if g[19 + hy][x] not in '.':
-                px(x, 19 + hy, 'o')
-        for (x, y, ch) in ((41, 18, 'T'), (41, 17, 'T'), (42, 18, 'w'), (41, 16, 'o'), (42, 17, 'o'), (40, 17, 'o'), (40, 18, 'o')):
-            px(x + hx, y + hy, ch)
-    # scale texture on torso
-    for y in range(20, 36):
-        for x in range(16, 34):
-            yy = y + by
-            if 0 <= yy < H and g[yy][x] == '2' and (x * 3 + y * 5) % 11 == 0:
-                px(x, yy, '3')
-    # gauntlet knuckle shine + claws on feet
-    px(36 + ax, 29 + by + ay, 'S')
+        for i, x in enumerate(range(ex - 4, ex + 5)):
+            px(x, ey - 3 + i // 4, 'o')
+            px(x, ey - 4 + i // 4, 'o' if i < 6 else g[ey - 4 + i // 4][x])
+        ring = [(-2, -1, '7'), (-1, -2, 'O'), (0, -2, 'O'), (1, -2, '7'), (2, -1, 'o'),
+                (-2, 0, 'O'), (-2, 1, '7'), (-1, 2, '7'), (0, 2, 'O'), (1, 2, '7'), (2, 0, 'O'), (2, 1, 'o'),
+                (-1, -1, 'U'), (0, -1, 'U'), (1, -1, 'O'), (-1, 0, 'U'), (0, 0, 'W'), (1, 0, 'U'),
+                (-1, 1, 'O'), (0, 1, 'U'), (1, 1, 'O')]
+        for (dx, dy, ch) in ring:
+            px(ex + dx, ey + dy, ch)
+    # nostril
+    nx_, ny_ = S(43.5 + hx), S(15 + hy)
+    px(nx_, ny_, 'o'); px(nx_ + 1, ny_, 'o'); px(nx_ - 1, ny_, '1')
+    # mouth / jaw line + tusk
+    mo = p.get('mouth', 0)
+    jy = S(19 + hy)
+    if mo:
+        # open jaw: a wedge that widens toward the snout, fire glowing in the throat, fangs
+        mh = S(mo) + 1
+        x0, x1 = S(34 + hx), S(45 + hx)
+        for x in range(x0, x1):
+            hgt = max(1, int(round(mh * min(1.0, (x - x0 + 1) / ((x1 - x0) * 0.55)))))
+            for yy in range(jy, jy + hgt + 1):
+                if not (solid(x, yy) or g[yy][x] == 'o'):
+                    continue
+                if yy == jy or yy == jy + hgt:
+                    px(x, yy, 'o')
+                else:
+                    throat = (x - x0) < (x1 - x0) * 0.4
+                    px(x, yy, ('x' if yy == jy + hgt // 2 + 1 else 'O') if throat else 'D')
+        for x in range(x0 + 5, x1 - 1, 3):
+            if g[jy + 1][x] == 'D':
+                px(x, jy + 1, 'w')
+            if g[jy + mh - 1][x + 1] == 'D':
+                px(x + 1, jy + mh - 1, 'w')
+    else:
+        for x in range(S(34 + hx), S(45 + hx)):
+            if solid(x, jy):
+                px(x, jy, 'o')
+        tx = S(41 + hx)
+        for (dx, dy, ch) in ((0, -1, 'T'), (0, -2, 'T'), (1, -1, 'w'), (0, -3, 'w'), (-1, -1, 'o'), (-1, -2, 'o'), (1, -2, 'o'), (0, -4, 'o')):
+            px(tx + dx, jy + dy, ch)
+    # gauntlet knuckle shine
+    ax, ay = p.get('arm', (0, 0))
+    gx, gy = S(36 + ax), S(31 + by + ay)
+    px(gx - 1, gy - 3, 'S'); px(gx, gy - 3, 'S'); px(gx - 2, gy - 2, 'S')
+    # foot claws
+    if not jump:
+        for (fx, base) in ((38 + lf[0] + lf[1], 47), (27 + lb[0] + lb[1], 47)):
+            X, Y = S(fx), S(base) - 1
+            for k in range(3):
+                if solid(X - 1 - k * 2, Y - 1):
+                    px(X - k * 2, Y, 'w'); px(X - k * 2, Y - 1, 'T')
     return [''.join(r) for r in g]
 
 

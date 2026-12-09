@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 /* Level reachability checker: simulates Jamie's real jump physics from every standable
    tile (BFS) and reports whether the goal, checkpoint, gems and doors can be reached
-   without power-ups. Usage: node tools/reach.js [levelNumber] [--power rocket|...] [--map] */
+   without power-ups. Usage: node tools/reach.js [levelNumber] [--power rocket|tiny] [--map]
+     [--strict]     hidden blocks are absent (no hidden vines) and fake walls 'f' count as solid:
+                    the goal must still be reachable for a player who finds no secrets.
+     [--no-geyser]  geysers never fire (checks the gaps they bridge are still jumpable)
+     [--breakable]  cracked walls 'x' and bricks 'b' count as air (dash / hard hat / pound),
+                    to check that power-gated gems really open up with their power. */
 global.J = {};
 require('../src/levels.js');
 try { require('../src/levels2.js'); } catch (e) { if (!/Cannot find module/.test(e.message)) throw e; }
@@ -15,6 +20,10 @@ const K = { RUN: 2.35, ACC: 0.17, AIR: 0.13, GUP: 0.264, GDN: 0.45, MAXF: 7, JUM
 const args = process.argv.slice(2);
 const only = args.find((a) => /^\d+$/.test(a));
 const power = args.includes('--power') ? args[args.indexOf('--power') + 1] : null;
+const TINY = power === 'tiny'; // Tiny Tonic: 6x11 hitbox, 5.0 jump, 0.68 gravity, fits 1-tile gaps
+const STRICT = args.includes('--strict');
+const BREAK = args.includes('--breakable');
+const NOGEYSER = args.includes('--no-geyser'); // geysers off: the gaps they bridge must still be jumpable
 
 function analyse(li) {
   const def = J.LEVELS[li - 1];
@@ -23,7 +32,12 @@ function analyse(li) {
     const rows = r.map; const h = rows.length; const w = Math.max(...rows.map((s) => s.length));
     const legend = Object.assign({}, def.legend || {}, r.legend || {});
     const cell = (x, y) => { if (x < 0 || x >= w) return y >= h ? '.' : '#'; if (y < 0) return '.'; if (y >= h) return '.'; const c = rows[y][x] || '.'; return c; };
-    const kind = (x, y) => { const c = cell(x, y); if (legend[c]) return 'ent'; return c; };
+    const kind = (x, y) => {
+      const c = cell(x, y); if (legend[c]) return 'ent';
+      if (STRICT && c === 'f') return '#';
+      if (BREAK && (c === 'x' || c === 'b')) return '.';
+      return c;
+    };
     rooms[name] = { name, rows, w, h, legend, cell, kind, doors: [], marks: {} };
     // doors & marks
     const dl = [];
@@ -58,7 +72,7 @@ function analyse(li) {
         else for (let i = 0; i < wT; i++) R.extra.add((x + i) + ',' + y);
       } else if (k === 'bounce') { const wT = +a[0] || 3; for (let i = 0; i < wT; i++) R.springs.set((x - Math.floor((wT - 1) / 2) + i) + ',' + y, 9.6); }
       else if (k === 'fan') { R.fans.set(x + ',' + y, +a[0] || 7); R.extra.add(x + ',' + y); }
-      else if (k === 'geyser') R.springs.set(x + ',' + y, 8.5);
+      else if (k === 'geyser') { if (!NOGEYSER) R.springs.set(x + ',' + y, 8.5); }
       else if (k === 'devil') { const rg = +a[0] || 4; for (let i = -Math.ceil(rg / 2); i <= Math.ceil(rg / 2); i++) R.springs.set((x + i) + ',' + y, 9); }
       else if (k === 'cannon') { R.extra.add(x + ',' + y); }
       else if (k === 'thud') { for (let yy = y; yy < R.h && !SOLID.has(R.kind(x, yy + 2)); yy++) { R.extra.add(x + ',' + yy); R.extra.add((x + 1) + ',' + yy); } }
@@ -68,7 +82,7 @@ function analyse(li) {
     const hid = [];
     for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) { const c = R.cell(x, y); if ((c === 'h' || c === '!' || c === '$') && !R.legend[c]) hid.push({ x, y, c }); }
     hid.sort((a, b) => a.x - b.x || a.y - b.y);
-    hid.forEach((hcell, i) => { if (rr.items && rr.items[i] === 'vine' && hcell.c !== '$') { for (let y = hcell.y - 1; y >= 0 && !solidAt(R, hcell.x, y); y--) R.vines.add(hcell.x + ',' + y); } });
+    hid.forEach((hcell, i) => { if (rr.items && rr.items[i] === 'vine' && hcell.c !== '$' && !(STRICT && hcell.c === 'h')) { for (let y = hcell.y - 1; y >= 0 && !solidAt(R, hcell.x, y); y--) R.vines.add(hcell.x + ',' + y); } });
   }
   const blocks = (R, tx, ty, dir, prevBottom) => {
     if (solidAt(R, tx, ty)) return true;
@@ -78,19 +92,19 @@ function analyse(li) {
     return false;
   };
   const standable = (R, x, y) => {
-    if (solidAt(R, x, y) || solidAt(R, x, y - 1)) return false;
+    if (solidAt(R, x, y) || (!TINY && solidAt(R, x, y - 1))) return false;
     const c = R.kind(x, y + 1);
     return SOLID.has(c) || ONEWAY.has(c) || R.extra.has(x + ',' + (y + 1)) || R.springs.has(x + ',' + (y + 1)) || R.springs.has(x + ',' + y);
   };
   // simulate one flight; returns landing node key or null
   function fly(R, px, py, vx, vy, dir, hold, dbl) {
-    const w = 10, h = 22;
+    const w = TINY ? 6 : 10, h = TINY ? 11 : 22;
     let x = px, y = py, jumped = 0, air = dbl ? 1 : 0;
     for (let f = 0; f < 240; f++) {
       const holding = f < hold;
       vx = Math.abs(vx - dir * K.RUN) < K.AIR ? dir * K.RUN : vx + Math.sign(dir * K.RUN - vx) * K.AIR;
       if (!dir) vx *= 0.97;
-      let g = vy < 0 ? K.GUP : K.GDN;
+      let g = (vy < 0 ? K.GUP : K.GDN) * (TINY ? 0.68 : 1);
       if (holding && Math.abs(vy) < 1) g *= 0.5;
       if (!holding && vy < K.CUT) vy = K.CUT;
       if (air && f === 18 && power === 'rocket') { vy = -5.7; air = 0; jumped = 1; }
@@ -151,15 +165,15 @@ function analyse(li) {
       for (let k = 1; k <= fan; k++) { if (solidAt(R, x, y - k) || solidAt(R, x, y - k - 1)) break; top = y - k; for (const d of [-1, 0, 1]) if (standable(R, x + d, y - k)) push(rn, x + d, y - k); }
       // hover at the top of the column, then drift off sideways
       for (const dir of [-1, 1]) for (const vx0 of [0, 1.2, 2.35]) for (const hold of [0, 999]) {
-        const res = fly(R, x * TS + 3, (top + 1) * TS - 22, dir * vx0, -1.2, dir, hold);
+        const res = fly(R, x * TS + 3, (top + 1) * TS - (TINY ? 11 : 22), dir * vx0, -1.2, dir, hold);
         if (res && (standable(R, res.x, res.y) || res.vine)) push(rn, res.x, res.y);
       }
     }
     // jumps
     const spring = R.springs.get(x + ',' + (y + 1)) || R.springs.get(x + ',' + y);
     const inSand = R.kind(x, y + 1) === 's';
-    const v0s = spring ? [spring, 6.35] : inSand ? [3.9] : [6.0, 6.35];
-    const pyBase = (y + 1) * TS - 22;
+    const v0s = spring ? [spring, 6.35] : inSand ? [3.9] : TINY ? [5.0] : [6.0, 6.35];
+    const pyBase = (y + 1) * TS - (TINY ? 11 : 22);
     for (const off of [0, 3, 6]) for (const dir of [-1, 0, 1]) for (const v0 of v0s) for (const vx0 of [0, 1.2, 2.35]) for (const hold of [0, 8, 16, 999]) {
       if (dir === 0 && vx0 > 0) continue;
       const res = fly(R, x * TS + off, pyBase, dir * vx0, -v0, dir, hold, power === 'rocket');
@@ -185,10 +199,11 @@ function analyse(li) {
     }
     for (const d of R.doors) if (d.to) { const r = seen.has(key(rn, d.x, d.y)); out.push(`${r ? 'ok ' : '-- '} door ${rn} ${d.x},${d.y} -> ${d.to}`); }
     // boss entity
-    for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) { const s = R.legend[R.cell(x, y)]; if (s && s.startsWith('boss')) out.push(`${near(rn, { x, y }) ? 'ok ' : 'XX '} ${s} @ ${rn}`); }
+    for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) { const s = R.legend[R.cell(x, y)]; if (s && s.startsWith('boss')) { const r = near(rn, { x, y }); out.push(`${r ? 'ok ' : 'XX '} ${s} @ ${rn}`); if (!r) ok = false; } }
   }
   const reachedMax = Math.max(...[...seen].filter((k) => k.startsWith('main:')).map((k) => +k.split(':')[1].split(',')[0]));
-  console.log(`L${li} ${def.name}${power ? ' [' + power + ']' : ''}: ${ok ? 'COMPLETABLE' : 'BLOCKED'}  (furthest main x=${reachedMax}, ${seen.size} nodes)`);
+  const tags = [power, STRICT && 'strict', BREAK && 'breakable', NOGEYSER && 'no-geyser'].filter(Boolean).join(',');
+  console.log(`L${li} ${def.name}${tags ? ' [' + tags + ']' : ''}: ${ok ? 'COMPLETABLE' : 'BLOCKED'}  (furthest main x=${reachedMax}, ${seen.size} nodes)`);
   for (const l of out) console.log('   ' + l);
   if (args.includes('--map')) {
     for (const [rn, R] of Object.entries(rooms)) {

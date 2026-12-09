@@ -9,9 +9,23 @@
     constructor(level, name, def) {
       this.level = level; this.name = name; this.def = def;
       this.theme = def.theme || level.def.theme;
-      const rows = def.map;
-      this.h = rows.length;
+      let rows = def.map;
       this.w = Math.max(...rows.map((r) => r.length));
+      this.baseH = rows.length;
+      // Touch screens: the thumbs cover the bottom of the view, so the camera frames the
+      // ground higher. Give it room to do that by continuing each column's bottom tile
+      // down a few rows (ground stays ground, pits stay pits, water stays water).
+      const ext = J.isTouch ? 5 : 0;
+      if (ext > 0) {
+        const last = rows[rows.length - 1];
+        let pad = '';
+        for (let x = 0; x < this.w; x++) {
+          const ch = last[x] || ' ', t = CHARMAP[ch];
+          pad += t === undefined || t === T.EMPTY ? '.' : t === T.LIQUIDTOP ? 'w' : ['#', 'X', 'w', 's', 'I', '[', ']', ','].includes(ch) ? ch : SOLID.has(t) ? 'X' : '.';
+        }
+        rows = rows.concat(Array(ext).fill(pad));
+      }
+      this.h = rows.length;
       this.tiles = new Uint8Array(this.w * this.h);
       this.bg = new Uint8Array(this.w * this.h);
       this.meta = new Map(); // tile index -> {item, coins}
@@ -43,7 +57,7 @@
       // bg walls
       if (def.bgwall === 'all' || def.bgwall === 'windows') this.bg.fill(1);
       if (def.bgwall === 'windows') { // arched windows onto the parallax scenery
-        const y0 = Math.max(2, Math.round(this.h * 0.18)), y1 = Math.round(this.h * 0.55);
+        const y0 = Math.max(2, Math.round(this.baseH * 0.18)), y1 = Math.round(this.baseH * 0.55);
         for (let x0 = 5; x0 + 5 < this.w; x0 += 13) for (let y = y0; y <= y1; y++) for (let x = x0; x < x0 + 5; x++) {
           if (y === y0 && (x === x0 || x === x0 + 4)) continue;
           this.bg[y * this.w + x] = 0;
@@ -176,7 +190,7 @@
       this.focus = p.facing; this.look = this.focus * J.view.w * 0.1;
       this.groundY = p.y + p.h;
       this.x = this.clampX(level, p.x + p.w / 2 - J.view.w / 2 + this.look);
-      this.y = this.clampY(level, this.groundY - J.view.h * 0.64);
+      this.y = this.clampY(level, this.groundY - J.view.h * Camera.frame());
     }
     clampX(level, x) { const W = level.room.pxW; if (W <= J.view.w) return Math.round((W - J.view.w) / 2); return J.clamp(x, 0, W - J.view.w); }
     clampY(level, y) { return J.clamp(y, Math.min(0, level.room.pxH - J.view.h), Math.max(0, level.room.pxH - J.view.h)); }
@@ -202,7 +216,7 @@
         if (this.groundY === null) this.groundY = feet;
       }
       if (p.vy > 6 && !p.onGround) this.groundY = Math.max(this.groundY, feet);
-      const ty = this.groundY - vh * 0.64;
+      const ty = this.groundY - vh * Camera.frame();
       const k = p.onGround ? 0.1 : 0.14;
       this.y += (ty - this.y) * k;
       this.y = this.clampY(level, this.y);
@@ -210,6 +224,7 @@
       if (this.shakeT > 0 && J.save.opts.shake) { this.shakeT--; const a = this.shake * (this.shakeT / this.shakeDur); this.sx = Math.round((Math.random() * 2 - 1) * a); this.sy = Math.round((Math.random() * 2 - 1) * a); }
       else { this.sx = 0; this.sy = 0; }
     }
+    static frame() { return J.isTouch && !document.body.classList.contains('hide-touch') ? 0.52 : 0.64; }
     kick(amount, frames = 12) { if (amount >= this.shake * (this.shakeT / (this.shakeDur || 1))) { this.shake = amount; this.shakeT = frames; this.shakeDur = frames; } }
     get ix() { return Math.round(this.x) + this.sx; }
     get iy() { return Math.round(this.y) + this.sy; }
@@ -232,7 +247,11 @@
         const k = 1 - p.t / p.life;
         if (p.type === 'sprite') { J.art.draw(ctx, p.sprite, x, y, { alpha: p.fade ? k : 1 }); continue; }
         if (p.type === 'ring') { ctx.strokeStyle = p.color; ctx.globalAlpha = k; ctx.lineWidth = 1; const r = p.r0 + (p.r1 - p.r0) * (p.t / p.life); ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; continue; }
-        if (p.type === 'text') { J.font.draw(ctx, p.text, x, y - Math.round(p.t * 0.4), { color: p.color, outline: '#2a1631', align: 'center' }); continue; }
+        if (p.type === 'text') { // dark backing strip keeps pop-up words legible on any background
+          const ty = y - Math.round(p.t * 0.4), tw = J.font.width(p.text);
+          if (p.text.length > 4) { ctx.fillStyle = 'rgba(20,10,30,0.55)'; ctx.fillRect(x - Math.ceil(tw / 2) - 3, ty - 2, tw + 6, 10); }
+          J.font.draw(ctx, p.text, x, ty, { color: p.color, outline: '#2a1631', align: 'center' }); continue;
+        }
         if (p.type === 'debris') { ctx.fillStyle = p.color; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = p.color2 || '#2a1631'; ctx.fillRect(x - 2, y + 1, 4, 1); ctx.fillRect(x + 1, y - 2, 1, 4); continue; }
         const s = p.shrink ? Math.max(1, Math.round(p.size * k)) : p.size;
         ctx.globalAlpha = p.fade ? Math.max(0, k) : 1;
@@ -431,7 +450,7 @@
       this.t++;
       for (const m of this.messages) m.t++;
       this.messages = this.messages.filter((m) => m.t < 120);
-      if (this.freeze > 0) { this.freeze--; this.particles.update(); return; }
+      if (this.freeze > 0) { this.freeze--; this.particles.update(); if (J.input.pressed.jump && this.player) this.player.buffer = J.PHYS.BUFFER; return; } // keep jump presses during hit-stop
       if (this.state === 'win') { this.stateT++; if (this.stateT > 300 && !this.over) this.over = 'win'; }
       if (this.transition) { this.updateTransition(); this.particles.update(); this.cam.update(this, this.player); return; }
       const room = this.room;
@@ -478,7 +497,7 @@
       const room = this.room, cam = this.cam;
       const cx = cam.ix, cy = cam.iy;
       const th = J.tiles.THEMES[room.theme];
-      const maxCamY = Math.max(0, room.pxH - J.view.h);
+      const maxCamY = Math.max(0, (room.baseH || room.h) * TS - J.view.h); // parallax anchored to the authored map
       J.bg.draw(ctx, room.def.bg || th.bg, cx, cy, maxCamY, this.t / 60);
       const bgInfo = J.bg.get(room.def.bg || th.bg);
       if (bgInfo.shafts) this.drawShafts(ctx);
@@ -491,7 +510,7 @@
       const x0 = Math.max(0, Math.floor(cx / TS)), x1 = Math.min(room.w - 1, Math.floor((cx + J.view.w) / TS));
       const y0 = Math.max(0, Math.floor(cy / TS)), y1 = Math.min(room.h - 1, Math.floor((cy + J.view.h) / TS));
       const S = room.sprites;
-      const lanternOn = this.player.power === 'lantern';
+      const lanternOn = !!this.player.lantern;
       for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
         const t = room.tiles[ty * room.w + tx];
         if (!DYNAMIC.has(t)) continue;
@@ -518,10 +537,25 @@
             ctx.drawImage(S.fake, X, Y); ctx.globalAlpha = 1; break;
           }
           case T.CONV_L: case T.CONV_R: { const f = Math.floor(this.t / 4) % 4; ctx.drawImage(S.conv[t === T.CONV_R ? f : 3 - f], X, Y); break; }
-          case T.SAND: {
-            ctx.fillStyle = '#c8803e'; ctx.fillRect(X, Y, TS, TS);
-            ctx.fillStyle = '#e8a458'; for (let k = 0; k < 4; k++) ctx.fillRect(X + ((k * 5 + this.t * 0.2 + tx * 3) % 16 | 0), Y + 3 + k * 3, 3, 1);
-            if (room.tileAt(tx, ty - 1) !== T.SAND) { ctx.fillStyle = '#ffd283'; ctx.fillRect(X, Y, TS, 2); ctx.fillStyle = '#5a2a1a'; ctx.fillRect(X, Y, TS, 1); }
+          case T.SAND: { // sinking sand: darker than solid ground, slowly drawn downward
+            const top = room.tileAt(tx, ty - 1) !== T.SAND;
+            ctx.fillStyle = '#a8642e'; ctx.fillRect(X, Y, TS, TS);
+            const drift = (this.t * 0.15) | 0;
+            for (let k = 0; k < 4; k++) { // swirl streaks sink and wrap within the tile
+              const yy = ((k * 4 + drift + tx * 3) % 16), xx = ((k * 7 + tx * 5) % 12);
+              ctx.fillStyle = '#c8803e'; ctx.fillRect(X + xx, Y + yy, 4, 1);
+              ctx.fillStyle = '#7a4222'; ctx.fillRect(X + xx + 1, Y + ((yy + 1) % 16), 3, 1);
+            }
+            if (top) {
+              ctx.fillStyle = '#5a2a1a'; ctx.fillRect(X, Y, TS, 1);
+              ctx.fillStyle = '#ffd283'; ctx.fillRect(X, Y + 1, TS, 1);
+              ctx.fillStyle = '#e8a458'; ctx.fillRect(X, Y + 2, TS, 1);
+              const dp = ((this.t >> 4) + tx * 5) % 12; // a dimple drifting across the surface
+              ctx.fillStyle = '#7a4222'; ctx.fillRect(X + dp + 1, Y + 2, 3, 1); ctx.fillRect(X + dp, Y + 1, 1, 1); ctx.fillRect(X + dp + 4, Y + 1, 1, 1);
+            }
+            ctx.fillStyle = '#5a2a1a';
+            if (!SOLID.has(room.tileAt(tx - 1, ty)) && room.tileAt(tx - 1, ty) !== T.SAND) ctx.fillRect(X, Y, 1, TS);
+            if (!SOLID.has(room.tileAt(tx + 1, ty)) && room.tileAt(tx + 1, ty) !== T.SAND) ctx.fillRect(X + TS - 1, Y, 1, TS);
             break;
           }
           case T.HIDDEN: {
@@ -555,25 +589,63 @@
       }
       ctx.restore();
     }
+    // Darkness for cave rooms, done the pixel-art way: light is summed on a half-resolution
+    // grid (2x2 px cells), then quantised to four dithered bands (ordered 4x4 Bayer, aligned
+    // to the world so the pattern doesn't swim). Ambient darkness tops out at 80 %.
     drawDarkness(ctx, cx, cy) {
-      if (!this.darkCanvas || this.darkCanvas.width !== J.view.w || this.darkCanvas.height !== J.view.h) this.darkCanvas = J.makeCanvas(J.view.w, J.view.h);
-      const d = this.darkCanvas.ctx;
-      d.globalCompositeOperation = 'source-over';
-      d.fillStyle = 'rgba(6,3,16,0.92)'; d.fillRect(0, 0, J.view.w, J.view.h);
-      d.globalCompositeOperation = 'destination-out';
-      const p = this.player;
+      const vw = J.view.w, vh = J.view.h, gw = Math.ceil(vw / 2) + 1, gh = Math.ceil(vh / 2) + 1;
+      if (!this.darkCanvas || this.darkCanvas.width !== gw || this.darkCanvas.height !== gh) {
+        this.darkCanvas = J.makeCanvas(gw, gh);
+        this.darkImg = this.darkCanvas.ctx.createImageData(gw, gh);
+        this.darkPix = new Uint32Array(this.darkImg.data.buffer);
+        this.darkBuf = new Float32Array(gw * gh);
+      }
+      const buf = this.darkBuf; buf.fill(0);
+      const ox = cx & 1, oy = cy & 1; // keep cells on even world pixels
       const light = (x, y, r, a = 1) => {
-        const g = d.createRadialGradient(x, y, r * 0.15, x, y, r);
-        g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.55, `rgba(0,0,0,${a * 0.7})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-        d.fillStyle = g; d.beginPath(); d.arc(x, y, r, 0, Math.PI * 2); d.fill();
+        const lx = (x + ox) / 2, ly = (y + oy) / 2, lr = r / 2;
+        const x0 = Math.max(0, Math.floor(lx - lr)), x1 = Math.min(gw - 1, Math.ceil(lx + lr));
+        const y0 = Math.max(0, Math.floor(ly - lr)), y1 = Math.min(gh - 1, Math.ceil(ly + lr));
+        const r2 = lr * lr;
+        for (let yy = y0; yy <= y1; yy++) {
+          const dy = yy + 0.5 - ly, row = yy * gw;
+          for (let xx = x0; xx <= x1; xx++) {
+            const dx = xx + 0.5 - lx, dd = dx * dx + dy * dy;
+            if (dd >= r2) continue;
+            const v = a * Math.min(1, (1 - Math.sqrt(dd) / lr) * 1.8), i = row + xx;
+            buf[i] = 1 - (1 - buf[i]) * (1 - v);
+          }
+        }
       };
+      const p = this.player;
       const flick = Math.sin(this.t * 0.3) * 2 + Math.sin(this.t * 0.71) * 1.5;
-      light(p.x + p.w / 2 - cx, p.y + p.h / 2 - cy, (p.power === 'lantern' ? 120 : p.invincible > 0 ? 80 : 52) + flick);
-      for (const e of this.room.entities) if (e.light && !e.dead) light(e.x + (e.w || 0) / 2 - cx, e.y + (e.h || 0) / 2 - cy, e.light + flick * 0.5, e.lightA || 0.9);
+      light(p.x + p.w / 2 - cx, p.y + p.h / 2 - cy, (p.lantern ? 120 : p.invincible > 0 ? 80 : 56) + flick);
+      for (const e of this.room.entities) {
+        if (e.dead) continue;
+        const ex = e.x + (e.w || 0) / 2 - cx, ey = e.y + (e.h || 0) / 2 - cy;
+        if (ex < -130 || ey < -130 || ex > vw + 130 || ey > vh + 130) continue;
+        if (e.light) light(ex, ey, e.light + flick * 0.5, e.lightA || 0.9);
+        else if (e.enemy) light(ex, ey, 18, 0.45); // foes are never fully invisible
+      }
       for (const pt of this.particles.list) if (pt.glow) light(pt.x - cx, pt.y - cy, 14, 0.6);
-      ctx.drawImage(this.darkCanvas, 0, 0);
+      // quantise: 0..3 bands of darkness, ordered dither between bands
+      const AMB = 0.8, B4 = J.BAYER4 || (J.BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16));
+      const pix = this.darkPix, bx0 = (cx - ox) / 2, by0 = (cy - oy) / 2;
+      const A = [0, Math.round(AMB * 255 / 3), Math.round(AMB * 255 * 2 / 3), Math.round(AMB * 255)].map((al) => ((al << 24) | (16 << 16) | (3 << 8) | 6) >>> 0);
+      for (let yy = 0; yy < gh; yy++) {
+        const brow = ((yy + by0) & 3) * 4, row = yy * gw;
+        for (let xx = 0; xx < gw; xx++) {
+          const q = (1 - buf[row + xx]) * 3;
+          let k = q | 0;
+          if (q - k > B4[brow + ((xx + bx0) & 3)]) k++;
+          pix[row + xx] = A[k];
+        }
+      }
+      this.darkCanvas.ctx.putImageData(this.darkImg, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(this.darkCanvas, -ox, -oy, gw * 2, gh * 2);
       // warm lantern tint
-      if (p.power === 'lantern') {
+      if (p.lantern) {
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.08;
         const g = ctx.createRadialGradient(p.x + 6 - cx, p.y + 10 - cy, 4, p.x + 6 - cx, p.y + 10 - cy, 110);
         g.addColorStop(0, '#ffcf6a'); g.addColorStop(1, 'rgba(255,207,106,0)');

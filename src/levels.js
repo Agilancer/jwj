@@ -43,16 +43,138 @@
   J.LEVELS = [];
   const add = (def) => { J.LEVELS.push(def); };
 
-  // small reusable bonus room: coins, an exit door, optional gem / item
+  // Bonus rooms: a shared shell (ceiling, floor, side walls, exit door at the left) with a
+  // per-world layout. Each layout parks the gem where only that world's mechanic reaches it.
+  // Interior: x 1..w-2, floor surface row 13 (stand on row 12), ceiling rows 0-1.
+  const BONUS = {
+    plain(m, w, gem, o) {
+      for (let y = 5; y <= 9; y += 2) m.coins(6, y, w - 12);
+      if (o.coinBricks) m.str(7, 4, 'c'.repeat(Math.min(o.coinBricks, w - 14)));
+      if (gem) m.set(w - 4, 12, gem);
+      if (o.item) m.lucky(w - 6, 9, o.item);
+    },
+    // meadow cellar: a high shelf that only a spring bounce clears
+    spring(m, w, gem, o) {
+      m.coins(4, 11, 7);
+      m.str(5, 8, 'c'.repeat(Math.min(o.coinBricks || 0, 4)));
+      if (o.item) m.lucky(9, 8, o.item);
+      m.set(13, 12, 'S'); m.coinCol(13, 3, 5);
+      m.fill(17, 6, w - 2, 6, '#');
+      m.coins(18, 5, 3);
+      m.coins(16, 11, 7);
+      if (gem) m.set(w - 4, 5, gem);
+    },
+    // forest hollow: hold JUMP on the cap to reach the root shelf
+    caps(m, w, gem, o) {
+      m.coins(4, 11, 6);
+      m.str(4, 8, 'c'.repeat(Math.min(o.coinBricks || 0, 4)));
+      m.e(12, 12, 'bounce:3:blue'); m.coinCol(12, 4, 5);
+      m.fill(17, 5, w - 2, 5, '#');
+      m.coins(17, 4, 4);
+      if (o.item) m.lucky(20, 9, o.item);
+      m.e(20, 12, 'tot');
+      if (gem) m.set(w - 4, 4, gem);
+    },
+    // geode: crumbling crystal steps up to a crystal shelf (keep moving!)
+    crumble(m, w, gem, o) {
+      m.coins(4, 11, 3);
+      m.str(7, 10, '=='); m.str(11, 8, '=='); m.str(15, 6, '==');
+      m.set(8, 9, 'C'); m.set(16, 5, 'C');
+      m.fill(19, 4, w - 2, 4, '#');
+      m.coins(19, 3, 3);
+      m.str(19, 9, 'c'.repeat(Math.min(o.coinBricks || 0, 4)));
+      if (o.item) m.lucky(5, 7, o.item);
+      m.coins(12, 12, 10);
+      if (gem) m.set(w - 3, 3, gem);
+    },
+    // tomb: a quicksand trench, a dust devil to ride, a spike bed for pogo jumpers
+    sand(m, w, gem, o) {
+      m.fill(5, 13, 12, 14, 's');
+      m.e(14, 12, 'devil:2');
+      m.fill(18, 5, w - 2, 5, 'X');
+      m.coins(18, 4, 3);
+      m.fill(17, 13, 22, 13, '^'); m.coins(17, 10, 6, -1);
+      m.str(5, 7, 'c'.repeat(Math.min(o.coinBricks || 0, 5)));
+      if (o.item) m.lucky(9, 9, o.item);
+      if (gem) m.set(w - 3, 4, gem);
+    },
+    // castle vault: ride a thudstone back up to the strongroom in its ceiling
+    thud(m, w, gem, o) {
+      m.fill(9, 2, w - 2, 6, '#');
+      m.fill(11, 3, 15, 6, '.');
+      m.e(12, 7, 'thud');
+      m.coins(14, 5, 2);
+      m.set(6, 10, 'T'); m.set(21, 10, 'T');
+      m.str(4, 8, 'c'.repeat(Math.min(o.coinBricks || 0, 4)));
+      m.coins(9, 12, 13);
+      if (o.item) m.lucky(20, 9, o.item);
+      if (gem) m.set(14, 4, gem);
+    },
+    // igloo: an ice floor, a spike gap and icicles overhead
+    ice(m, w, gem, o) {
+      m.fill(3, 13, w - 2, 13, 'I');
+      m.fill(11, 13, 15, 13, '^');
+      m.e(10, 2, 'icicle'); m.e(14, 2, 'icicle'); m.e(18, 2, 'icicle');
+      m.coins(10, 9, 7, -2);
+      m.str(4, 8, 'c'.repeat(Math.min(o.coinBricks || 0, 4)));
+      m.fill(19, 9, w - 2, 9, 'I');
+      if (o.item) m.lucky(21, 5, o.item);
+      m.coins(18, 12, 5);
+      if (gem) m.set(w - 3, 8, gem);
+    },
+    // grotto: a tide pool with a geyser rock; the gem sits on a high shelf
+    geyser(m, w, gem, o) {
+      m.fill(7, 13, 19, 14, '.'); m.liquid(7, 19, 13);
+      m.fill(12, 12, 13, 14, 'X'); m.e(12, 11, 'geyser:7:120:0');
+      m.e(17, 12, 'puffer:1');
+      m.fill(18, 4, w - 2, 4, 'X');
+      m.coins(18, 3, 4);
+      m.coinCol(12, 5, 5);
+      m.str(3, 8, 'c'.repeat(Math.min(o.coinBricks || 0, 3)));
+      if (o.item) m.lucky(22, 9, o.item);
+      if (gem) m.set(w - 3, 3, gem);
+    },
+    // palace: an updraft fan lifts Jamie to the gem gallery
+    fan(m, w, gem, o) {
+      m.fill(11, 13, 13, 13, 'X'); m.e(12, 12, 'fan:7');
+      m.fill(15, 6, w - 2, 6, 'X');
+      m.coins(16, 5, 4);
+      m.coinCol(12, 6, 5);
+      m.str(4, 8, 'c'.repeat(Math.min(o.coinBricks || 0, 4)));
+      if (o.item) m.lucky(20, 10, o.item);
+      m.e(18, 12, 'frog');
+      if (gem) m.set(w - 3, 5, gem);
+    },
+    // works vault: a conveyor that pushes Jamie back towards the door, under two saws
+    conveyor(m, w, gem, o) {
+      m.fill(5, 13, w - 4, 13, '<');
+      m.e(10, 7, 'saw:v:4:1.2'); m.e(16, 7, 'saw:v:4:1.6');
+      m.coins(6, 11, 16);
+      m.str(7, 4, 'c'.repeat(Math.min(o.coinBricks || 0, 10)));
+      m.fill(19, 9, 21, 9, 'X');
+      if (o.item) m.lucky(20, 5, o.item);
+      if (gem) m.set(w - 3, 12, gem);
+    },
+    // forge: a crumbling bridge over a lava trench, a wisp circling above it
+    lava(m, w, gem, o) {
+      m.fill(7, 13, 18, 14, '.'); m.liquid(7, 18, 14);
+      m.str(7, 13, '='.repeat(12));
+      m.e(12, 8, 'wisp:2:1.2:0');
+      m.coins(8, 11, 10);
+      m.str(4, 8, 'c'.repeat(Math.min(o.coinBricks || 0, 3)));
+      if (o.item) m.lucky(21, 9, o.item);
+      m.set(5, 10, 'T'); m.set(20, 10, 'T');
+      if (gem) m.set(w - 3, 12, gem);
+    },
+  };
+  const BONUS_BY_THEME = { underground: 'spring', cave: 'crumble', desert: 'sand', castle: 'thud', snow: 'ice', beach: 'geyser', sky: 'fan', factory: 'conveyor', lava: 'lava' };
   function bonusRoom(theme, opts = {}) {
     const w = opts.w || 26, h = 15;
     const m = new R(w, h, { theme, indoor: true, music: opts.music || 'caverns', bgwall: 'all' });
     m.fill(0, 0, w - 1, 1, '#'); m.ground(0, w - 1, 13); m.fill(0, 0, 0, h - 1, '#'); m.fill(w - 1, 0, w - 1, h - 1, '#');
     m.door(2, 12, { to: opts.back || 'main', door: opts.backDoor ?? 1 });
-    for (let y = 5; y <= 9; y += 2) m.coins(6, y, w - 12);
-    if (opts.coinBricks) m.str(7, 4, 'c'.repeat(Math.min(opts.coinBricks, w - 14)));
-    if (opts.gem !== undefined) m.set(w - 4, 12, String(opts.gem + 1));
-    if (opts.item) m.lucky(w - 6, 9, opts.item);
+    const gem = opts.gem !== undefined ? String(opts.gem + 1) : null;
+    (BONUS[opts.layout || BONUS_BY_THEME[theme]] || BONUS.plain)(m, w, gem, opts);
     if (opts.extra) opts.extra(m);
     return m.room();
   }
@@ -65,21 +187,23 @@
     const m = new R(214);
     m.ground(0, 213);
     m.set(3, 13, '@');
-    // -- intro: blocks and the first foe (no text needed: a Grumblebug walks at you)
-    m.set(11, 10, '?');
-    m.str(15, 10, 'b'); m.lucky(16, 10, 'flame'); m.str(17, 10, 'b?b');
-    m.set(17, 6, '?');
-    m.coins(16, 5, 3);
-    m.e(24, 13, 'bug');
-    m.coins(22, 10, 4, -1);
-    // step up, first tiny pit
-    m.ground(26, 29, 12);
-    m.pit(30, 31);
-    m.coins(29, 9, 4, -2);
+    // -- intro (no text): hop a grassy hummock, meet a Grumblebug on open ground, then the
+    //    level's gimmick right away: a spring is the only way onto the first terrace. Coins
+    //    stacked high over it reward holding JUMP (a normal bounce only reaches the lower ones).
+    m.ground(8, 10, 13);
+    m.coins(7, 11, 5, -1);
+    m.e(15, 13, 'bug');
+    m.set(19, 13, 'S');
+    m.coinCol(19, 1, 5);
+    m.ground(22, 29, 9);
+    m.set(24, 5, '?'); m.lucky(26, 5, 'flame');
+    m.coins(23, 7, 3);
+    m.ground(30, 32, 11);
+    m.pit(36, 37);
+    m.coins(35, 9, 4, -1);
     // -- develop: two bugs, a buzzing bee, a secret block over the pit edge
     m.e(40, 13, 'bug'); m.e(43, 13, 'bug');
-    m.hidden(36, 10, '1up');
-    m.str(44, 10, 'b?b');
+    m.str(43, 10, 'b?b b'); m.hidden(46, 10, '1up');
     m.e(48, 9, 'bee:h:3');
     m.pit(51, 53);
     m.coins(51, 10, 3, -1);
@@ -127,21 +251,29 @@
     m.pit(150, 155);
     for (let i = 0; i < 6; i++) m.set(149 + i, 7 - Math.round(Math.sin((i / 5) * Math.PI) * 3), 'o');
     m.e(160, 9, 'bee:h:4');
-    // secret 3: the cellar door
-    m.door(166, 13, { to: 'cellar', door: 0, secret: true });
-    m.str(164, 10, '???');
-    m.door(176, 13, {});
+    // secret 3: a spring-only ledge; the cellar door shimmers into view once you land on it
+    m.set(158, 13, 'S');
+    m.coins(159, 6, 4, -2);
+    m.fill(163, 7, 168, 7, '#');
+    m.door(166, 6, { to: 'cellar', door: 0, secret: true, hidden: true });
+    m.coins(164, 6, 2);
+    m.door(176, 13, { hidden: true });
     m.e(171, 13, 'frog');
-    // -- conclusion: end staircase + goal bell
-    m.stairs(184, 8, 1, 13, 'X');
-    m.fill(192, 6, 192, 13, 'X');
-    m.coins(186, 4, 5, -1);
-    m.set(200, 13, 'E');
+    // -- conclusion: the Bell Knoll. A spring relay over the last gap, then a launch spring in
+    //    front of the bell: the higher Jamie strikes it, the richer the chime.
+    m.set(180, 13, 'S');
+    m.pit(182, 193);
+    m.fill(185, 9, 188, 10, '#');
+    m.coins(181, 6, 5, -2);
+    m.e(191, 4, 'bee:v:3');
+    m.ground(194, 213, 12);
+    m.set(197, 11, 'S');
+    m.coins(198, 5, 6, -2);
+    m.set(205, 11, 'E');
     const main = m.room({ bgRects: [] });
     add({
       name: 'Sunny Meadows', short: '1 SUNNY MEADOWS', theme: 'meadow', music: 'meadows', tagline: 'RUN, JUMP AND BOP!', secrets: 3, par: 200,
-      hints: [{ x: 6, y: 9, t: 'D-PAD: MOVE', k: 'ARROWS: MOVE' }, { x: 12, y: 7, t: 'JUMP BUTTON: JUMP', k: 'Z / SPACE: JUMP' }, { x: 22, y: 8, t: 'BOP FOES FROM ABOVE!', k: 'BOP FOES FROM ABOVE!' }, { x: 55, y: 4, t: 'HOLD JUMP ON SPRINGS', k: 'HOLD JUMP ON SPRINGS' }, { x: 166, y: 9, t: 'PRESS UP AT DOORS', k: 'PRESS UP AT DOORS' }],
-      rooms: { main, cellar: bonusRoom('underground', { back: 'main', backDoor: 1, gem: 2, coinBricks: 6, item: 'magnet' }) },
+      rooms: { main, cellar: bonusRoom('underground', { layout: 'spring', back: 'main', backDoor: 1, gem: 2, coinBricks: 6, item: 'magnet' }) },
     });
   })();
 
@@ -154,6 +286,8 @@
     m.set(3, 13, '@');
     m.str(9, 10, '?'); m.lucky(10, 10, 'yoyo'); m.str(11, 10, '?');
     m.e(18, 13, 'tot'); m.e(22, 13, 'tot');
+    // a coin column that points up at nothing: a hidden 1up sits on top of it
+    m.coinCol(33, 10, 3); m.hidden(33, 9, '1up');
     // intro: one bouncy cap over a short swamp
     m.pit(25, 30); m.liquid(25, 30);
     m.e(27, 11, 'bounce:3');
@@ -163,6 +297,7 @@
     m.str(42, 10, 'b?b'); m.lucky(43, 6, 'heart');
     m.e(47, 13, 'snap');
     m.pit(50, 52);
+    m.e(51, 12, 'bounce:3'); // a cap in the gap: hold JUMP to reach the canopy early
     // vine + canopy over a tall trunk
     m.col(54, 4, '|'.repeat(10));
     m.pillar(58, 5, 13);
@@ -172,6 +307,7 @@
     m.e(64, 6, 'spider:5');
     m.e(70, 6, 'spider:5');
     m.e(66, 13, 'acorn');
+    m.e(61, 12, 'bounce:3:blue');
     // gem 1 on a high branch reached by a second vine
     m.col(73, 0, '||||');
     m.str(74, 1, '---');
@@ -183,17 +319,21 @@
     m.coins(87, 6, 2); m.coins(93, 4, 2); m.coins(99, 6, 2); m.coins(105, 3, 2);
     m.e(93, 8, 'bee:v:3'); m.e(99, 3, 'spider:4');
     // gecko gloves + optional wall-jump chimney (gem 2 + secret at the top)
+    m.set(112, 13, 'k');
     m.lucky(114, 10, 'gecko');
     m.fill(118, 2, 118, 10, '#'); m.fill(122, 2, 122, 10, '#');
     m.coinCol(120, 4, 5);
     m.set(120, 2, '2'); m.set(119, 2, '+');
     m.e(126, 13, 'tot');
-    // develop again: snaps + knights under a brick canopy, a hidden 1up
+    // develop again: snaps + knights under a brick canopy
     m.str(130, 9, 'bbb?bbb');
-    m.hidden(133, 5, '1up');
     m.e(131, 13, 'acorn'); m.e(136, 13, 'snap:2');
-    m.door(142, 13, { to: 'hollow', door: 0, secret: true });
-    m.door(150, 13, {});
+    // a cap-only shelf; the hollow's door shimmers into view up there
+    m.e(139, 12, 'bounce:3');
+    m.fill(142, 7, 146, 7, '#');
+    m.door(144, 6, { to: 'hollow', door: 0, secret: true, hidden: true });
+    m.coins(142, 6, 2);
+    m.door(150, 13, { hidden: true });
     m.e(146, 13, 'owl');
     m.e(154, 9, 'bee:h:3');
     // conclusion: caps climb to a cliff, then down to the bell
@@ -205,7 +345,7 @@
     m.set(196, 13, 'E');
     add({
       name: 'Mushroom Woods', short: '2 MUSHROOM WOODS', theme: 'forest', music: 'meadows', tagline: 'BOUNCE ON THE BIG CAPS!', secrets: 3, par: 220,
-      rooms: { main: m.room(), hollow: bonusRoom('underground', { back: 'main', backDoor: 1, gem: 2, coinBricks: 4, item: '1up' }) },
+      rooms: { main: m.room(), hollow: bonusRoom('underground', { layout: 'caps', back: 'main', backDoor: 1, gem: 2, coinBricks: 4, item: '1up' }) },
     });
     // the hollow holds gem 3 (index 2); gem 2 is in the chimney
   })();
@@ -231,16 +371,15 @@
     m.str(43, 12, '=='); m.str(46, 11, '==');
     m.coins(43, 9, 5, -1);
     // golem, mole, hard hat + brick-floored gallery (gem 1)
-    m.lucky(52, 10, 'hardhat');
     m.e(56, 13, 'golem');
-    m.e(63, 13, 'mole');
+    m.e(61, 13, 'mole');
+    m.lucky(66, 10, 'hardhat');
     m.fill(68, 3, 82, 3, '#'); m.fill(68, 8, 82, 8, '#'); m.fill(68, 4, 68, 7, '#'); m.fill(82, 4, 82, 7, '#');
     m.str(74, 8, 'bb');
-    m.set(72, 11, 'X');
+    m.set(72, 11, 'X'); m.set(74, 11, 'X');
     m.coins(70, 6, 10); m.set(80, 7, '1'); m.set(78, 7, 'C');
     m.e(76, 13, 'spikeback');
     m.set(86, 13, 'k'); m.set(88, 12, 'C');
-    m.lucky(90, 10, 'frost');
     // twist: pitch-black lake crossed on crumbling crystal (stone islands to rest)
     m.pit(94, 124); m.liquid(94, 124);
     m.str(96, 12, '=='); m.str(100, 11, '=='); m.str(104, 12, '==');
@@ -248,16 +387,23 @@
     m.str(113, 11, '=='); m.str(117, 10, '=='); m.str(121, 12, '==');
     m.e(102, 7, 'bat'); m.e(116, 6, 'bat');
     m.coins(112, 8, 6, -1);
+    // crystals glow on every island so the lake can be crossed without the lantern
+    for (const [cx, cy] of [[97, 11], [101, 10], [105, 11], [114, 10], [118, 9], [122, 11]]) m.set(cx, cy, 'C');
+    m.set(126, 13, 'k');
+    m.lucky(128, 10, 'frost');
     // miners and golems, hidden 1up, the geode door
     m.e(130, 13, 'mole:1'); m.e(136, 13, 'golem'); m.e(142, 13, 'mole');
-    m.hidden(133, 9, '1up');
-    m.set(139, 12, 'C');
-    m.door(146, 13, { to: 'geode', door: 0, secret: true });
-    m.door(152, 13, {});
+    m.set(139, 12, 'C'); m.hidden(139, 9, '1up'); // the crystal lights the spot (the lantern shows the block)
+    // a rock outcrop whose base is soft: the geode door hides inside; a crystal glows at its foot
+    m.fill(144, 10, 147, 13, '#'); m.fill(144, 12, 146, 13, 'f');
+    m.set(143, 12, 'C'); m.coins(141, 13, 2);
+    m.door(146, 13, { to: 'geode', door: 0, secret: true, hidden: true });
+    m.door(152, 13, { hidden: true });
     m.e(150, 13, 'worm');
     // conclusion: crumble stairs up to the exit shelf; a fake ceiling hides gem 3
     m.pit(156, 168);
     m.str(157, 12, '=='); m.str(160, 10, '=='); m.str(163, 8, '==');
+    m.set(158, 11, 'C'); m.set(161, 9, 'C'); m.set(164, 7, 'C');
     m.ground(166, 199, 8);
     m.set(168, 6, 'C');
     m.fill(172, 2, 182, 5, '#');
@@ -267,7 +413,7 @@
     m.e(186, 7, 'spikeback');
     m.fill(186, 0, 199, 1, '.');
     m.set(192, 7, 'E');
-    const geode = bonusRoom('cave', { back: 'main', backDoor: 1, gem: 1, coinBricks: 6, item: 'shield', extra: (b) => { b.set(6, 12, 'C'); b.set(18, 12, 'C'); } });
+    const geode = bonusRoom('cave', { back: 'main', backDoor: 1, gem: 1, coinBricks: 6, item: 'shield', extra: (b) => { b.set(4, 12, 'C'); b.set(22, 12, 'C'); } });
     geode.dark = false;
     add({
       name: 'Crystal Caverns', short: '3 CRYSTAL CAVERNS', theme: 'cave', music: 'caverns', tagline: 'LIGHT THE WAY. MIND THE CRYSTALS!', secrets: 3, par: 240,
@@ -299,33 +445,43 @@
     m.coins(53, 10, 7, -2);
     m.set(62, 13, 'k');
     m.lucky(66, 10, 'dash');
+    // a spike bed: pogo across it, or jump it; the gap in the coin row hides a 1up
+    m.fill(67, 13, 70, 13, '^');
+    m.set(67, 9, 'o'); m.set(68, 9, 'o'); m.set(70, 9, 'o'); m.set(71, 9, 'o'); m.hidden(69, 9, '1up');
     // pyramid with a cracked side tunnel (gem 1)
     m.stairs(72, 6, 1, 13, 'X');
     m.fill(78, 8, 90, 13, 'X');
     m.stairs(91, 6, -1, 13, 'X');
     m.fill(79, 12, 88, 13, '.');
     m.col(78, 12, 'xx');
+    m.fill(72, 12, 77, 13, '.'); // a low entrance passage under the steps leads to the cracked wall
     m.coins(80, 12, 6); m.set(87, 13, '1'); m.set(86, 13, '+');
     m.e(84, 7, 'scarab');
     // twist: long sand basin with stone posts and snakes
     m.fill(98, 14, 122, 16, 's');
     m.fill(101, 11, 102, 16, 'X'); m.fill(107, 10, 108, 16, 'X'); m.fill(113, 11, 114, 16, 'X'); m.fill(119, 10, 120, 16, 'X');
     m.e(104, 13, 'snake'); m.e(110, 13, 'snake:1'); m.e(116, 13, 'snake:2');
-    m.e(110, 6, 'scarab');
+    m.e(107, 9, 'scarab');
     m.coins(101, 8, 20, -1);
     // cactus kids, magnet, hidden 1up, the tomb door
+    m.set(124, 13, 'k');
     m.lucky(127, 10, 'magnet');
-    m.e(130, 13, 'cactus'); m.e(138, 13, 'frog');
-    m.hidden(134, 9, '1up');
-    m.door(143, 13, { to: 'tomb', door: 0, secret: true });
-    m.door(149, 13, {});
-    m.e(146, 13, 'scarab');
+    m.e(130, 13, 'cactus'); m.e(136, 13, 'frog');
+    // a sandstone ledge only a dust devil reaches; the tomb door shimmers into view up there
+    m.e(140, 13, 'devil:1');
+    m.fill(142, 8, 146, 9, 'X');
+    m.door(144, 7, { to: 'tomb', door: 0, secret: true, hidden: true });
+    m.coins(142, 7, 2);
+    m.door(150, 13, { hidden: true });
+    m.e(148, 13, 'scarab');
     // conclusion: devil elevator to a mesa with gem 3
     m.e(156, 13, 'devil:3');
     m.ground(160, 166, 4);
     m.fill(160, 5, 166, 13, 'X');
     m.set(164, 3, '3'); m.coins(161, 3, 3);
     m.e(170, 13, 'cactus');
+    // pogo garden: coins stacked over a spike bed, only a pogo bounce collects them all
+    m.fill(174, 13, 178, 13, '^'); m.coinCol(176, 4, 5);
     m.set(184, 13, 'E');
     add({
       name: 'Sunset Sands', short: '4 SUNSET SANDS', theme: 'desert', music: 'desert', tagline: "DON'T STAND STILL IN THE SAND!", secrets: 3, par: 230,
@@ -361,16 +517,25 @@
     m.e(70, 13, 'cannon');
     m.lucky(74, 10, 'flame');
     m.e(78, 13, 'bug'); m.e(81, 13, 'bug'); m.e(86, 13, 'guard');
-    m.str(83, 9, 'bbbbb'); m.hidden(85, 5, '1up');
-    m.set(90, 10, 'T');
-    m.door(93, 13, { to: 'vault', door: 0, secret: true });
-    m.door(99, 13, {});
+    m.str(83, 9, 'bbbbb'); m.e(85, 8, 'cannon');
+    // the vault door hides in a torch-flanked buttress; the coin trail runs into its soft face
+    m.set(89, 9, 'T');
+    m.fill(90, 10, 93, 13, '#'); m.fill(90, 12, 92, 13, 'f');
+    m.coins(87, 13, 3);
+    m.door(92, 13, { to: 'vault', door: 0, secret: true, hidden: true });
+    m.door(99, 13, { hidden: true });
     m.e(96, 7, 'thud');
     m.fill(95, 2, 98, 6, '#');
     m.pit(102, 104); m.liquid(102, 104);
     m.e(103, 9, 'wisp:2:1.5:1');
+    // the last gauntlet: a cannon on the landing, then two presses under a low roof
+    m.e(105, 13, 'cannon');
+    m.fill(107, 2, 112, 6, '#');
+    m.e(108, 7, 'thud'); m.e(111, 7, 'thud');
+    for (const cx of [108, 109, 111, 112]) m.set(cx, 10, 'o');
+    m.hidden(110, 10, '1up'); // the gap in the coin row between the presses is the tell
     // the boss door; past it, a fake wall hides a pocket with gem 3
-    m.set(112, 13, 'k');
+    m.set(114, 13, 'k');
     m.set(116, 10, 'T'); m.set(122, 10, 'T');
     m.fill(125, 2, 131, 13, '#');
     m.fill(125, 11, 126, 13, 'f');
@@ -380,8 +545,11 @@
     const t = new R(32, 15, { theme: 'castle', music: 'boss', bossGoal: [27, 12], bgwall: 'windows' });
     t.fill(0, 0, 31, 1, '#'); t.ground(0, 31, 13); t.fill(0, 0, 0, 14, '#'); t.fill(31, 0, 31, 14, '#');
     t.door(2, 12, {});
-    t.set(6, 9, 'T'); t.set(16, 7, 'T'); t.set(25, 9, 'T');
+    t.set(6, 9, 'T'); t.set(12, 6, 'T'); t.set(19, 6, 'T'); t.set(25, 9, 'T');
     t.str(8, 9, '---'); t.str(21, 9, '---');
+    // arena gimmick: a press hangs over the middle of the hall; it slams when Jamie passes
+    // under it and can be ridden back up for a high drop onto the King
+    t.e(15, 2, 'thud');
     t.e(22, 12, 'boss:king');
     add({
       name: 'Grumble Keep', short: '5 GRUMBLE KEEP', theme: 'castle', music: 'castle', tagline: 'THE KING AWAITS...', secrets: 3, par: 260, boss: true,

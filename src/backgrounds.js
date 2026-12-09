@@ -7,6 +7,7 @@
   const mk = (w = BW, h = BH) => ({ w, h, d: new Uint32Array(w * h) });
   const put = (B, x, y, hex) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < B.w && y < B.h) B.d[y * B.w + x] = C(hex); };
   const putWrap = (B, x, y, hex) => { x = ((x | 0) % B.w + B.w) % B.w; y |= 0; if (y >= 0 && y < B.h) B.d[y * B.w + x] = C(hex); };
+  const B_has = (B, x, y) => B.d[y * B.w + (((x | 0) % B.w + B.w) % B.w)] !== 0;
   const toCanvas = (B) => { const c = J.makeCanvas(B.w, B.h); const img = c.ctx.createImageData(B.w, B.h); new Uint32Array(img.data.buffer).set(B.d); c.ctx.putImageData(img, 0, 0); return c; };
 
   // vertical dithered gradient across stops (array of hex), rows h
@@ -34,22 +35,75 @@
     const tot = comps.reduce((s, c) => s + c.a, 0);
     return (x) => comps.reduce((s, c) => s + Math.sin((x / BW) * Math.PI * 2 * c.f + c.ph) * c.a, 0) / tot * amp;
   }
-  // fill silhouette below a height function, with lit edge + optional caps
+  // ordered-dither test: true with probability v (0..1), stable per pixel
+  const dith = (x, y, v) => v > (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  // fill silhouette below a height function. Light comes from the upper left: faces that
+  // rise to the right get a lit band, faces that fall get a shadow band; band depth follows
+  // the smoothed slope and band edges are dithered, so there are no per-column stripes.
   function mountains(B, base, hf, cols, opts = {}) {
+    const H = new Float32Array(B.w);
+    for (let x = 0; x < B.w; x++) H[x] = hf(x);
+    const sn = opts.snow ? ridge(opts.seed || 91, 1, [5, 11, 19]) : null;
     for (let x = 0; x < B.w; x++) {
-      const top = Math.round(base - hf(x));
-      const slope = hf(x + 1) - hf(x - 1);
+      const top = Math.round(base - H[x]);
+      const s = (H[(x + 3) % B.w] - H[(x + B.w - 3) % B.w]) / 6;
+      const Ld = Math.min(26, Math.max(0, (s - 0.08) * 40)), Dd = Math.min(34, Math.max(0, (-s - 0.12) * 40));
+      let sd = 0;
+      if (opts.snow) sd = (opts.snow + sn(x) * 6) * clamp01((opts.snowLine - top) / 12);
       for (let y = Math.max(0, top); y < B.h; y++) {
+        const d = y - top;
         let c = cols.mid;
-        if (y === top) c = cols.edge || cols.light;
-        else if (slope > 0.25 && y < top + 14 + (x % 3)) c = cols.light;
-        else if (slope < -0.35 && y < top + 20) c = cols.dark || cols.mid;
-        if (opts.snow && y < top + opts.snow - (x * 7 % 5) && base - hf(x) < opts.snowLine) c = slope > 0 ? '#ffffff' : '#d6e2f8';
-        if (opts.strata && (y + Math.round(hf(x) * 0.3)) % opts.strata === 0 && y > top + 2) c = cols.dark || cols.mid;
+        if (d === 0) c = cols.edge || cols.light;
+        else if (Ld > 0 && d < Ld + 2 && (d < Ld - 2 || dith(x, y, clamp01((Ld + 2 - d) / 4)))) c = cols.light;
+        else if (Dd > 0 && d < Dd + 2 && (d < Dd - 2 || dith(x, y, clamp01((Dd + 2 - d) / 4)))) c = cols.dark || cols.mid;
+        if (opts.strata && d > 2) {
+          const band = Math.floor((y + H[x] * 0.35) / opts.strata) % 3, f = ((y + H[x] * 0.35) % opts.strata) / opts.strata;
+          if (band === 1 && (f > 0.25 || dith(x, y, f * 4))) c = c === cols.light ? cols.mid : cols.band || cols.dark || cols.mid;
+        }
+        if (sd > 0 && d < sd && (d < sd - 2 || dith(x, y, clamp01((sd - d) / 2.5)))) c = d === 0 ? '#ffffff' : s > -0.05 ? '#ffffff' : '#d6e2f8';
         if (opts.fade && y > top + opts.fade) c = cols.low || c;
         B.d[y * B.w + x] = C(c);
       }
     }
+  }
+  // distant sea headland: steep cliffs, grassy cap, foam at the waterline, standing on y = sea
+  function headland(B, x0, w, h, sea, seed) {
+    const r = ridge(seed, 1, [9, 17, 29]);
+    const cols = { cap: '#6ab07a', capL: '#8ad08e', rock: '#5a8a92', light: '#7aaab0', dark: '#47707e' };
+    for (let i = 0; i < w; i++) {
+      const t = i / (w - 1), edge = Math.min(t, 1 - t) * w;
+      const hh = Math.round(h * Math.min(1, edge / 7) * (0.86 + 0.14 * r(i * 5 + seed)) * (t > 0.5 ? 1 - (t - 0.5) * 0.35 : 1));
+      const top = sea - hh;
+      for (let y = top; y < sea; y++) {
+        const d = y - top;
+        let c = cols.rock;
+        if (d < 3) c = d === 0 ? cols.capL : cols.cap;
+        else if (t < 0.18 || (edge < 9 && t < 0.5)) c = dith(x0 + i, y, 0.7) ? cols.light : cols.rock;
+        else if (t > 0.82) c = dith(x0 + i, y, 0.6) ? cols.dark : cols.rock;
+        else if (d > 3 && (d + i) % 9 === 0 && dith(x0 + i, y, 0.5)) c = cols.dark; // ledges
+        putWrap(B, x0 + i, y, c);
+      }
+      putWrap(B, x0 + i, sea, '#e8f8ff'); if (dith(x0 + i, sea + 1, 0.5)) putWrap(B, x0 + i, sea + 1, '#bfe8ff');
+    }
+  }
+  // crumbled desert ruin: broken columns and an arch, lit from the left
+  function ruins(B, x, base, seed) {
+    const r = J.rng(seed), lit = '#e8a468', mid = '#cc8a52', dk = '#a8683e', out = '#8a5034';
+    const col = (cx, h, broken) => {
+      for (let y = 0; y < h; y++) for (let k = 0; k < 6; k++) {
+        if (broken && y > h - 4 && (k + y) % 3 === 0) continue;
+        putWrap(B, cx + k, base - y, k === 0 ? out : k < 2 ? lit : k > 4 ? dk : (y % 7 === 0 ? dk : mid));
+      }
+      for (let k = -1; k < 7; k++) { putWrap(B, cx + k, base - h, out); putWrap(B, cx + k, base - h + 1, k < 2 ? lit : mid); }
+      for (let k = -1; k < 7; k++) putWrap(B, cx + k, base, out);
+    };
+    const n = 3 + Math.floor(r() * 2);
+    for (let i = 0; i < n; i++) col(x + i * 14, 22 + Math.floor(r() * 16) - (i % 2) * 8, i % 2 === 1);
+    // arch over the first pair
+    for (let a = 0; a <= 16; a++) { const t = a / 16 * Math.PI, ax = x + 3 + 14 * (1 - Math.cos(t)) / 2 * 1, ay = base - 30 - Math.sin(t) * 6; for (let k = 0; k < 3; k++) putWrap(B, ax + k * 0.3, ay - k, k === 0 ? dk : mid); }
+    // fallen blocks
+    for (let i = 0; i < 3; i++) { const bx = x + n * 14 + 2 + i * 7, bw = 5 + (i % 2) * 2; for (let y = 0; y < 3 + (i % 2); y++) for (let k = 0; k < bw; k++) putWrap(B, bx + k, base - y, y === 3 || k === 0 ? out : k < 2 ? lit : mid); }
   }
   function circle(B, cx, cy, r, col, edge, light) {
     for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
@@ -80,9 +134,24 @@
       for (let y = 0; y < 4; y++) putWrap(B, x, base + y, cols[0]);
       if (cols[3]) for (let y = 0; y < h; y += 5) { const wdt = Math.floor((y / h) * h * 0.38); for (let k = -wdt; k <= -wdt + 2; k++) putWrap(B, x + k, base - h + y, cols[3]); }
     } else if (kind === 'palm') {
-      for (let y = 0; y < h; y++) { putWrap(B, x + Math.round(Math.sin(y * 0.08) * 3), base - y, cols[0]); putWrap(B, x + 1 + Math.round(Math.sin(y * 0.08) * 3), base - y, cols[0]); }
-      const tx = x + Math.round(Math.sin(h * 0.08) * 3), ty = base - h;
-      for (let a = 0; a < 6; a++) { const ang = -Math.PI + a * (Math.PI / 5) + 0.1; for (let t = 0; t < 14; t++) putWrap(B, tx + Math.cos(ang) * t, ty + Math.sin(ang) * t * 0.6 + t * t * 0.03, cols[1]); }
+      const lean = (x * 7) % 2 ? 1 : -1, tx = (y) => x + Math.round(lean * (y / h) * (y / h) * h * 0.22);
+      for (let y = 0; y < h; y++) {
+        const cx0 = tx(y), ring = y % 4 === 0;
+        putWrap(B, cx0, base - y, ring ? '#3a2018' : '#8a5a3a'); putWrap(B, cx0 + 1, base - y, ring ? '#3a2018' : '#5a3a28');
+        if (y < h * 0.3) putWrap(B, cx0 + 2, base - y, '#3a2018');
+      }
+      const cx = tx(h), cy = base - h;
+      const fronds = [-2.9, -2.4, -1.95, -1.2, -0.75, -0.25, 0.25];
+      fronds.forEach((ang0, fi) => {
+        const len = 16 + (fi % 3) * 3, ang = ang0 + lean * 0.1;
+        for (let t = 0; t < len; t++) {
+          const fx = cx + Math.cos(ang) * t, fy = cy + Math.sin(ang) * t * 0.7 + (t * t) / len * 0.55;
+          putWrap(B, fx, fy, '#1e6a46'); putWrap(B, fx, fy + 1, '#145036');
+          if (t > 2 && t < len - 2) putWrap(B, fx, fy - 1, t % 3 ? '#3aa064' : '#5cc07a');
+          if (t > 3 && t % 2 === 0) putWrap(B, fx, fy + 2, '#145036'); // leaflets
+        }
+      });
+      for (const [dx, dy] of [[-1, 1], [1, 2], [0, 3]]) { putWrap(B, cx + dx, cy + dy, '#4a2a18'); putWrap(B, cx + dx + 1, cy + dy, '#7a4a28'); }
     } else if (kind === 'cactus') {
       for (let y = 0; y < h; y++) for (let k = -2; k <= 2; k++) putWrap(B, x + k, base - y, cols[0]);
       for (let y = 0; y < 8; y++) { for (let k = -1; k <= 1; k++) { putWrap(B, x - 6 + k, base - h * 0.5 - y, cols[0]); putWrap(B, x + 6 + k, base - h * 0.65 - y, cols[0]); } }
@@ -177,9 +246,9 @@
       const sky = gradient(['#ff8a4a', '#ffb468', '#ffd890', '#fff0c8'], BW, BH);
       sun(sky, 160, 80, 24, '#fffbe0', ['#fff0b0', '#ffe0a0']);
       const mesa = mk(); const mf = (x) => { const v = ridge(31, 60, [2, 3, 5])(x); return v > 10 ? 60 + (v - 10) * 0.2 : v * 0.8 + 20; };
-      mountains(mesa, 230, mf, { mid: '#d07a5e', light: '#e69a74', dark: '#b8664e', edge: '#f4b088' }, { strata: 6 });
+      mountains(mesa, 230, mf, { mid: '#d07a5e', light: '#e69a74', dark: '#b8664e', edge: '#f4b088', band: '#bc6a52' }, { strata: 7 });
       const dunes = mk(); const df = ridge(37, 30, [2, 3, 4]); mountains(dunes, 270, (x) => df(x) + 10, { mid: '#e8a464', light: '#f6c27e', dark: '#d08c50', edge: '#ffd898' });
-      castleSil(dunes, 330, 262 - Math.round(df(330)), 16, 40, '#c8844e', null); castleSil(dunes, 352, 262 - Math.round(df(352)), 30, 26, '#c8844e', null);
+      ruins(dunes, 320, 266 - Math.round(df(330)), 5); ruins(dunes, 90, 266 - Math.round(df(100)), 9);
       const near = mk(); const nf = ridge(41, 22, [3, 5]); mountains(near, 310, (x) => nf(x) + 6, { mid: '#c8783e', light: '#e09452', dark: '#ae6634', edge: '#f2ac62' });
       for (let i = 0; i < 8; i++) { const x = i * 83 + 20; tree(near, x, Math.round(310 - nf(x) - 6) + 4, 26 + (i % 3) * 6, ['#7a8a3a'], 'cactus'); }
       return { sky, layers: [{ B: mesa, f: 0.12, yf: 0.1 }, { B: dunes, f: 0.25, yf: 0.2 }, { B: near, f: 0.45, yf: 0.35, off: 30 }], particles: 'sand', heat: true };
@@ -211,7 +280,7 @@
       const sea = mk(); const r = J.rng(8);
       for (let i = 0; i < 5; i++) cloud(sea, 60 + i * 130 + r() * 40, 60 + r() * 50, 50 + r() * 30, ['#b8d8f4', '#e8f4ff', '#ffffff']);
       for (let y = 200; y < BH; y++) for (let x = 0; x < BW; x++) { let c = y < 202 ? '#bfe8ff' : y < 230 ? '#3aa0e0' : '#2a8ad0'; if ((x * 7 + y * 13) % 41 === 0 && y > 203) c = '#a8e4ff'; putWrap(sea, x, y, c); }
-      mountains(sea, 201, (x) => { const v = ridge(61, 30, [2, 5])(x); return v > 12 ? v : -50; }, { mid: '#4a9a8a', light: '#6ab89a' });
+      headland(sea, 20, 120, 34, 201, 61); headland(sea, 300, 70, 20, 201, 63); headland(sea, 470, 110, 28, 201, 67);
       const palms = mk(); for (let i = 0; i < 7; i++) { const x = i * 95 + 30; tree(palms, x, 300, 60 + (i % 3) * 14, ['#3a2a2a', '#2a8a5a'], 'palm'); }
       mountains(palms, 320, ridge(67, 12, [3, 4]), { mid: '#f0d08a', light: '#fff0b8', edge: '#fff4c8' });
       return { sky, layers: [{ B: sea, f: 0.08, yf: 0.08 }, { B: palms, f: 0.3, yf: 0.25, off: 30 }], particles: 'sparkle' };
@@ -221,12 +290,29 @@
       sun(sky, 420, 230, 30, '#fff0c0', ['#ffd080', '#ffb070']);
       const bank = mk(); const r = J.rng(12);
       for (let i = 0; i < 10; i++) cloud(bank, i * 70 + r() * 20, 230 + r() * 40, 70 + r() * 40, ['#b05a8a', '#d47aa0', '#f4a8b8']);
-      for (let x = 0; x < BW; x++) for (let y = 262; y < BH; y++) putWrap(bank, x, y, '#b05a8a');
+      for (let x = 0; x < BW; x++) for (let y = 258; y < BH; y++) {
+        const t = (y - 258) / (BH - 258);
+        if (B_has(bank, x, y) && t < 0.15) continue;
+        putWrap(bank, x, y, dith(x, y, t * 1.6) ? '#b05a8a' : dith(x, y, 0.6 - t) ? '#d47aa0' : '#c46a96');
+      }
       const isl = mk();
       for (let i = 0; i < 5; i++) {
-        const cx = i * 130 + 40 + r() * 40, cy = 120 + r() * 90, w = 30 + r() * 40;
-        for (let y = 0; y < w * 0.6; y++) { const ww = Math.round(w / 2 * (1 - y / (w * 0.6))); for (let k = -ww; k <= ww; k++) putWrap(isl, cx + k, cy + y, k < 0 ? '#8a4a8a' : '#6a3a76'); }
-        for (let k = -w / 2; k <= w / 2; k++) { putWrap(isl, cx + k, cy - 1, '#5a9a6a'); putWrap(isl, cx + k, cy - 2, '#7ac078'); }
+        const cx = Math.round(i * 130 + 40 + r() * 40), cy = Math.round(120 + r() * 90), w = Math.round(30 + r() * 40), depth = Math.round(w * 0.65);
+        const jag = ridge(100 + i, 1, [13, 29]);
+        for (let y = 0; y < depth; y++) {
+          const ww = w / 2 * (1 - Math.pow(y / depth, 1.4)) + jag(y * 9) * 2;
+          for (let k = Math.round(-ww); k <= Math.round(ww); k++) {
+            const u = k / Math.max(1, ww); // -1 left (lit) .. 1 right (shade)
+            let c = '#7a4682';
+            if (u < -0.45 && (u < -0.65 || dith(cx + k, cy + y, 0.6))) c = '#a066a0';
+            else if (u > 0.35 && (u > 0.6 || dith(cx + k, cy + y, 0.6))) c = '#55305f';
+            if (Math.round(ww) - Math.abs(k) < 1 || y === depth - 1) c = '#3e2248';
+            if ((y + k * 3) % 11 === 0 && y > 3) c = '#55305f'; // strata cracks
+            putWrap(isl, cx + k, cy + y, c);
+          }
+        }
+        for (let k = -w / 2 - 1; k <= w / 2 + 1; k++) { putWrap(isl, cx + k, cy - 1, '#4a8a5e'); putWrap(isl, cx + k, cy - 2, k < 0 ? '#9ad890' : '#7ac078'); putWrap(isl, cx + k, cy, '#3a6a4a'); }
+        for (let k = -w / 2 + 3; k < w / 2 - 3; k += 5 + (k & 3)) { const len = 3 + ((k * 7) & 7); for (let y = 0; y < len; y++) putWrap(isl, cx + k, cy + 1 + y + Math.round(w * 0.15 * (1 - Math.abs(k) / (w / 2))), '#3a6a4a'); } // roots
         if (i % 2 === 0) castleSil(isl, cx - 8, cy - 2, 14, 24 + r() * 20, '#6a3a76', '#ffd890');
       }
       const near = mk(); for (let i = 0; i < 7; i++) cloud(near, i * 95 + r() * 30, 300 + r() * 10, 80 + r() * 30, ['#e8a0c0', '#ffd0e0', '#fff4f8']);

@@ -11,6 +11,7 @@
     },
     setScene(name, arg) {
       this.sceneName = name;
+      document.body.classList.toggle('menu', name !== 'play');
       this.scene = name === 'play' ? playScene : ui[name];
       if (this.scene.enter) this.scene.enter(arg);
       J.input.clear();
@@ -26,7 +27,9 @@
       this.setScene('play');
     },
     restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; this.go('intro', { index: this.levelIndex, retry: true }); },
-    resume() { this.sceneName = 'play'; this.scene = playScene; J.audio.duck(false); J.input.clear(); },
+    resume() { this.sceneName = 'play'; this.scene = playScene; document.body.classList.remove('menu'); J.audio.duck(false); J.input.clear(); },
+    // fade straight back into play (retry after a miss: no title card, ~1.5 s total)
+    retry() { if (this.fade) return; this.fade = { t: 0, dur: 14, then: () => this.beginPlay() }; },
     pause() { if (this.sceneName !== 'play') return; this.setScene('pause'); },
   };
   J.game = game;
@@ -42,7 +45,7 @@
         game.checkpoint = L.checkpoint; game.secrets = Array.from(L.secretsFound);
         J.session.hearts = 3;
         if (J.session.lives <= 0) game.go('gameover');
-        else game.go('intro', { index: game.levelIndex, retry: true });
+        else game.retry();
         L.over = 'handled';
       } else if (L.over === 'win' && !game.fade) {
         L.over = 'handled';
@@ -92,7 +95,7 @@
   }
   function tick() {
     J.input.update();
-    if (J.portrait) return; // wait for landscape
+    if (J.portrait) { if (game.sceneName === 'play' && game.level && game.level.player.state !== 'dead') game.pause(); return; } // wait for landscape
     if (game.fade) {
       game.fade.t++;
       if (game.fade.t === game.fade.dur) game.fade.then();
@@ -116,7 +119,8 @@
     J.resize();
     window.addEventListener('resize', J.resize);
     window.addEventListener('orientationchange', () => setTimeout(J.resize, 120));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { game.pause(); J.audio.duck(true); } });
+    // backgrounded: pause the game and silence audio; it resumes on the next tap or key
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { game.pause(); J.audio.suspend(); } });
     if (J.isTouch || 'ontouchstart' in window) { J.isTouch = J.isTouch || navigator.maxTouchPoints > 0; if (J.isTouch) document.body.classList.add('touch'); }
     const bootEl = document.getElementById('boot'); if (bootEl) bootEl.remove();
     const q = new URLSearchParams(location.search);

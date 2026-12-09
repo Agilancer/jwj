@@ -42,12 +42,21 @@ requests fullscreen and a landscape orientation lock on the first tap.
 
 ## 3. Feel metrics (16 px tiles, 60 Hz fixed step)
 
-* Top speed 8.75 tiles/s; ground accel 0→max ≈ 0.18 s; skid on turn.
-* Jump apex ≈ 4.3 tiles in 0.38 s → `g_up ≈ 950 px/s²`, `v0 ≈ 360 px/s`.
-  A full-speed jump clears a 5-tile gap; level gaps are ≤ 4 tiles except optional routes.
-* Fall gravity ×1.7, jump-cut ×0.45 on release, half gravity at apex while held.
-* Coyote 100 ms, buffer 120 ms, corner correction 5 px, stomp bounce (higher if jump held).
-* Camera: forward focus 56 px with 24 px flip threshold, platform snapping, lerp 10–12 %/frame.
+* Top speed 8.8 tiles/s (2.35 px/frame); ground accel 0→max ≈ 0.23 s; skid on turn.
+* Jump apex ≈ 4.3 tiles standing, ≈ 4.8 tiles at full speed, in 0.38 s →
+  `g_up ≈ 950 px/s²`, `v0 ≈ 360 px/s` (+21 px/s at full run).
+  A full-speed jump covers ≈ 7 tiles; required gaps are ≤ 4 tiles except optional routes
+  (`tools/reach.js` checks every level with these exact numbers).
+* Fall gravity ×1.7; releasing jump clamps upward speed to 2.1 px/frame (variable height);
+  half gravity near the apex while held.
+* Coyote 100 ms, buffer 117 ms (presses during hit-stop are buffered too), corner correction 5 px,
+  stomp bounce (higher if jump held). Crouch only when no left/right is held.
+* Camera: forward look-ahead 10 % of view width, flips after ~30 px of travel the other way;
+  platform snapping, lerp 10–14 %/frame. On touch screens the ground is framed at 52 % of the
+  view height (64 % with keys) and every room continues 5 rows below its map so the
+  thumbs never cover Jamie or the floor.
+* Display: integer scale only (the scale whose view height is nearest 232 px, within 190–300);
+  windows with no such scale get bars.
 
 ## 4. Health model
 
@@ -72,7 +81,7 @@ misses. 100 coins = extra life.
 | 8 | Jetpack | hold jump in the air to fly (fuel gauge refills on ground) | jetpack |
 | 9 | Dash Scarf | **B** dashes (once per airtime); breaks cracked walls, rams enemies | glowing scarf |
 | 10 | Umbrella | hold jump to float; ride updraft fans | umbrella |
-| 11 | Lantern | lights dark caves; reveals hidden blocks and fake walls | lantern glow |
+| 11 | Lantern | **passive** (doesn't use the ability slot, kept until a lost life): lights dark caves, reveals hidden blocks and fake walls | lantern on Jamie's belt |
 | 12 | Tiny Tonic | Jamie shrinks: fits 1-tile gaps, floaty jumps | tiny Jamie |
 
 **Timed / instant:**

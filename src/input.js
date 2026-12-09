@@ -46,6 +46,8 @@
   const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; };
 
   function classify(t) {
+    // outside gameplay the controls are hidden and every touch is a plain menu tap
+    if (!J.game || J.game.sceneName !== 'play') return 'none';
     const W = window.innerWidth, H = window.innerHeight;
     const p = center(els.pause);
     if (Math.hypot(t.clientX - p.x, t.clientY - p.y) < Math.max(34, p.r * 1.6)) return 'pause';
@@ -62,7 +64,10 @@
     const ax = Math.abs(dx), ay = Math.abs(dy);
     // horizontal wins within ~65deg of the axis; vertical needs a clearer push
     if (ax > dead * 0.7 && ax > ay * 0.47) { if (dx < 0) out.left = true; else out.right = true; }
-    if (ay > dead && ay > ax * 0.75) { if (dy < 0) out.up = true; else out.down = true; }
+    // up (doors, vines) is forgiving; down needs a near-vertical push so a thumb
+    // drifting below the right arrow never brakes a run or triggers a pound
+    if (ay > dead && dy < 0 && ay > ax * 0.75) out.up = true;
+    if (ay > dead && dy > 0 && ay > ax * 1.4) out.down = true;
     return out;
   }
   function whichButton(x, y) {
@@ -90,8 +95,8 @@
     els.b.classList.toggle('on', !!touchState.action);
   }
   function toGame(cx, cy) {
-    const s = J.view.scale / (window.devicePixelRatio || 1);
-    return { x: (cx - J.view.letterbox / (window.devicePixelRatio || 1)) / s, y: cy / s };
+    const dpr = J.view.dpr || window.devicePixelRatio || 1, s = J.view.scale / dpr;
+    return { x: (cx - J.view.letterbox / dpr) / s, y: (cy - (J.view.letterboxY || 0) / dpr) / s };
   }
   function onStart(e) {
     if (J.audio) J.audio.unlock();
@@ -103,10 +108,8 @@
       const kind = classify(t);
       touches.set(t.identifier, { kind, x: t.clientX, y: t.clientY });
       input.taps.push(toGame(t.clientX, t.clientY));
-      if (kind !== 'none' && navigator.vibrate && J.save.opts.haptics) navigator.vibrate(8);
     }
     recompute();
-    if (J.requestFullscreenOnce) J.requestFullscreenOnce();
     e.preventDefault();
   }
   function onMove(e) {
@@ -123,6 +126,10 @@
   function onEnd(e) {
     for (const t of e.changedTouches) touches.delete(t.identifier);
     recompute();
+    // touchend counts as a user gesture (touchstart does not in Chromium):
+    // unlock audio and ask for fullscreen + landscape lock here
+    if (J.audio) J.audio.unlock();
+    if (J.requestFullscreenOnce && e.type === 'touchend') J.requestFullscreenOnce();
     e.preventDefault();
   }
   window.addEventListener('DOMContentLoaded', getEls);
@@ -174,17 +181,23 @@
   input.clear = () => { BTNS.forEach((b) => { input.pressed[b] = false; latch[b] = false; }); input.taps = []; };
   J.input = input;
 
-  // fullscreen + landscape lock on first touch (Android/Chrome; iOS ignores gracefully)
-  let fsTried = false;
+  // fullscreen + landscape lock (Android/Chrome; iOS has no fullscreen for pages and
+  // relies on the rotate overlay). Retried on later taps until it succeeds.
+  let fsDone = false, fsPending = false;
+  const lockLandscape = () => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); };
   J.requestFullscreenOnce = () => {
-    if (fsTried) return; fsTried = true;
+    if (fsDone || fsPending) return;
     const el = document.documentElement;
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (req && !document.fullscreenElement) {
-      try {
-        const p = req.call(el, { navigationUI: 'hide' });
-        if (p && p.then) p.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {});
-      } catch (e) { /* not allowed */ }
-    }
+    if (!req) { fsDone = true; return; }
+    if (document.fullscreenElement) { fsDone = true; lockLandscape(); return; }
+    try {
+      fsPending = true;
+      const p = req.call(el, { navigationUI: 'hide' });
+      if (p && p.then) p.then(() => { fsDone = true; fsPending = false; lockLandscape(); }).catch(() => { fsPending = false; });
+      else { fsPending = false; fsDone = true; lockLandscape(); }
+    } catch (e) { fsPending = false; }
   };
+  // short vibration for impacts (stomp, hurt, heavy landings) on phones
+  J.haptic = (ms) => { if (J.isTouch && input.lastDevice === 'touch' && navigator.vibrate && J.save.opts.haptics) { try { navigator.vibrate(ms); } catch (e) { /* ignore */ } } };
 })();

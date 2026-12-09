@@ -121,16 +121,29 @@
   const H = J.hash;
 
   // ---------------- body textures ----------------
+  // Authored clusters instead of per-pixel noise: each cw x ch cell may hold one small
+  // pebble (2-3 px dark body, 1 px highlight on its upper left). Returns 0 none, 1 body, 2 light.
+  function clump(wx, wy, cw, ch, seed, density) {
+    const cx = Math.floor(wx / cw), cy = Math.floor(wy / ch);
+    if (H(cx, cy, seed) >= density) return 0;
+    const ox = cx * cw + 1 + Math.floor(H(cx, cy, seed + 1) * (cw - 3)), oy = cy * ch + 1 + Math.floor(H(cx, cy, seed + 2) * (ch - 2));
+    const wide = H(cx, cy, seed + 3) < 0.5;
+    const lx = wx - ox, ly = wy - oy;
+    if (ly === 0 && lx >= 0 && lx < (wide ? 3 : 2)) return lx === 0 ? 2 : 1;
+    if (ly === 1 && lx >= 0 && lx < (wide ? 3 : 2) && !(wide && lx === 2)) return 1;
+    return 0;
+  }
   function bodyColor(th, wx, wy, tx, ty) {
     const P = th.bodyPal;
     const n = H(wx >> 1, wy >> 1, 1);
     switch (th.body) {
       case 'dirt': {
         const band = ((wy + Math.floor(H(wx >> 3, 0, 2) * 3)) >> 3) % 3;
-        let c = band === 1 ? P[2] : P[2];
-        if (n < 0.16) c = P[1]; else if (n > 0.86) c = P[3];
-        if (band === 2 && n < 0.4) c = P[1];
-        if (H(wx, wy, 3) < 0.012) c = P[4];
+        let c = P[2];
+        if (band === 2 && ((wx + wy) & 1) && n < 0.5) c = P[1]; // darker dithered stratum
+        const k = clump(wx, wy, 6, 5, 50, 0.42);
+        if (k) c = k === 2 ? P[3] : P[1];
+        if (H(wx, wy, 3) < 0.006) c = P[4];
         return c;
       }
       case 'loam': {
@@ -156,16 +169,25 @@
         const w = Math.sin(wx * 0.18 + wy * 0.05) * 1.5;
         const band = Math.floor((wy + w) / 5) % 4;
         let c = [P[2], P[3], P[2], P[1]][band];
-        if (n > 0.9) c = P[4]; else if (n < 0.07) c = P[1];
-        if (H(wx, wy, 3) < 0.01) c = P[5];
+        const k = clump(wx, wy, 7, 6, 60, 0.22);
+        if (k) c = k === 2 ? P[4] : P[1];
         return c;
       }
       case 'wetsand': {
+        // packed wet sand: soft ripple lines, pebbles, and the odd pink shell
         let c = P[2];
-        if (n < 0.2) c = P[1]; else if (n > 0.85) c = P[3];
-        if (H(wx, wy, 3) < 0.012) c = P[4];
-        const r = H(wx >> 3, wy >> 3, 10);
-        if (r < 0.06) c = P[5];
+        const w = Math.sin(wx * 0.22 + wy * 0.07) * 1.3;
+        const rp = (((wy + w) % 7) + 7) % 7;
+        if (rp < 1) c = P[1]; else if (rp < 2 && ((wx + wy) & 1)) c = P[3];
+        const k = clump(wx, wy, 6, 6, 70, 0.3);
+        if (k) c = k === 2 ? P[3] : P[1];
+        // shells: one 3x2 fan per 13x11 cell, sometimes
+        const cx = Math.floor(wx / 13), cy = Math.floor(wy / 11);
+        if (H(cx, cy, 71) < 0.12) {
+          const sx = wx - (cx * 13 + 4 + Math.floor(H(cx, cy, 72) * 5)), sy = wy - (cy * 11 + 3 + Math.floor(H(cx, cy, 73) * 5));
+          if (sy === 0 && sx >= 0 && sx < 3) c = sx === 1 ? P[4] : P[5];
+          else if (sy === 1 && sx >= 0 && sx < 3) c = sx === 1 ? P[5] : P[1];
+        }
         return c;
       }
       case 'ice': {
@@ -222,7 +244,10 @@
   function capInfo(th, wx, ty) {
     switch (th.cap) {
       case 'grass': return 3 + Math.floor(H(wx, ty, 21) * 2.6);
-      case 'snow': return 4 + Math.floor(H(wx >> 1, ty, 21) * 2) + (H(wx >> 2, ty, 22) < 0.18 ? 2 : 0);
+      case 'snow': { // fat, pillowy: 6-8 px with soft lumps every few pixels
+        const lump = Math.round(Math.sin(wx * 0.7 + H(wx >> 3, ty, 22) * 6) * 1.2);
+        return 6 + lump + (H(wx >> 2, ty, 22) < 0.2 ? 2 : 0);
+      }
       case 'sand': return 3 + Math.floor(H(wx >> 1, ty, 21) * 2);
       case 'moss': return 2 + Math.floor(H(wx, ty, 21) * 2);
       case 'stone': return 3;
@@ -240,9 +265,10 @@
         if (py === d - 1) return P[1];
         return H(wx, wy, 24) < 0.15 ? P[3] : P[2];
       case 'snow':
-        if (py === 1) return P[3];
+        if (py === 1 || py === 2) return P[3];
         if (py === d - 1) return P[1];
-        return py < 3 ? P[3] : P[2];
+        if (py === d - 2) return ((wx + py) & 1) ? P[1] : P[2]; // dithered underside shade
+        return py < 4 ? P[3] : P[2];
       case 'sand':
         if (py === 1) return P[3];
         if (py === d - 1) return P[1];
@@ -321,7 +347,12 @@
         }
       }
     } else if (th.cap === 'snow') {
-      for (let px = 0; px < 16; px++) if (H(X0 + px, ty, 43) < 0.2) { put(B, X0 + px, Y0 + 15, C1[3]); put(B, X0 + px, Y0 + 14, C1[0]); }
+      // pillows of snow mounded on top: 2-4 px domes with an outline
+      for (let px = 0; px < 16; px++) {
+        const hh = Math.max(0, Math.round(1.4 + Math.sin((X0 + px) * 0.45 + H(tx, ty, 44) * 6) * 1.6));
+        for (let k = 1; k <= hh; k++) put(B, X0 + px, Y0 + 16 - k, k === hh ? C1[3] : C1[3]);
+        if (hh > 0) put(B, X0 + px, Y0 + 16 - hh - 1, C1[0]); else put(B, X0 + px, Y0 + 15, C1[0]);
+      }
     } else if (th.cap === 'moss') {
       for (let px = 0; px < 16; px++) if (H(X0 + px, ty, 43) < 0.18) { put(B, X0 + px, Y0 + 15, C1[3]); put(B, X0 + px, Y0 + 14, C1[4]); }
     }

@@ -61,7 +61,7 @@
     }
     spawnGoal() {
       const L = this.level, room = L.room;
-      const g = room.def.bossGoal || [room.w - 6, room.h - 3];
+      const g = room.def.bossGoal || [room.w - 6, room.baseH - 3];
       const e = J.spawnEntity(L, room, { spec: 'goal', x: g[0], y: g[1] });
       e.room = room; room.entities.push(e);
       L.particles.burst(g[0] * TS + 8, g[1] * TS, 30, { color: ['#ffffff', '#ffe27a'], speed: 3, life: 40, size: 2, fade: true });
@@ -103,7 +103,7 @@
   // ======================= KING GRUMBLE =======================
   class KingGrumble extends Boss {
     constructor(level, x, y) {
-      super(level, x, y, 34, 22);
+      super(level, x, y, 62, 44);
       this.name = 'KING GRUMBLE'; this.sub = 'TYRANT OF GRUMBLE KEEP';
       this.hp = this.maxHp = 3; this.hurtColor = '#b07ae0';
       this.charges = 0;
@@ -111,6 +111,11 @@
     act() {
       const L = this.level, p = this.p;
       const rage = this.maxHp - this.hp; // 0..2
+      // landing shockwaves leave a beat after the impact (readable, jumpable)
+      if (this.waves > 0 && --this.waves === 0) {
+        L.add(new J.Shockwave(L, this.x - 4, this.y + this.h, -1));
+        L.add(new J.Shockwave(L, this.x + this.w + 4, this.y + this.h, 1));
+      }
       switch (this.mode) {
         case 'intro':
           this.fall(); this.facePlayer();
@@ -121,13 +126,43 @@
           this.facePlayer();
           this.vx = this.dir * (0.7 + rage * 0.25);
           J.phys.moveX(this, L.room, L); this.fall();
-          if (this.t % 16 === 0 && this.onGround) { J.audio.play('step'); L.dust(this.cx - this.dir * 12, this.y + this.h, 2); }
-          if (this.mt > 100 - rage * 25) this.setMode('windup');
+          if (this.t % 16 === 0 && this.onGround) { J.audio.play('step'); L.dust(this.cx - this.dir * 26, this.y + this.h, 2); }
+          if (this.mt > 100 - rage * 25) {
+            // final phase: every other attack is a royal belly-hop
+            if (rage >= 2 && !this.hopNext) { this.hopNext = true; this.setMode('hop'); }
+            else { this.hopNext = false; this.setMode('windup'); }
+          }
           break;
         }
+        case 'hop': {
+          // squat (telegraph), hop toward Jamie, land: floor shockwaves + rocks shaken loose over the ledges
+          if (this.mt < 28) {
+            this.vx = 0; this.fall(); this.facePlayer();
+            if (this.mt % 5 === 0) L.dust(this.cx + J.rr(-24, 24), this.y + this.h, 1);
+            if (this.mt === 1) J.audio.play('roar');
+            break;
+          }
+          if (this.mt === 28) { this.vy = -7.2; this.vx = J.clamp((p.cx - this.cx) / 48, -2.8, 2.8); this.onGround = false; J.audio.play('jump2'); }
+          J.phys.moveX(this, L.room, L); this.fall();
+          if (this.onGround && this.mt > 34) {
+            this.vx = 0; L.shake(7, 22); J.audio.play('pound'); L.hitstop(4);
+            L.dust(this.x, this.y + this.h, 8, -1); L.dust(this.x + this.w, this.y + this.h, 8, 1);
+            this.waves = 8;
+            // the ledges are no refuge: one rock over each, warning shadows first
+            const ledges = [];
+            for (let ty = 2; ty < L.room.h - 2; ty++) for (let tx = 1; tx < L.room.w - 1; tx++) if (L.room.tileAt(tx, ty) === J.tiles.T.ONEWAY && L.room.tileAt(tx - 1, ty) !== J.tiles.T.ONEWAY && L.room.tileAt(tx + 1, ty) === J.tiles.T.ONEWAY) ledges.push(tx * TS + 24);
+            ledges.forEach((x, i) => L.add(new RockDrop(L, x, 4 + i * 14)));
+            this.setMode('hopland');
+          }
+          break;
+        }
+        case 'hopland':
+          this.vx = 0; this.fall();
+          if (this.mt > 34) this.setMode('windup');
+          break;
         case 'windup':
           this.vx = 0; this.fall(); this.facePlayer();
-          if (this.mt % 6 === 0) L.particles.add({ x: this.cx - this.dir * 18, y: this.y + 4, vy: -1, vx: -this.dir * 0.5, life: 20, color: '#ffffff', size: 3, fade: true, shrink: true });
+          if (this.mt % 6 === 0) L.particles.add({ x: this.cx + this.dir * 14, y: this.y - 2, vy: -1, vx: -this.dir * 0.5, life: 20, color: '#ffffff', size: 3, fade: true, shrink: true });
           if (this.mt === 1) J.audio.play('roar');
           if (this.mt > 45 - rage * 8) { this.setMode('charge'); this.chargeDir = this.dir; }
           break;
@@ -135,7 +170,7 @@
           this.dir = this.chargeDir;
           this.vx = this.dir * (3.0 + rage * 0.5);
           J.phys.moveX(this, L.room, L); this.fall();
-          if (this.t % 3 === 0) L.dust(this.cx - this.dir * 16, this.y + this.h, 1, -this.dir);
+          if (this.t % 3 === 0) L.dust(this.cx - this.dir * 30, this.y + this.h, 1, -this.dir);
           if (this.hitWall) {
             J.audio.play('thud'); L.shake(6, 22); L.hitstop(6);
             this.vy = -4; this.vx = -this.dir * 1.5;
@@ -184,8 +219,9 @@
     }
     draw(ctx, cx, cy) {
       let f = 'king1';
-      if (this.mode === 'walk') f = Math.floor(this.t / 10) % 2 ? 'king2' : 'king1';
-      else if (this.mode === 'windup' || this.mode === 'charge') f = 'king_charge';
+      if (this.mode === 'walk') f = 'king' + (1 + Math.floor(this.t / 8) % 4);
+      else if (this.mode === 'windup') f = 'king_windup';
+      else if (this.mode === 'charge') f = 'king_charge';
       else if (this.mode === 'flipped' || this.mode === 'crash') f = Math.floor(this.t / 6) % 2 ? 'king_flip2' : 'king_flip';
       else if (this.mode === 'hurt' || this.mode === 'dead') f = 'king_hurt';
       if (!A.defs[f]) f = 'king1';
@@ -197,7 +233,12 @@
   // falling rock with a ground warning shadow
   class RockDrop extends J.Ent {
     constructor(level, x, delay) { super(level, x - 7, -24, 14, 14); this.delay = delay; this.alwaysAwake = true; this.groundY = this.findGround(x); this.warn = 50; }
-    findGround(x) { const room = this.level.room; for (let ty = 0; ty < room.h; ty++) if (SOLID.has(room.tileAt(Math.floor(x / TS), ty))) return ty * TS; return room.pxH; }
+    findGround(x) {
+      const room = this.level.room, tx = Math.floor(x / TS);
+      let ty = 0; while (ty < room.h && SOLID.has(room.tileAt(tx, ty))) ty++; // skip the ceiling
+      for (; ty < room.h; ty++) if (SOLID.has(room.tileAt(tx, ty))) return ty * TS;
+      return room.pxH;
+    }
     update() {
       this.t++;
       if (this.t < this.delay) return;
@@ -222,7 +263,7 @@
   // ======================= BARON GLOOMHORN =======================
   class BaronGloomhorn extends Boss {
     constructor(level, x, y) {
-      super(level, x, y, 30, 40);
+      super(level, x, y, 34, 50); // drawn 68 px tall; the hitbox covers hide, not horns or cape
       this.name = 'BARON GLOOMHORN'; this.sub = 'LORD OF THE MOLTEN CITADEL';
       this.hp = this.maxHp = 5; this.hurtColor = '#ff8a2a';
       this.light = 70; this.seq = 0;
@@ -231,6 +272,10 @@
     act() {
       const L = this.level;
       const rage = this.rage;
+      if (this.waves > 0 && --this.waves === 0) {
+        L.add(new J.Shockwave(L, this.x - 4, this.y + this.h, -1));
+        L.add(new J.Shockwave(L, this.x + this.w + 4, this.y + this.h, 1));
+      }
       switch (this.mode) {
         case 'intro':
           this.fall(); this.facePlayer();
@@ -252,7 +297,8 @@
           break;
         case 'crouch':
           this.vx = 0; this.fall(); this.facePlayer();
-          if (this.mt > 22) {
+          if (this.mt % 6 === 0) L.dust(this.cx + J.rr(-12, 12), this.y + this.h, 1);
+          if (this.mt > 36) {
             const dx = J.clamp(this.p.cx - this.cx, -200, 200);
             this.vy = -7.6; this.vx = dx / 52; this.onGround = false; J.audio.play('jump2');
             this.setMode('leap');
@@ -263,9 +309,7 @@
           if (this.onGround && this.mt > 5) {
             this.vx = 0; L.shake(7, 22); J.audio.play('pound'); L.hitstop(4);
             L.dust(this.x, this.y + this.h, 8, -1); L.dust(this.x + this.w, this.y + this.h, 8, 1);
-            L.add(new J.Shockwave(L, this.x - 4, this.y + this.h, -1));
-            L.add(new J.Shockwave(L, this.x + this.w + 4, this.y + this.h, 1));
-            if (this.p.onGround && Math.abs(this.p.cx - this.cx) < 160) { this.p.vy = -2; this.p.onGround = false; }
+            this.waves = 8; // shockwaves roll out a beat after the impact (no more pop on Jamie)
             this.setMode(rage && !this.didDouble ? 'crouch' : 'land');
             this.didDouble = !this.didDouble && rage;
           }
@@ -342,7 +386,7 @@
         case 'leap': f = 'baron_jump'; break;
         case 'aim': f = 'baron_crouch'; o.ox = this.mt % 4 < 2 ? 1 : -1; break;
         case 'charge': f = Math.floor(this.t / 5) % 2 ? 'baron_walk1' : 'baron_walk2'; break;
-        case 'stuck': f = 'baron_stuck'; o.ox = this.dir * 6 + (this.mt % 8 < 4 ? 1 : 0); break;
+        case 'stuck': f = 'baron_stuck'; o.ox = this.dir * 8 + (this.mt % 8 < 4 ? 1 : 0); break;
         case 'hurt': case 'dead': f = 'baron_hurt'; o.ox = Math.round(J.rr(-1, 1)); break;
         default: f = Math.floor(this.t / 30) % 2 ? 'baron_idle2' : 'baron_idle1';
       }

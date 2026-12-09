@@ -71,12 +71,14 @@
   A.mirrorDef('coin3', 'coin1'); A.defs.coin3.ax = 6; A.defs.coin3.ay = 14;
   // small coin for HUD
   D('coin_s', `
-    .oooo.
-    oYyyGo
-    oYGyGo
-    oYGyGo
-    oYyGGo
-    .oooo.
+    ..oooo..
+    .oYYyyo.
+    oYyyGyGo
+    oYyyGyGo
+    oYGyGyGo
+    oYyGGyGo
+    .oyyyGo.
+    ..oooo..
   `);
 
   // ================= STAR GEM (collectible, 3 per level) =================
@@ -765,41 +767,75 @@
     ......oo......
   `, 7, 5);
   // Thudstone — stone crusher 32x32 (face changes)
-  const thud = (face) => `
+  // Gear Works press: an original stamping press, not a stone block
+  D('thud_idle', `
+    ...........oSSssssZZo...........
+    ...........oSSssssZZo...........
+    ...........oSSssssZZo...........
+    ...........oSSssssZZo...........
+    .oooooooooooooooooooooooooooooo.
+    .oSSSSSSSSSSSSSSSSSSSSSSSSSSSZo.
+    .oSSSSSSSSSSSSSSSSSSSSSSSSSSSZo.
+    .oSsSssssssssssoossssssssssSsZo.
+    .oSsZsssssssoooWWooosssssssZsZo.
+    .oSssssssssooWWWZWWoossssssssZo.
+    .oSsssssssooWWWWWWWWoosssssssZo.
+    .oSsZZZZssolZWWWWWWZrossZZZZsZo.
+    .oSsssssssoleeeWWWWWrosssssssZo.
+    .oSsZZZZsoWWWWWeeWWWWWosZZZZsZo.
+    .oSssssssoWWWWWeeWWWWWossssssZo.
+    .oSsZZZZssoWWWWWWWWWWossZZZZsZo.
+    .oSsssssssoWWWWWWWWWWosssssssZo.
+    .oSsZZZZssooWWWWWWWWoossZZZZsZo.
+    .oSssssssssooWWWWWWoossssssssZo.
+    .oSsSsssssssoooWWooosssssssSsZo.
+    .oSsZssssssssssoossssssssssZsZo.
+    .oSssssssssssssssssssssssssssZo.
+    .oZZZZZZZZZZZZZZZZZZZZZZZZZZZZo.
     oooooooooooooooooooooooooooooooo
-    osssssssssssssssssssssssssssssZo
-    osSSSSSSssssssssssssssssssssssZo
-    osSssssssssssssssssssssssssssZZo
-    osSsssZZsssssssssssssssZZsssZsZo
-    osSsssZZssssssssssssssssZssssZZo
-    ossssssssssssssssssssssssssssZZo
-    ossssssssssssssssssssssssssssZZo
-    osssss${face[0]}ssssss${face[0]}sssssZZo
-    osssss${face[1]}ssssss${face[1]}sssssZZo
-    osssss${face[2]}ssssss${face[2]}sssssZZo
-    osssss${face[3]}ssssss${face[3]}sssssZZo
-    ossssssssssssssssssssssssssssZZo
-    ossssssssssssssssssssssssssssZZo
-    osssssssssssZZZZZZZZssssssssssZo
-    ossssssssssZooooooooZsssssssssZo
-    ossssssssssZoWoWWoWoZsssssssssZo
-    ossssssssssZooooooooZsssssssssZo
-    osssssssssssZZZZZZZZssssssssssZo
-    ossssssssssssssssssssssssssssZZo
-    osZsssssssssssssssssssssssZssZZo
-    osZZssssssssssssssssssssssZZsZZo
-    ossssssssssssssssssssssssssssZZo
-    ossssssZZsssssssssssssZsssssZZZo
-    osssssssZssssssssssssZZssssssZZo
-    ossssssssssssssssssssssssssssZZo
-    ossssssssssssssssssssssssssssZZo
-    oZsssssssssssssssssssssssssssZZo
-    oZZZsssssssssssssssssssssssZZZZo
+    oUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUo
+    oyeeeyyyeeeyyyeeeyyyeeeyyyeeeyyo
+    oeeeyyyeeeyyyeeeyyyeeeyyyeeeyyyo
+    oeeyyyeeeyyyeeeyyyeeeyyyeeeyyyeo
+    oeyyyeeeyyyeeeyyyeeeyyyeeeyyyeeo
+    oyyyeeeyyyeeeyyyeeeyyyeeeyyyeeeo
     oZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZo
-    oeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeo
-    oooooooooooooooooooooooooooooooo`;
-  D('thud_idle', thud(['oooooo', 'oWWWWo', 'oWeeWo', 'oooooo'].map((s) => s.padEnd(6, 's'))), 16, 32);
-  D('thud_angry', thud(['ooosss', 'ssooos', 'sWeeWo', 'sooooo'].map((s) => s.padEnd(6, 's'))), 16, 32);
+    oooooooooooooooooooooooooooooooo
+  `, 16, 32);
+  D('thud_angry', `
+    ...........oSSssssZZo...........
+    ...........oSSssssZZo...........
+    ...........oSSssssZZo...........
+    ...........oSSssssZZo...........
+    .oooooooooooooooooooooooooooooo.
+    .oSSSSSSSSSSSSSSSSSSSSSSSSSSSZo.
+    .oSSSSSSSSSSSSSSSSSSSSSSSSSSSZo.
+    .oSsSssssssssssoossssssssssSsZo.
+    .oSsZsssssssoooTTooosssssssZsZo.
+    .oSssssssssooTTTZTToossssssssZo.
+    .oSsssssssooTTTTTTTToosssssssZo.
+    .oSsZZZZssolZTTTTTTZrossZZZZsZo.
+    .oSsssssssolTTTTTTrrrosssssssZo.
+    .oSsZZZZsoTTTTTeerTTTTosZZZZsZo.
+    .oSssssssoTTTTTeeTTTTTossssssZo.
+    .oSsZZZZssoTTTTTTTTTTossZZZZsZo.
+    .oSsssssssoTTTTTTTTTTosssssssZo.
+    .oSsZZZZssooTTTTTTTToossZZZZsZo.
+    .oSssssssssooTTTTTToossssssssZo.
+    .oSsSsssssssoooTTooosssssssSsZo.
+    .oSsZssssssssssoossssssssssZsZo.
+    .oSssssssssssssssssssssssssssZo.
+    .oZZZZZZZZZZZZZZZZZZZZZZZZZZZZo.
+    oooooooooooooooooooooooooooooooo
+    oUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUo
+    oyeeeyyyeeeyyyeeeyyyeeeyyyeeeyyo
+    oeeeyyyeeeyyyeeeyyyeeeyyyeeeyyyo
+    oeeyyyeeeyyyeeeyyyeeeyyyeeeyyyeo
+    oeyyyeeeyyyeeeyyyeeeyyyeeeyyyeeo
+    oyyyeeeyyyeeeyyyeeeyyyeeeyyyeeeo
+    oZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZo
+    oooooooooooooooooooooooooooooooo
+  `, 16, 32);
   // Cannon (wall-mounted puff cannon)
   D('cannon', `
     ..oooooooooooo..

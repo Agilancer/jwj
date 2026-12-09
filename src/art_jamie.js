@@ -410,6 +410,7 @@
     climb1: { l: 'j_l_climbA', t: 'j_t_climbA', h: 'j_head_back' },
     climb2: { l: 'j_l_climbB', t: 'j_t_climbB', h: 'j_head_back' },
     hurt: { l: 'j_l_fall', t: 'j_t_hurt', h: 'j_head_hurt' },
+    sad: { l: 'j_l_stand', t: 'j_t_crouch', h: 'j_head_blink', hy: 2, ty: 1 }, // game over: slumped, eyes shut
     win: { l: 'j_l_stand', t: 'j_t_win', h: 'j_head_happy' },
     wall: { l: 'j_l_fall', t: 'j_t_wall', h: 'j_head_grit' },
     pound: { l: 'j_l_pound', t: 'j_t_up', h: 'j_head_grit' },
@@ -435,19 +436,23 @@
   J.drawJamie = (ctx, name, x, y, o = {}) => {
     const lay = J.jamiePose(name, o.over);
     const sc = o.scale || 1;
-    const sx = (o.sx || 1) * sc, sy = (o.sy || 1) * sc;
     const flip = !!o.flip;
+    // squash & stretch without resampling: whole-pixel offsets per body part
+    // (squash: head and torso sink into the legs; stretch: they lift a little)
+    const q = Math.max(-2, Math.min(3, Math.round((1 - (o.sy || 1)) * 7)));
+    const off = { L: 0, T: q > 0 ? Math.ceil(q / 2) : Math.round(q / 2), H: q };
     const parts = [['L', lay.p.l, lay.legs], ['T', lay.p.t, lay.torso], ['H', lay.p.h, lay.head]];
     if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
-    for (const [, nm, pos] of parts) {
+    for (const [k, nm, pos] of parts) {
       const d = A.defs[nm];
       const c = o.sil ? A.silhouette(nm, o.sil, flip) : A.get(nm, o.variant || '', flip);
       // part's left edge in un-flipped space is pos.x; flipped mirrors around x
       const px = flip ? -(pos.x + d.w) : pos.x;
-      const dx = x + px * sx, dy = y + pos.y * sy;
-      if (sx === 1 && sy === 1) ctx.drawImage(c, Math.round(dx), Math.round(dy));
-      else ctx.drawImage(c, Math.round(dx), Math.round(dy), Math.round(d.w * sx), Math.round(d.h * sy));
+      const dx = x + px * sc, dy = y + (pos.y + off[k]) * sc;
+      if (sc === 1) ctx.drawImage(c, Math.round(dx), Math.round(dy));
+      else ctx.drawImage(c, Math.round(dx), Math.round(dy), d.w * sc, d.h * sc);
     }
+    lay.squash = q;
     if (o.alpha !== undefined) ctx.globalAlpha = 1;
     return lay;
   };

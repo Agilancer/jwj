@@ -82,17 +82,25 @@ J.resize = () => {
   J.canvas.width = cw; J.canvas.height = ch;
   J.canvas.style.width = window.innerWidth + 'px';
   J.canvas.style.height = window.innerHeight + 'px';
-  // choose an integer scale so pixels stay perfectly square and crisp,
-  // with a view height of roughly 224-300 game pixels (about 14-18 tiles)
-  let s = Math.max(1, Math.floor(ch / 224));
-  let vh = Math.ceil(ch / s);
-  if (vh > 300) { s = ch / 240; vh = 240; }
-  let vw = Math.ceil(cw / s);
+  // Always an integer scale, so every game pixel is the same size: the scale whose
+  // view height is closest to 232 game pixels (~14.5 tiles) within 190-300.
+  // Windows with no such scale get bars top and bottom instead of a fractional scale.
+  let s = 1, best = Infinity;
+  for (let k = 1; Math.floor(ch / k) >= 190; k++) { const h = Math.floor(ch / k); if (h <= 300 && Math.abs(h - 232) < best) { best = Math.abs(h - 232); s = k; } }
+  let vh = Math.floor(ch / s);
+  J.view.letterboxY = 0;
+  if (vh > 300) { vh = 300; J.view.letterboxY = Math.floor((ch - vh * s) / 2); }
+  let vw = Math.floor(cw / s);
   const maxW = Math.round(vh * 2.4);
   J.view.letterbox = 0;
-  if (vw > maxW) { J.view.letterbox = Math.floor((cw - maxW * s) / 2); vw = maxW; }
-  vw = Math.max(vw, 300);
-  J.view.w = vw; J.view.h = vh; J.view.scale = s;
+  if (vw > maxW) { vw = maxW; }
+  vw = Math.max(vw, Math.min(300, Math.floor(cw / s)));
+  J.view.letterbox = Math.floor((cw - vw * s) / 2);
+  J.view.w = vw; J.view.h = vh; J.view.scale = s; J.view.dpr = dpr;
+  // safe-area insets (notches, rounded corners) in game pixels, for the HUD
+  if (!J.safeProbe) { J.safeProbe = document.createElement('div'); J.safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)'; document.body.appendChild(J.safeProbe); }
+  const cs = getComputedStyle(J.safeProbe), toGame = (v) => Math.ceil(Math.max(0, (parseFloat(v) || 0) - J.view.letterbox / dpr) * dpr / s);
+  J.view.safeL = toGame(cs.paddingLeft); J.view.safeR = toGame(cs.paddingRight); J.view.safeT = Math.ceil((parseFloat(cs.paddingTop) || 0) * dpr / s);
   if (J.screen.width !== vw || J.screen.height !== vh) {
     J.screen.width = vw; J.screen.height = vh;
     J.sctx.imageSmoothingEnabled = false;
@@ -113,8 +121,8 @@ J.resize = () => {
 J.present = () => {
   const s = J.view.scale;
   J.ctx.fillStyle = '#000';
-  if (J.view.letterbox) J.ctx.fillRect(0, 0, J.canvas.width, J.canvas.height);
-  J.ctx.drawImage(J.screen, 0, 0, J.view.w, J.view.h, J.view.letterbox, 0, J.view.w * s, J.view.h * s);
+  if (J.view.letterbox || J.view.letterboxY) J.ctx.fillRect(0, 0, J.canvas.width, J.canvas.height);
+  J.ctx.drawImage(J.screen, 0, 0, J.view.w, J.view.h, J.view.letterbox, J.view.letterboxY || 0, J.view.w * s, J.view.h * s);
 };
 
 J.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -134,7 +142,7 @@ J.loadSave = () => {
   s.cleared = s.cleared || {};
   s.best = s.best || {};
   s.secrets = s.secrets || {};
-  s.opts = Object.assign({ music: true, sfx: true, shake: true }, s.opts || {});
+  s.opts = Object.assign({ music: true, sfx: true, shake: true, haptics: true }, s.opts || {});
   return s;
 };
 J.save = J.loadSave();
