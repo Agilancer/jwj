@@ -1,0 +1,141 @@
+'use strict';
+/* Jump World Jamie — core: namespace, math helpers, display scaling. */
+const J = (window.J = {});
+
+J.TILE = 16;
+J.DT = 1 / 60;
+J.view = { w: 426, h: 240, scale: 4 };
+J.debug = /[?&]debug/.test(location.search);
+J.params = new URLSearchParams(location.search);
+
+// ---------- math ----------
+J.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+J.lerp = (a, b, t) => a + (b - a) * t;
+J.sign = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+J.approach = (v, target, amt) => (v < target ? Math.min(v + amt, target) : Math.max(v - amt, target));
+J.ease = {
+  outQuad: (t) => 1 - (1 - t) * (1 - t),
+  inQuad: (t) => t * t,
+  outBack: (t) => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+  inOutSine: (t) => -(Math.cos(Math.PI * t) - 1) / 2,
+  outElastic: (t) => (t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * (2 * Math.PI / 3)) + 1),
+};
+J.overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+J.dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+
+// deterministic hash for per-tile variation
+J.hash = (x, y, s = 0) => {
+  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+};
+// seeded RNG (mulberry32)
+J.rng = (seed) => {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+J.rand = Math.random;
+J.rr = (a, b) => a + Math.random() * (b - a);
+J.pick = (arr) => arr[(Math.random() * arr.length) | 0];
+
+// colour helpers
+J.hex = (h) => {
+  const n = parseInt(h.slice(1), 16);
+  return h.length === 7 ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [((n >> 8) & 15) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17];
+};
+J.rgb = (r, g, b, a = 1) => (a >= 1 ? `rgb(${r | 0},${g | 0},${b | 0})` : `rgba(${r | 0},${g | 0},${b | 0},${a})`);
+J.mix = (c1, c2, t) => {
+  const a = J.hex(c1), b = J.hex(c2);
+  return J.rgb(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+};
+J.mixHex = (c1, c2, t) => {
+  const a = J.hex(c1), b = J.hex(c2);
+  const f = (i) => Math.round(a[i] + (b[i] - a[i]) * t).toString(16).padStart(2, '0');
+  return '#' + f(0) + f(1) + f(2);
+};
+
+J.makeCanvas = (w, h) => {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0);
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  c.ctx = x;
+  return c;
+};
+
+// ---------- display ----------
+J.canvas = document.getElementById('game');
+J.ctx = J.canvas.getContext('2d', { alpha: false });
+J.screen = J.makeCanvas(426, 240); // low-res back buffer
+J.sctx = J.screen.ctx;
+
+J.resize = () => {
+  const dpr = Math.min(window.devicePixelRatio || 1, 4);
+  const cw = Math.max(1, Math.round(window.innerWidth * dpr));
+  const ch = Math.max(1, Math.round(window.innerHeight * dpr));
+  J.canvas.width = cw; J.canvas.height = ch;
+  J.canvas.style.width = window.innerWidth + 'px';
+  J.canvas.style.height = window.innerHeight + 'px';
+  // choose an integer scale so pixels stay perfectly square and crisp,
+  // with a view height of roughly 224-300 game pixels (about 14-18 tiles)
+  let s = Math.max(1, Math.floor(ch / 224));
+  let vh = Math.ceil(ch / s);
+  if (vh > 300) { s = ch / 240; vh = 240; }
+  let vw = Math.ceil(cw / s);
+  const maxW = Math.round(vh * 2.4);
+  J.view.letterbox = 0;
+  if (vw > maxW) { J.view.letterbox = Math.floor((cw - maxW * s) / 2); vw = maxW; }
+  vw = Math.max(vw, 300);
+  J.view.w = vw; J.view.h = vh; J.view.scale = s;
+  if (J.screen.width !== vw || J.screen.height !== vh) {
+    J.screen.width = vw; J.screen.height = vh;
+    J.sctx.imageSmoothingEnabled = false;
+  }
+  J.ctx.imageSmoothingEnabled = false;
+  // touch control sizing (CSS px) relative to the short side
+  const short = Math.min(window.innerWidth, window.innerHeight);
+  const root = document.documentElement.style;
+  const d = J.clamp(short * 0.40, 118, 190);
+  root.setProperty('--dpad', d + 'px');
+  root.setProperty('--abtn', J.clamp(short * 0.22, 66, 104) + 'px');
+  root.setProperty('--bbtn', J.clamp(short * 0.18, 54, 86) + 'px');
+  J.portrait = J.isTouch && window.innerHeight > window.innerWidth * 1.05;
+  document.body.classList.toggle('portrait', !!J.portrait);
+  if (J.onResize) J.onResize();
+};
+
+J.present = () => {
+  const s = J.view.scale;
+  J.ctx.fillStyle = '#000';
+  if (J.view.letterbox) J.ctx.fillRect(0, 0, J.canvas.width, J.canvas.height);
+  J.ctx.drawImage(J.screen, 0, 0, J.view.w, J.view.h, J.view.letterbox, 0, J.view.w * s, J.view.h * s);
+};
+
+J.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+if (J.isTouch) document.body.classList.add('touch');
+window.addEventListener('resize', () => J.resize());
+window.addEventListener('orientationchange', () => setTimeout(J.resize, 120));
+
+// ---------- persistence ----------
+J.SAVE_KEY = 'jwj-save-v1';
+J.loadSave = () => {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(J.SAVE_KEY)); } catch (e) { s = null; }
+  if (!s || typeof s !== 'object') s = {};
+  s.unlocked = s.unlocked || 1;
+  s.gems = s.gems || {};
+  for (let i = 1; i <= 10; i++) s.gems[i] = s.gems[i] || [0, 0, 0];
+  s.cleared = s.cleared || {};
+  s.best = s.best || {};
+  s.secrets = s.secrets || {};
+  s.opts = Object.assign({ music: true, sfx: true, shake: true }, s.opts || {});
+  return s;
+};
+J.save = J.loadSave();
+J.writeSave = () => { try { localStorage.setItem(J.SAVE_KEY, JSON.stringify(J.save)); } catch (e) { /* private mode */ } };

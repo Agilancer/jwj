@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#140c1c">
+<meta name="screen-orientation" content="landscape">
+<meta name="description" content="Jump World Jamie: a 2D side-scrolling platformer. Play in landscape.">
+<title>Jump World Jamie</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root { --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #140c1c; touch-action: none; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #game {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    image-rendering: pixelated; image-rendering: crisp-edges; display: block;
+  }
+  /* ---------- Touch controls ---------- */
+  #touch { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
+  body.touch #touch { display: block; }
+  body.hide-touch #touch { display: none !important; }
+  .dpad {
+    position: absolute;
+    left: calc(14px + var(--safe-l)); bottom: calc(12px + var(--safe-b));
+    width: var(--dpad, 150px); height: var(--dpad, 150px);
+  }
+  .dpad svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+  .dpad .arm { fill: rgba(28, 18, 44, .55); stroke: rgba(255, 244, 214, .75); stroke-width: 2.5; }
+  .dpad .arrow { fill: rgba(255, 244, 214, .85); transition: fill .05s; }
+  .dpad .hl { fill: rgba(255, 214, 102, 0); transition: fill .05s; }
+  .dpad .hl.on { fill: rgba(255, 214, 102, .55); }
+  .dpad .arrow.on { fill: #fff; }
+  .btn {
+    position: absolute; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255, 244, 214, .95); font-weight: 900; letter-spacing: .02em;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.22), rgba(255,255,255,0) 55%), rgba(28, 18, 44, .55);
+    border: 2.5px solid rgba(255, 244, 214, .75);
+    box-shadow: 0 4px 0 rgba(0,0,0,.35), inset 0 -4px 0 rgba(0,0,0,.25);
+    transition: transform .05s, background-color .05s;
+  }
+  .btn span { font-size: 11px; opacity: .8; position: absolute; bottom: 14%; font-weight: 700; letter-spacing: .08em; }
+  .btn b { font-size: 26px; line-height: 1; margin-top: -6px; }
+  .btn.on { transform: translateY(3px) scale(.96); box-shadow: 0 1px 0 rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.25); }
+  .btn.a { width: var(--abtn, 84px); height: var(--abtn, 84px); right: calc(18px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); }
+  .btn.a.on { background-color: rgba(255, 120, 60, .75); }
+  .btn.b { width: var(--bbtn, 68px); height: var(--bbtn, 68px); right: calc(18px + var(--abtn, 84px) + 14px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); }
+  .btn.b.on { background-color: rgba(60, 170, 255, .75); }
+  .pausebtn {
+    position: absolute; top: calc(8px + var(--safe-t)); right: calc(10px + var(--safe-r));
+    width: 40px; height: 40px; border-radius: 10px; pointer-events: auto;
+    background: rgba(28, 18, 44, .5); border: 2px solid rgba(255, 244, 214, .6);
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .pausebtn i { display: block; width: 5px; height: 15px; background: rgba(255, 244, 214, .9); border-radius: 1px; }
+  /* ---------- Rotate overlay ---------- */
+  #rotate {
+    position: fixed; inset: 0; z-index: 20; display: none;
+    background: radial-gradient(ellipse at 50% 40%, #3b2a5c 0%, #140c1c 70%);
+    color: #fff4d6; text-align: center; align-items: center; justify-content: center; flex-direction: column;
+    padding: 24px;
+  }
+  body.portrait #rotate { display: flex; }
+  #rotate .phone {
+    width: 64px; height: 108px; border: 5px solid #fff4d6; border-radius: 12px; position: relative;
+    animation: spin 2.4s ease-in-out infinite; margin-bottom: 30px; box-shadow: 0 0 30px rgba(255,170,80,.35);
+  }
+  #rotate .phone:after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 12px; height: 4px; margin-left: -6px; background: #fff4d6; border-radius: 2px; }
+  #rotate h1 { font-size: 22px; margin: 0 0 10px; letter-spacing: .04em; color: #ffcf5a; text-shadow: 0 3px 0 #8a3b12; }
+  #rotate p { margin: 0; opacity: .85; font-size: 15px; max-width: 300px; line-height: 1.4; }
+  @keyframes spin { 0%, 20% { transform: rotate(0deg); } 50%, 75% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+  #boot { position: fixed; inset: 0; display:flex; align-items:center; justify-content:center; color:#fff4d6; font-size: 14px; letter-spacing: .1em; z-index: 1; }
+</style>
+</head>
+<body>
+<div id="boot">LOADING…</div>
+<canvas id="game" aria-label="Jump World Jamie game screen"></canvas>
+
+<div id="touch" aria-hidden="true">
+  <div class="dpad" id="dpad">
+    <svg viewBox="-60 -60 120 120">
+      <path class="arm" d="M-17,-56 h34 a4,4 0 0 1 4,4 v35 h35 a4,4 0 0 1 4,4 v34 a4,4 0 0 1 -4,4 h-35 v35 a4,4 0 0 1 -4,4 h-34 a4,4 0 0 1 -4,-4 v-35 h-35 a4,4 0 0 1 -4,-4 v-34 a4,4 0 0 1 4,-4 h35 v-35 a4,4 0 0 1 4,-4 z"/>
+      <rect class="hl" data-d="up" x="-17" y="-56" width="34" height="38" rx="4"/>
+      <rect class="hl" data-d="down" x="-17" y="18" width="34" height="38" rx="4"/>
+      <rect class="hl" data-d="left" x="-56" y="-17" width="38" height="34" rx="4"/>
+      <rect class="hl" data-d="right" x="18" y="-17" width="38" height="34" rx="4"/>
+      <circle cx="0" cy="0" r="9" fill="rgba(255,244,214,.18)"/>
+      <path class="arrow" data-d="up" d="M0,-46 l11,14 h-22 z"/>
+      <path class="arrow" data-d="down" d="M0,46 l11,-14 h-22 z"/>
+      <path class="arrow" data-d="left" d="M-46,0 l14,-11 v22 z"/>
+      <path class="arrow" data-d="right" d="M46,0 l-14,-11 v22 z"/>
+    </svg>
+  </div>
+  <div class="btn b" id="btnB"><b>&#10022;</b><span>ACTION</span></div>
+  <div class="btn a" id="btnA"><b>&#9650;</b><span>JUMP</span></div>
+  <div class="pausebtn" id="btnPause"><i></i><i></i></div>
+</div>
+
+<div id="rotate">
+  <div class="phone"></div>
+  <h1>TURN YOUR PHONE SIDEWAYS</h1>
+  <p>Jump World Jamie plays in landscape. Rotate your device to continue.</p>
+</div>
+
+<script src="src/core.js"></script>
+<script src="src/input.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/songs2.js"></script>
+<script src="src/font.js"></script>
+<script src="src/art.js"></script>
+<script src="src/art_jamie.js"></script>
+<script src="src/art_things.js"></script>
+<script src="src/art_enemies_a.js"></script>
+<script src="src/art_enemies_b.js"></script>
+<script src="src/art_bosses.js"></script>
+<script src="src/tiles.js"></script>
+<script src="src/backgrounds.js"></script>
+<script src="src/levels.js"></script>
+<script src="src/levels2.js"></script>
+<script src="src/world.js"></script>
+<script src="src/player.js"></script>
+<script src="src/entities.js"></script>
+<script src="src/boss.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
