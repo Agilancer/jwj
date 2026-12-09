@@ -168,7 +168,7 @@
       case 'sand': {
         const w = Math.sin(wx * 0.18 + wy * 0.05) * 1.5;
         const band = Math.floor((wy + w) / 5) % 4;
-        let c = [P[2], P[3], P[2], P[1]][band];
+        let c = [P[2], P[3], P[2], P[1]][((band % 4) + 4) % 4]; // band is negative on the map's top row
         const k = clump(wx, wy, 7, 6, 60, 0.22);
         if (k) c = k === 2 ? P[4] : P[1];
         return c;
@@ -233,7 +233,7 @@
       }
       case 'island': {
         const band = Math.floor((wy + Math.sin(wx * 0.15) * 2) / 4) % 4;
-        let c = [P[2], P[3], P[2], P[1]][band];
+        let c = [P[2], P[3], P[2], P[1]][((band % 4) + 4) % 4]; // band is negative on the map's top row
         if (n < 0.1) c = P[1]; else if (n > 0.93) c = P[4];
         return c;
       }

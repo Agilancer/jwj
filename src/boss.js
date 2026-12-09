@@ -213,7 +213,7 @@
       const p = this.p;
       if (!alive(p) || this.mode === 'intro' && this.mt < 60) return;
       const vulnerable = this.mode === 'flipped';
-      if (this.stompCheck(vulnerable)) { if (vulnerable) this.setMode('hurt'); return; }
+      if (this.stompCheck(vulnerable)) { if (vulnerable && this.mode !== 'dead') this.setMode('hurt'); return; } // the final hit must not undo defeat()
       if (this.mode === 'flipped' || this.mode === 'hurt') return; // harmless when on his back
       this.hurtPlayer();
     }
@@ -222,10 +222,12 @@
       if (this.mode === 'walk') f = 'king' + (1 + Math.floor(this.t / 8) % 4);
       else if (this.mode === 'windup') f = 'king_windup';
       else if (this.mode === 'charge') f = 'king_charge';
+      else if (this.mode === 'hop') f = this.mt < 28 ? 'king_windup' : 'king_charge'; // squat, then airborne
+      else if (this.mode === 'hopland') f = this.mt < 8 ? 'king_windup' : 'king1';
       else if (this.mode === 'flipped' || this.mode === 'crash') f = Math.floor(this.t / 6) % 2 ? 'king_flip2' : 'king_flip';
       else if (this.mode === 'hurt' || this.mode === 'dead') f = 'king_hurt';
       if (!A.defs[f]) f = 'king1';
-      const shake = this.mode === 'windup' ? (this.t % 4 < 2 ? 1 : -1) : this.mode === 'dead' ? Math.round(J.rr(-2, 2)) : 0;
+      const shake = this.mode === 'windup' || (this.mode === 'hop' && this.mt < 28) ? (this.t % 4 < 2 ? 1 : -1) : this.mode === 'dead' ? Math.round(J.rr(-2, 2)) : 0;
       this.drawSprite(ctx, cx, cy, f, { ox: shake, oy: this.mode === 'charge' ? (this.t % 6 < 3 ? 0 : -1) : 0 });
     }
   }

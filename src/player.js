@@ -212,7 +212,8 @@
       const inSand = this.overlapsTile([T.SAND]);
       // drop through one-way platforms with down + jump
       if (this.buffer > 0 && inp.held.down && this.onGround && this.groundTile === T.ONEWAY) { this.dropThrough = 10; this.buffer = 0; this.y += 2; }
-      if (this.buffer > 0 && (this.coyote > 0 || inSand) && this.state !== 'hurt') {
+      const onSpring = this.onGround && this.ground && this.ground.kind === 'spring'; // the spring launches; a buffered press just makes it a big bounce
+      if (this.buffer > 0 && (this.coyote > 0 || inSand) && this.state !== 'hurt' && !onSpring) {
         this.doJump(inSand ? 0.65 : 1);
       } else if (this.buffer > 0 && this.wallSliding && this.power === 'gecko') {
         this.buffer = 0; this.vy = -5.8; this.vx = -this.wallDir * 2.8; this.facing = -this.wallDir; this.wallLock = 9; this.wallSliding = false;

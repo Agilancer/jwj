@@ -198,7 +198,7 @@
       if (this.comp > 0) this.comp--;
       if (p.onGround && p.ground === this && this.comp === 0) {
         this.comp = 14;
-        const big = J.input.held.jump;
+        const big = J.input.held.jump || p.buffer > 0; p.buffer = 0;
         p.vy = big ? -10.6 : -8.6; p.onGround = false; p.jumpHeld = false; p.airJumps = 0;
         p.sqx = 0.7; p.sqy = 1.3; p.y -= 2;
         J.audio.play('spring'); this.level.dust(this.cx, this.y + 4, 4);

@@ -100,10 +100,21 @@ misses. 100 coins = extra life.
 
 Every level hides **3 Star Gems** (tracked per level on the map), **3 secrets**
 (hidden blocks, fake walls, vines, secret doors), a checkpoint bell, a bonus room,
-and ends at the Goal Bell: jump into the bell, and the higher it is struck, the
-more points. Each level follows the 4-step structure around one gimmick, and
-`tools/reach.js` proves every level can be finished without power-ups by
-simulating the real jump physics (BFS over the tile map).
+and ends at the Goal Bell: points rise with strike height (50 → 3000) and the bell
+chimes extra times at 30/60/90 % height ("GRAND CHIME!" on top; clearing the pole
+counts as a top strike). Each level follows the 4-step structure around one gimmick.
+
+**Secret tells.** Every hidden block has a tell (a gap in a brick, coin or crate row,
+a coin column or arc with a missing coin, a crystal beneath); fake walls show a seam,
+a coin trail or an enemy walking through them; secret doors are hidden and fade in
+with sparkles when Jamie stands beside them. Each world's bonus room is built
+around that world's own mechanic, and its gem needs it. Most levels have two
+checkpoint bells.
+
+`tools/reach.js` proves every level can be finished without power-ups by simulating
+the real jump physics (BFS over the tile map). Modes: `--strict` (no hidden blocks
+or vines, fake walls solid), `--breakable` (cracked walls and bricks open),
+`--power tiny`, `--no-geyser`; a boss that can't be reached counts as blocked.
 
 | # | Level | Gimmick | New foes | Power-ups found | Song |
 |---|---|---|---|---|---|
@@ -135,12 +146,15 @@ by power attacks, or by bumping the block they stand on.
 
 **King Grumble** (Level 5): a giant crowned beetle. Walk → wind-up → charge →
 crashes into the wall and flips over → stomp his belly. 3 hits; from the
-second hit rocks fall from the ceiling.
+second hit rocks fall from the ceiling; in the last phase every other attack is a
+squat-and-hop whose landing sends shockwaves along the floor and drops a rock over
+each ledge. A press hangs over the middle of the throne room.
 
 **Baron Gloomhorn** (Level 10): a horned, fire-breathing brute. Breathes a
 spread of fireballs (wider when enraged), leaps and lands with shockwaves
 you must jump, then lowers his horns and charges. Dodge and he rams the wall
-and gets stuck: stomp him. 5 hits.
+and gets stuck: stomp him. 5 hits. The leap is telegraphed by a 36-frame crouch
+with dust; shockwaves leave 8 frames after impact. The citadel ledges crumble.
 
 ## 8. Music
 
