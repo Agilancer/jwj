@@ -110,9 +110,9 @@ def build(p):
         c.ellipse(20 + lb[0], 36 + by + lb[1], 5, 4.5, 'scaleB')
         c.ellipse(18 + lb[0], 40 + by + lb[1], 5, 2.5, 'iron')
     else:
-        c.ellipse(21 + lb[0], 36 + by + cr // 2, 5, 5 - cr / 4, 'scaleB')
-        c.poly([(17 + lb[0], 38 + cr), (25 + lb[0], 38 + cr), (25 + lb[0] + lb[1], 45), (17 + lb[0] + lb[1], 45)], 'scaleB')
-        c.poly([(15 + lb[0] + lb[1], 44), (26 + lb[0] + lb[1], 44), (27 + lb[0] + lb[1], 47), (14 + lb[0] + lb[1], 47)], 'iron', light=0.3)
+        c.ellipse(20 + lb[0], 36 + by + cr // 2, 5, 5 - cr / 4, 'scaleB')
+        c.poly([(16 + lb[0], 38 + cr), (23 + lb[0], 38 + cr), (23 + lb[0] + lb[1], 45), (16 + lb[0] + lb[1], 45)], 'scaleB')
+        c.poly([(13 + lb[0] + lb[1], 44), (23 + lb[0] + lb[1], 44), (24 + lb[0] + lb[1], 47), (12 + lb[0] + lb[1], 47)], 'iron', light=0.3)
     # ---- torso ----
     c.ellipse(26, 27 + by + cr * 0.6, 12, 10.5 - cr * 0.15, 'scale', light=0.15)
     # chest plate
@@ -218,14 +218,16 @@ def build(p):
         sy = int(round(ccy + off * K))
         for x in range(int(ccx - crx) + 2, int(ccx + crx) - 1):
             dx = (x + 0.5 - ccx) / crx
-            if dx * dx >= 0.8:
+            if dx * dx >= 0.9:
                 continue
             yy = sy + int(round(dx * dx * 2))    # seams curve with the barrel chest
             if solid(x, yy) and c.mat[yy][x] == 'chest':
-                edge = dx * dx > 0.55
-                px(x, yy, '7' if edge else 'x')
-                if solid(x, yy + 1) and c.mat[yy + 1][x] == 'chest' and not edge:
+                edge = dx * dx > 0.6
+                px(x, yy, 'O' if edge else 'x')   # white-hot core, orange toward the sides
+                if solid(x, yy + 1) and c.mat[yy + 1][x] == 'chest':
                     px(x, yy + 1, '7')
+                if not edge and solid(x, yy - 1) and c.mat[yy - 1][x] == 'chest':
+                    px(x, yy - 1, '6')           # glow bleeding onto the plate above
     # eye: angry brow over a 2x2 white-hot core with an orange glow ring
     ex, ey = S(37 + hx), S(12 + hy)
     if p.get('shut'):
@@ -272,7 +274,8 @@ def build(p):
             if solid(x, jy):
                 px(x, jy, 'o')
         tx = S(41 + hx)
-        for (dx, dy, ch) in ((0, -1, 'T'), (0, -2, 'T'), (1, -1, 'w'), (0, -3, 'w'), (-1, -1, 'o'), (-1, -2, 'o'), (1, -2, 'o'), (0, -4, 'o')):
+        for (dx, dy, ch) in ((0, 1, 'w'), (1, 1, 'T'), (0, 2, 'w'), (1, 2, 'T'), (0, 3, 'T'),
+                             (-1, 1, 'o'), (-1, 2, 'o'), (-1, 3, 'o'), (2, 1, 'o'), (2, 2, 'o'), (1, 3, 'o'), (0, 4, 'o')):
             px(tx + dx, jy + dy, ch)
     # gauntlet knuckle shine
     ax, ay = p.get('arm', (0, 0))
@@ -280,7 +283,7 @@ def build(p):
     px(gx - 1, gy - 3, 'S'); px(gx, gy - 3, 'S'); px(gx - 2, gy - 2, 'S')
     # foot claws
     if not jump:
-        for (fx, base) in ((38 + lf[0] + lf[1], 47), (27 + lb[0] + lb[1], 47)):
+        for (fx, base) in ((38 + lf[0] + lf[1], 47), (24 + lb[0] + lb[1], 47)):
             X, Y = S(fx), S(base) - 1
             for k in range(3):
                 if solid(X - 1 - k * 2, Y - 1):
@@ -302,6 +305,7 @@ POSES = {
     'baron_crouch': {'by': 4, 'crouch': 4, 'hy': 1, 'arm': (0, 1)},
     'baron_jump': {'by': -1, 'jump': True, 'lf': (1, -2), 'lb': (-1, -2), 'flare': 6, 'arm': (1, -3)},
     'baron_hurt': {'by': 1, 'shut': True, 'mouth': 1, 'hx': -1},
+    'baron_kneel': {'by': 6, 'crouch': 6, 'hy': 4, 'hx': 1, 'shut': True, 'arm': (1, 6), 'lf': (2, 0)},
 }
 
 if __name__ == '__main__':

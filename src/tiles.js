@@ -121,6 +121,16 @@
   const H = J.hash;
 
   // ---------------- body textures ----------------
+  // rounded 4x3 stone per cw x ch cell (sometimes): 1 body, 2 top-left highlight, 3 bottom shade
+  function stone(wx, wy, cw, ch, seed, density) {
+    const cx = Math.floor(wx / cw), cy = Math.floor(wy / ch);
+    if (H(cx, cy, seed) >= density) return 0;
+    const lx = wx - (cx * cw + 1 + Math.floor(H(cx, cy, seed + 1) * (cw - 5))), ly = wy - (cy * ch + 1 + Math.floor(H(cx, cy, seed + 2) * (ch - 4)));
+    if (lx < 0 || lx > 3 || ly < 0 || ly > 2) return 0;
+    if (ly === 0) return lx === 0 || lx === 3 ? 0 : 2;
+    if (ly === 2) return lx === 0 || lx === 3 ? 0 : 3;
+    return lx === 0 ? 2 : lx === 3 ? 3 : 1;
+  }
   // Authored clusters instead of per-pixel noise: each cw x ch cell may hold one small
   // pebble (2-3 px dark body, 1 px highlight on its upper left). Returns 0 none, 1 body, 2 light.
   function clump(wx, wy, cw, ch, seed, density) {
@@ -155,14 +165,18 @@
         if (H(wx, wy, 3) < 0.01) c = P[4];
         return c;
       }
-      case 'rock': {
+      case 'rock': { // cave rock: wavy strata ledges, rounded stones, the odd crystal shard
         let c = P[2];
-        const m = H(wx >> 2, wy >> 2, 5);
-        if (m < 0.25) c = P[1]; else if (m > 0.8) c = P[3];
-        if (n < 0.1) c = P[1];
-        const crack = (wx * 3 + wy * 5 + Math.floor(H(tx, ty, 6) * 40)) % 37;
-        if (crack === 0) c = P[0];
-        if (H(wx, wy, 3) < 0.008) c = H(wx, wy, 8) < 0.5 ? P[4] : P[5];
+        const sy = (((wy + Math.round(Math.sin(wx * 0.11 + Math.floor(wy / 10) * 1.7) * 2)) % 10) + 10) % 10;
+        if (sy === 0) c = P[1]; else if (sy === 1 && ((wx + wy) & 1)) c = P[3];
+        const st = stone(wx, wy, 9, 8, 80, 0.5);
+        if (st) c = st === 2 ? '#6a5a9a' : st === 3 ? P[1] : P[3];
+        const cx = Math.floor(wx / 13), cy = Math.floor(wy / 11);
+        if (H(cx, cy, 84) < 0.09) { // crystal shard: 1x3 glint with a dark edge
+          const lx = wx - (cx * 13 + 3 + Math.floor(H(cx, cy, 85) * 7)), ly = wy - (cy * 11 + 2 + Math.floor(H(cx, cy, 86) * 6));
+          if (lx === 0 && ly >= 0 && ly < 3) c = ly === 0 ? '#ffffff' : H(cx, cy, 87) < 0.5 ? P[4] : P[5];
+          else if (lx === 1 && ly >= 0 && ly < 3) c = P[0];
+        }
         return c;
       }
       case 'sand': {
@@ -181,12 +195,13 @@
         if (rp < 1) c = P[1]; else if (rp < 2 && ((wx + wy) & 1)) c = P[3];
         const k = clump(wx, wy, 6, 6, 70, 0.3);
         if (k) c = k === 2 ? P[3] : P[1];
-        // shells: one 3x2 fan per 13x11 cell, sometimes
+        // shells: a little ribbed scallop (fan above a hinge) per 13x11 cell, sometimes
         const cx = Math.floor(wx / 13), cy = Math.floor(wy / 11);
         if (H(cx, cy, 71) < 0.12) {
-          const sx = wx - (cx * 13 + 4 + Math.floor(H(cx, cy, 72) * 5)), sy = wy - (cy * 11 + 3 + Math.floor(H(cx, cy, 73) * 5));
-          if (sy === 0 && sx >= 0 && sx < 3) c = sx === 1 ? P[4] : P[5];
-          else if (sy === 1 && sx >= 0 && sx < 3) c = sx === 1 ? P[5] : P[1];
+          const sx = wx - (cx * 13 + 3 + Math.floor(H(cx, cy, 72) * 5)), sy = wy - (cy * 11 + 2 + Math.floor(H(cx, cy, 73) * 5));
+          const SH = ['.bab.', 'babab', '.aba.', '..o..'];
+          const ch = sy >= 0 && sy < 4 && sx >= 0 && sx < 5 ? SH[sy][sx] : '.';
+          if (ch === 'b') c = P[5]; else if (ch === 'a') c = P[4]; else if (ch === 'o') c = P[1];
         }
         return c;
       }
@@ -223,12 +238,26 @@
         if (((wx + wy * 3) % 19) === 0 && H(wx >> 4, wy >> 4, 12) < 0.4) c = P[1];
         return c;
       }
-      case 'basalt': {
-        let c = P[2];
-        const m = H(wx >> 2, wy >> 2, 5);
-        if (m < 0.3) c = P[1]; else if (m > 0.82) c = P[3];
-        const k = Math.abs(Math.sin(wx * 0.31 + Math.sin(wy * 0.2) * 2) * 9 - (wy % 9));
-        if (k < 0.5 && H(wx >> 3, wy >> 3, 13) < 0.35) c = H(wx, wy, 14) < 0.5 ? P[4] : P[5];
+      case 'basalt': { // columnar basalt: jointed columns, lit left faces, continuous glowing fissures
+        const colW = 7, ci = Math.floor(wx / colW), lx = wx - ci * colW;
+        const jy = (((wy + Math.floor(H(ci, 0, 15) * 23)) % 12) + 12) % 12;
+        let c = lx >= colW - 2 ? P[1] : P[2];
+        if (lx === 1) c = P[3];
+        if (jy === 0) c = P[0]; else if (jy === 1 && lx > 0) c = P[3];
+        if (lx === 0) c = P[0];
+        // fissures: lava glowing in the joints, a stepped crack that runs along one horizontal
+        // joint per column and drops/climbs at the column seams; only some runs of columns
+        const band = Math.floor(wy / 26);
+        if (H(Math.floor(ci / 6), band, 16) < 0.45) {
+          const fyOf = (k) => band * 26 + 13 + Math.round((H(k, band, 17) - 0.5) * 10);
+          const fy = fyOf(ci);
+          const seam = (k, a, b) => wy >= Math.min(a, b) && wy <= Math.max(a, b); // vertical run at a seam
+          let core = wy === fy && lx > 0, glow = Math.abs(wy - fy) === 1 && lx > 0;
+          if (lx === 0 && seam(ci, fyOf(ci - 1), fy)) core = true;
+          if (lx === 1 && seam(ci, fyOf(ci - 1), fy)) glow = true;
+          if (lx === colW - 1 && seam(ci + 1, fy, fyOf(ci + 1))) glow = true;
+          if (core) c = P[5]; else if (glow) c = P[4];
+        }
         return c;
       }
       case 'island': {
@@ -553,9 +582,15 @@
         const row = Math.floor(wy / 8), off = row % 2 ? 8 : 0;
         const lx = (wx + off) % 16, ly = wy % 8;
         c = lx === 0 || ly === 0 ? P[0] : ly === 1 ? P[2] : P[1];
-      } else {
-        const n = H(wx >> 2, wy >> 2, 91);
-        c = n < 0.3 ? P[0] : n > 0.8 ? P[2] : P[1];
+      } else { // rubble wall: staggered boulders, dark gaps, a rim on each boulder's upper left
+        const row = Math.floor(wy / 10), cx = Math.floor((wx + (row & 1) * 6) / 12);
+        const ox = cx * 12 - (row & 1) * 6 + 6 + Math.round((H(cx, row, 92) - 0.5) * 2), oy = row * 10 + 5;
+        const rx = 5 + (H(cx, row, 93) < 0.5 ? 0 : 1), ry = 4;
+        const dx = (wx - ox) / rx, dy = (wy - oy) / ry, d = dx * dx + dy * dy;
+        if (d > 1) c = P[0];
+        else if (d > 0.62 && dx + dy < -0.3) c = P[2];
+        else if (d > 0.7 && dx + dy > 0.4) c = P[0];
+        else c = P[1];
       }
       put(B, wx, wy, c);
     }

@@ -47,8 +47,8 @@
     collect() { this.dead = true; this.level.addCoin(this.cx, this.y); this.level.sparkle(this.cx, this.cy, 4); }
     draw(ctx, cx, cy) {
       if (this.loose && this.life - this.t < 60 && this.t % 4 < 2) return;
-      const f = Math.floor(this.level.t / 7) % 8; // every coin spins in step, so rows read as one shape
-      const fr = [0, 0, 0, 1, 2, 3, 2, 1][f];
+      const f = Math.floor(this.level.t / 6) % 10; // every coin spins in step, so rows read as one shape
+      const fr = [0, 0, 0, 0, 0, 1, 2, 3, 2, 1][f]; // the full face shows half the time
       this.spr(ctx, 'coin' + fr, cx, cy);
     }
   }
@@ -196,6 +196,17 @@
       this.t++;
       const p = this.p;
       if (this.comp > 0) this.comp--;
+      // Walked into from the side, Jamie steps up onto the spring and is launched (big with
+      // JUMP held or buffered), so a runner is never dropped into the pit a spring guards.
+      // A mid-air bump below the top just stops at the lip.
+      if (p.ground !== this && p.state !== 'dead' && p.y + p.h > this.y + 2 && p.y < this.y + this.h && p.x + p.w > this.x + 2 && p.x < this.x + this.w - 2) {
+        if (p.onGround || (p.vy >= 0 && p.y + p.h - this.y < 10)) { p.y = this.y - p.h; p.vy = 0; p.onGround = true; p.ground = this; }
+        else {
+          const left = p.x + p.w / 2 < this.cx;
+          p.x = left ? this.x + 2 - p.w : this.x + this.w - 2;
+          if (left ? p.vx > 0 : p.vx < 0) p.vx = 0;
+        }
+      }
       if (p.onGround && p.ground === this && this.comp === 0) {
         this.comp = 14;
         const big = J.input.held.jump || p.buffer > 0; p.buffer = 0;
@@ -593,6 +604,7 @@
   function stompBounce(p, L, x, y) {
     const held = J.input.held.jump;
     p.vy = held ? -J.PHYS.STOMP_HELD : -J.PHYS.STOMP; p.jumpHeld = held; p.onGround = false; p.airJumps = 0; p.canDash = true;
+    p.stompGrace = held ? 0 : 10;
     p.poundT = 0;
     p.stompChain = (p.stompChain || 0) + 1;
     const table = [100, 200, 400, 800, 1000, 2000, 4000, 8000];

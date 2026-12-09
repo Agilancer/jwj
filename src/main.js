@@ -25,6 +25,7 @@
     beginPlay() {
       this.level = new J.Level(this.levelIndex, { checkpoint: this.checkpoint, secrets: this.secrets });
       this.setScene('play');
+      if (document.hidden) this.pause(); // backgrounded during the fade: come back paused
     },
     restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; this.go('intro', { index: this.levelIndex, retry: true }); },
     resume() { this.sceneName = 'play'; this.scene = playScene; document.body.classList.remove('menu'); J.audio.duck(false); J.input.clear(); },
@@ -40,6 +41,10 @@
       const L = game.level;
       if (J.input.pressed.pause && L.state !== 'win' && L.player.state !== 'dead') { game.pause(); return; }
       L.update();
+      if (J.isTouch) { // fade the touch controls while Jamie is behind them
+        const p = L.player, k = J.view.scale / (J.view.dpr || 1), dpr = J.view.dpr || 1;
+        J.input.overlap((p.x - L.cam.ix) * k + J.view.letterbox / dpr, (p.y - L.cam.iy) * k + (J.view.letterboxY || 0) / dpr, p.w * k, p.h * k);
+      }
       if (L.over === 'dead' && !game.fade) {
         J.session.lives--;
         game.checkpoint = L.checkpoint; game.secrets = Array.from(L.secretsFound);
@@ -65,10 +70,8 @@
     let cx = vw / 2, cy = vh / 2;
     if (game.sceneName === 'play' && game.level) { const p = game.level.player; cx = p.x + p.w / 2 - game.level.cam.ix; cy = p.y + p.h / 2 - game.level.cam.iy; }
     const R = Math.hypot(vw, vh) * (1 - k);
-    ctx.save();
     ctx.fillStyle = '#140c1c';
-    ctx.beginPath(); ctx.rect(0, 0, vw, vh); ctx.arc(cx, cy, Math.max(0, R), 0, Math.PI * 2, true); ctx.fill('evenodd');
-    ctx.restore();
+    J.pxIris(ctx, cx, cy, R);
   }
   // in-level door transition (iris on Jamie)
   function drawDoorIris(ctx, L) {
@@ -76,7 +79,7 @@
     const k = tr.t < 22 ? tr.t / 22 : 1 - (tr.t - 22) / 22;
     const p = L.player, cx = p.x + p.w / 2 - L.cam.ix, cy = p.y + p.h / 2 - L.cam.iy;
     const R = Math.hypot(J.view.w, J.view.h) * (1 - k) + 6 * (1 - k);
-    ctx.fillStyle = '#140c1c'; ctx.beginPath(); ctx.rect(0, 0, J.view.w, J.view.h); ctx.arc(cx, cy, Math.max(0, R), 0, Math.PI * 2, true); ctx.fill('evenodd');
+    ctx.fillStyle = '#140c1c'; J.pxIris(ctx, cx, cy, R);
   }
 
   // ---------- loop ----------
@@ -89,7 +92,8 @@
     if (dt > 250) dt = STEP;
     acc += dt;
     let steps = 0;
-    while (acc >= STEP && steps < 4) { tick(); acc -= STEP; steps++; }
+    // 1 ms of slack absorbs rAF jitter, so 60/120 Hz displays step evenly (1 tick per 1 or 2 refreshes)
+    while (acc >= STEP - 1 && steps < 4) { tick(); acc -= STEP; steps++; }
     if (steps >= 4) acc = 0;
     render();
   }
@@ -111,6 +115,7 @@
     game.scene.draw(ctx);
     if (game.sceneName === 'play' && game.level) drawDoorIris(ctx, game.level);
     drawFade(ctx);
+    ui.drawToast(ctx);
     J.present();
   }
 

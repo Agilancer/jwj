@@ -196,7 +196,7 @@
     m.set(19, 13, 'S');
     m.coinCol(19, 1, 5);
     m.ground(22, 29, 9);
-    m.set(24, 5, '?'); m.lucky(26, 5, 'flame');
+    m.set(26, 5, '?'); m.lucky(28, 5, 'flame'); // clear of the spring arc
     m.coins(23, 7, 3);
     m.ground(30, 32, 11);
     m.pit(36, 37);
@@ -239,14 +239,14 @@
     m.coins(132, 2, 5);
     m.str(140, 3, '------');
     m.set(144, 2, '2');
-    m.set(142, 2, '+');
     m.pit(126, 128);
     m.coins(126, 10, 3, -1);
     // brick field with coin bricks and a hidden 1up — develop stomping
     m.str(132, 10, 'bcb?b');
-    m.str(134, 6, 'b!b'); m.items.push({ x: 135, y: 6, item: 'heart' });
+    m.str(138, 7, 'b!b'); m.items.push({ x: 139, y: 7, item: 'heart' });
     m.e(137, 13, 'bug'); m.e(140, 13, 'bug'); m.e(143, 13, 'armo');
     // -- twist: spring across a wide pit (with a coin rainbow showing the arc)
+    m.set(145, 13, 'k'); // second checkpoint: the finale pits are short replays
     m.set(147, 13, 'S');
     m.pit(150, 155);
     for (let i = 0; i < 6; i++) m.set(149 + i, 7 - Math.round(Math.sin((i / 5) * Math.PI) * 3), 'o');
@@ -261,12 +261,12 @@
     m.e(171, 13, 'frog');
     // -- conclusion: the Bell Knoll. A spring relay over the last gap, then a launch spring in
     //    front of the bell: the higher Jamie strikes it, the richer the chime.
+    // A normal bounce lands on the island, a held (big) bounce carries onto the knoll itself.
     m.set(180, 13, 'S');
-    m.pit(182, 193);
-    m.fill(185, 9, 188, 10, '#');
+    m.pit(182, 190);
+    m.fill(185, 9, 189, 10, '#');
     m.coins(181, 6, 5, -2);
-    m.e(191, 4, 'bee:v:3');
-    m.ground(194, 213, 12);
+    m.ground(191, 213, 12);
     m.set(197, 11, 'S');
     m.coins(198, 5, 6, -2);
     m.set(205, 11, 'E');
@@ -455,7 +455,7 @@
     m.fill(79, 12, 88, 13, '.');
     m.col(78, 12, 'xx');
     m.fill(72, 12, 77, 13, '.'); // a low entrance passage under the steps leads to the cracked wall
-    m.coins(80, 12, 6); m.set(87, 13, '1'); m.set(86, 13, '+');
+    m.coins(80, 12, 6); m.set(87, 13, '1'); // the cracked wall is this secret
     m.e(84, 7, 'scarab');
     // twist: long sand basin with stone posts and snakes
     m.fill(98, 14, 122, 16, 's');

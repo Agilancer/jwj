@@ -133,7 +133,7 @@
       this.invincible = 0; this.mega = 0; this.shield = false;
       J.session.power = null; this.power = null; J.session.lantern = false;
       J.audio.stopSong(); J.audio.setRate(1); J.audio.play('die');
-      this.level.hitstop(kind === 'pit' ? 0 : 20);
+      this.level.hitstop(kind === 'pit' ? 0 : 8);
     }
     // ---------- update ----------
     update() {
@@ -212,6 +212,14 @@
       const inSand = this.overlapsTile([T.SAND]);
       // drop through one-way platforms with down + jump
       if (this.buffer > 0 && inp.held.down && this.onGround && this.groundTile === T.ONEWAY) { this.dropThrough = 10; this.buffer = 0; this.y += 2; }
+      // stomp grace: JUMP pressed during the stomp freeze or just after still earns the high bounce
+      if (this.stompGrace > 0) {
+        this.stompGrace--;
+        if (this.buffer > 0 && !this.jumpHeld && this.vy < 0 && !this.onGround) {
+          const n = 10 - this.stompGrace; // frames since the bounce
+          this.vy = Math.min(this.vy, -K.STOMP_HELD + n * K.G_UP); this.jumpHeld = true; this.buffer = 0; this.stompGrace = 0;
+        }
+      }
       const onSpring = this.onGround && this.ground && this.ground.kind === 'spring'; // the spring launches; a buffered press just makes it a big bounce
       if (this.buffer > 0 && (this.coyote > 0 || inSand) && this.state !== 'hurt' && !onSpring) {
         this.doJump(inSand ? 0.65 : 1);
@@ -531,9 +539,9 @@
       if (this.power === 'gecko') { ctx.fillStyle = '#9be05a'; }
       if (this.shield) {
         ctx.save(); ctx.globalAlpha = 0.35 + 0.1 * Math.sin(L.t * 0.2);
-        ctx.strokeStyle = '#8ee0ff'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(x + 0.5, y - this.h / 2, this.h * 0.7 + 1, 0, Math.PI * 2); ctx.stroke();
-        ctx.globalAlpha = 0.15; ctx.fillStyle = '#8ee0ff'; ctx.fill();
+        const sr = Math.round(this.h * 0.7 + 1), scy = Math.round(y - this.h / 2);
+        ctx.fillStyle = '#8ee0ff'; J.pxRing(ctx, x, scy, sr);
+        ctx.globalAlpha = 0.15; J.pxDisc(ctx, x, scy, sr - 1);
         ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 6, y - this.h + 1, 2, 2);
         ctx.restore();
       }

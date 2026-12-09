@@ -35,6 +35,8 @@
     left: calc(14px + var(--safe-l)); bottom: calc(12px + var(--safe-b));
     width: var(--dpad, 150px); height: var(--dpad, 150px);
   }
+  .dpad, .btn { opacity: 1; transition: opacity .18s; }
+  .dpad.dim, .btn.dim { opacity: .32; }
   .dpad svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
   .dpad .arm { fill: rgba(28, 18, 44, .55); stroke: rgba(255, 244, 214, .75); stroke-width: 2.5; }
   .dpad .arrow { fill: rgba(255, 244, 214, .85); transition: fill .05s; }
@@ -48,7 +50,7 @@
     background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.22), rgba(255,255,255,0) 55%), rgba(28, 18, 44, .55);
     border: 2.5px solid rgba(255, 244, 214, .75);
     box-shadow: 0 4px 0 rgba(0,0,0,.35), inset 0 -4px 0 rgba(0,0,0,.25);
-    transition: transform .05s, background-color .05s;
+    transition: transform .05s, background-color .05s, opacity .18s;
   }
   .btn span { font-size: 11px; opacity: .8; position: absolute; bottom: 14%; font-weight: 700; letter-spacing: .08em; }
   .btn b { font-size: 26px; line-height: 1; margin-top: -6px; }

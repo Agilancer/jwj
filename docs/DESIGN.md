@@ -31,9 +31,19 @@ every sprite, tile, background, font, sound effect and song is authored in code.
 | Move | D-pad (left thumb) | ← → / A D | D-pad / left stick |
 | Look up / enter door / climb | D-pad ↑ | ↑ / W | ↑ |
 | Crouch / climb down / ground pound | D-pad ↓ | ↓ / S | ↓ |
-| Jump (hold for higher) | **A** (big) | Z / Space / K | South button |
-| Power action (throw, dash, yo-yo…) | **B** | X / Shift / J | West button |
-| Pause | ❚❚ (top right) | Esc / P / Enter | Start |
+| Jump (hold for higher) | **A** (big) | Z / Space / K | South or East button |
+| Power action (throw, dash, yo-yo…) | **B** | X / Shift / J | West / North button, bumpers, triggers |
+| Pause | ❚❚ (top right) | Esc / P / Enter | Start / Options / + (or Select) |
+
+Controllers work in desktop and phone browsers (Xbox, PlayStation, Switch Pro, 8BitDo,
+MFi). Standard-mapping pads use the layout above. For other pads, the d-pad is read from
+axes that rest at zero, or from a hat-switch axis. The left stick has a radial dead zone
+with hysteresis and the same angle rules as the touch d-pad, so a run never turns into a
+crouch. When a pad connects or disconnects, a toast appears. Using a pad on a phone hides
+the on-screen controls; a tap brings them back. Losing the pad mid-level pauses the game.
+Impacts rumble the pad (dual-rumble) when haptics are on. Prompts and the controls line on
+the title and pause screens name the buttons of the pad in use (A / CROSS / B, START /
+OPTIONS / +). Holding a direction in a menu auto-repeats.
 
 Movement uses momentum without a separate run button: Jamie builds to full speed
 over ~0.2 s. That fits phones, where holding run and jump on one thumb is awkward.
@@ -52,9 +62,14 @@ requests fullscreen and a landscape orientation lock on the first tap.
 * Coyote 100 ms, buffer 117 ms (presses during hit-stop are buffered too), corner correction 5 px,
   stomp bounce (higher if jump held). Crouch only when no left/right is held.
 * Camera: forward look-ahead 10 % of view width, flips after ~30 px of travel the other way;
-  platform snapping, lerp 10–14 %/frame. On touch screens the ground is framed at 52 % of the
-  view height (64 % with keys) and every room continues 5 rows below its map so the
-  thumbs never cover Jamie or the floor.
+  platform snapping, lerp 10–14 %/frame. The ground line sits low in the frame, like the
+  classics: at 80 % of the view height (76 % while the touch controls show), so most of the
+  screen is the path ahead and above. Swimming or flying eases to 60 %. On touch every room
+  continues 3 rows below its map, and the controls fade to 32 % while Jamie is behind them.
+* Springs launch Jamie when he walks into their side (big bounce with JUMP held or
+  buffered), so a runner is never dropped into the pit a spring guards.
+* Stomp grace: JUMP pressed during the stomp freeze, or up to 10 frames after it, still gives
+  the high bounce.
 * Display: integer scale only (the scale whose view height is nearest 232 px, within 190–300);
   windows with no such scale get bars.
 
