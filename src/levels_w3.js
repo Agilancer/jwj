@@ -295,4 +295,138 @@
       rooms: { main, cellar },
     });
   })();
+
+  // ============================================================
+  // LEVEL 13 - SUNKEN TEMPLE: swim the flooded temple, find the key and the switches that open its dry chambers.
+  // The first swim level. Debuts: chomper (Snapjaw), voltel (eel). Key / backtrack: the key lies in the
+  // switch vault beside the sealed temple door. Rows: a thick roof (rows 0-3, under the HUD), the
+  // waterline on row 10 (dry floors sit on it or one row above), the sunken floor on row 18, so Jamie
+  // swims rows 10-17 and the whole depth stays on screen. Chains hang by every way out of the water.
+  // ============================================================
+  (() => {
+    const W = 220, H = 20, S = 10;
+    const m = new R(W, H, { theme: 'temple', indoor: true, bgwall: 'all' });
+    m.fill(0, 0, W - 1, 3, '#');                  // the temple roof (no flying over anything)
+    m.liquid(16, 192, S);                          // the flood
+    m.fill(16, 18, 192, H - 1, '#');              // the sunken floor
+    const chain = (x) => m.col(x, 4, '::::::');   // a chain from the roof down to the waterline
+
+    // [A] the porch: dry, torches, a sign, the Frost Mint
+    m.fill(0, S, 15, H - 1, '#');
+    m.set(3, 9, '@');
+    m.set(1, 6, 'T'); m.set(15, 6, 'T');
+    m.set(7, 6, '?'); m.lucky(8, 6, 'frost'); m.set(9, 6, '?');
+    m.e(12, 9, 'signpost:TAP_JUMP_TO_SWIM_UP|HOLD_DOWN_TO_DIVE');
+
+    // [B] the flooded hall: broken pillars with crystals, the Snapjaw alone over a chest
+    m.pillar(24, 15, 17); m.set(24, 14, 'C');
+    m.pillar(33, 12, 17); m.set(34, 11, 'C');
+    m.pillar(50, 14, 17); m.set(50, 13, 'C');
+    m.coins(17, 11, 6, 2);                        // a first shallow dive
+    m.coins(27, 11, 5); m.coins(37, 11, 5); m.coins(45, 11, 4);
+    m.e(41, 15, 'chomper:3');                      // debut: it gnashes, then lunges - dodge, then bop it
+    m.e(42, 17, 'chest:coins10');                  // the treasure it guards
+    m.e(54, 17, 'crab');
+
+    // [C] the shrine: checkpoint, the vault door, the Tiny Tonic, the sealed temple door (lock)
+    m.fill(59, 9, 72, H - 1, '#'); chain(58);
+    m.set(61, 8, 'k');
+    m.set(60, 5, 'T'); m.set(71, 5, 'T');
+    m.lucky(65, 5, 'tiny');
+    m.door(68, 8, { to: 'vault', door: 0 });
+    m.fill(73, 4, 77, H - 1, '#');                // the temple door: a 5-thick wall...
+    m.fill(73, 7, 77, 8, '.'); m.e(73, 7, 'lock:2'); // ...with one passage, sealed by the lock
+    // gem 2: a grotto in the foot of the wall, through a hole only Tiny Jamie fits
+    m.fill(74, 15, 76, 17, 'w'); m.set(77, 17, 'w'); m.set(75, 17, '2'); m.set(75, 15, '+');
+    m.set(79, 17, 'o'); m.set(80, 17, 'o');
+
+    // [D] the eel gallery: the voltel alone, then a gate of two vertical eels under a low roof
+    m.e(88, 14, 'voltel:5:0');
+    m.coins(84, 11, 8);
+    m.set(83, 17, 'C');
+    m.fill(96, 4, 108, 11, '#');                  // the low roof: the only way on is under it
+    m.e(100, 14, 'voltel:4:0:v'); m.e(104, 14, 'voltel:4:0.5:v');
+    m.coins(97, 15, 2); m.coins(102, 15, 1); m.coins(106, 15, 2);
+    m.e(113, 16, 'jelly:3');
+    m.coins(110, 11, 3); m.coins(115, 11, 3);
+
+    // [E] the ledge: checkpoint 2, then a dive into the undertow
+    m.fill(119, 9, 126, H - 1, '#'); chain(118);
+    m.set(121, 8, 'k'); m.set(124, 5, 'T');
+
+    // [F] SET PIECE - the Undertow: a roofed channel where the current sweeps Jamie right through a
+    // slalom of columns, jellies and a Snapjaw. Halfway there is a calm pool (no current) with a Frost
+    // block that freezes everything on screen for 6 s. Holding left against the current slows him down.
+    m.fill(129, 4, 186, 9, '#');                  // roofed: no air, no flying
+    m.e(129, S, 'windzone:22:8:5:0');             // current, part 1 (x 129-150)
+    m.e(158, S, 'windzone:29:8:5:0');             // current, part 2 (x 158-186)
+    m.fill(135, 10, 136, 13, '#');                                            // 1: pass low
+    m.fill(142, 15, 143, 17, '#'); m.set(142, 14, '^'); m.set(143, 14, '^');   // 2: pass high
+    m.e(147, 12, 'jelly:2');                     // hangs high: dive early
+    m.fill(150, 10, 151, 13, '#');                                            // 3: pass low
+    m.e(154, 13, 'frostblock'); m.set(155, 17, 'C');                          // the calm pool
+    m.fill(160, 14, 161, 17, '#'); m.set(160, 13, '^'); m.set(161, 13, '^');   // 4: pass high
+    m.e(166, 13, 'chomper:2');
+    m.fill(170, 10, 171, 13, '#');                                            // 5: pass low
+    m.e(175, 17, 'jelly:2');                     // lurks low: rise early
+    m.fill(180, 15, 181, 17, '#'); m.set(180, 14, '^'); m.set(181, 14, '^');   // 6: pass high
+    // the line through it, in coins
+    for (const [x, y] of [[131, 11], [133, 14], [135, 16], [137, 16], [139, 14], [141, 12], [143, 11], [145, 13], [148, 14],
+      [150, 15], [152, 16], [154, 15], [156, 13], [158, 11], [160, 11], [162, 11], [164, 11], [168, 15], [170, 16], [172, 16],
+      [174, 14], [177, 12], [180, 12], [182, 12], [184, 12]]) m.set(x, y, 'o');
+
+    // [G] the dry exit hall: a bomb block hangs under a sealed alcove (the bonus shaft door), then the goal
+    m.fill(193, 9, W - 1, H - 1, '#'); chain(192);
+    m.set(195, 5, 'T'); m.set(213, 5, 'T');
+    m.fill(198, 4, 206, 6, '#'); m.fill(199, 3, 205, 5, '.');  // the alcove (three rows tall)...
+    m.set(200, 6, 'x'); m.set(202, 6, 'x'); m.e(201, 6, 'bombblock'); // ...its floor: cracked, with the bomb
+    m.door(204, 5, { to: 'shaft', door: 0 }); m.set(200, 5, '+'); m.coins(201, 4, 2);
+    m.door(209, 8);                                 // back from the shaft
+    m.set(215, 8, 'E');
+    const main = m.room({ swim: true });
+
+    // ---- the vault: a dry switch puzzle. Red switch A lays the low bridge (and shuts the key cage);
+    // switch B over the far floor opens the cage (and drops the bridge); B again to go home.
+    // Gem 1: while the cage is open, red stairs lead up to a high walkway; switch C over it lays a
+    // high bridge back over the pit to the gem ledge. ('on' blocks are solid until a switch is hit,
+    // 'off' blocks after.) A, B and the cage are too low to jump from up to the high bridge.
+    const v = new R(44, 19, { theme: 'temple', indoor: true, bgwall: 'all' });
+    v.fill(0, 0, 43, 1, '#'); v.ground(0, 43, 16); v.fill(0, 0, 0, 18, '#'); v.fill(43, 0, 43, 18, '#');
+    v.pit(10, 18); v.fill(10, 0, 18, 1, '#');
+    v.door(2, 15, { to: 'main', door: 0 });
+    v.set(1, 11, 'T'); v.set(42, 11, 'T');
+    v.e(6, 15, 'signpost:A_RED_SWITCH_FLIPS|EVERY_RED_BLOCK');
+    v.e(4, 13, 'switch:red');                                   // A
+    for (let x = 10; x <= 18; x++) v.e(x, 16, 'sblock:red:off'); // the low bridge
+    v.e(24, 13, 'switch:red');                                  // B
+    for (let y = 13; y <= 15; y++) { v.e(34, y, 'sblock:red:off'); v.e(38, y, 'sblock:red:off'); }
+    for (let x = 34; x <= 38; x++) v.e(x, 12, 'sblock:red:off'); // the key cage
+    v.e(36, 15, 'key');
+    for (let x = 28; x <= 30; x++) { v.e(x, 13, 'sblock:red:on'); v.e(x - 3, 10, 'sblock:red:on'); } // the stairs
+    v.fill(19, 7, 23, 7, '#'); v.e(21, 4, 'switch:red');        // the walkway, switch C over it
+    for (let x = 9; x <= 18; x++) v.e(x, 7, 'sblock:red:off');  // the high bridge
+    v.fill(5, 7, 8, 7, '#'); v.set(6, 6, '1'); v.set(7, 6, '+');
+    v.coins(11, 14, 7); v.coins(11, 6, 6);
+    const vault = v.room();
+
+    // ---- bonus: the Well - a deep shaft of coins with gem 3 at the bottom ----
+    const s = new R(20, 40, { theme: 'temple', indoor: true, bgwall: 'all' });
+    s.fill(0, 0, 19, 1, '#'); s.fill(0, 0, 1, 39, '#'); s.fill(18, 0, 19, 39, '#');
+    s.liquid(2, 17, 8); s.fill(2, 38, 17, 39, '#');
+    s.fill(2, 7, 5, 7, '#'); s.door(3, 6, { to: 'main', door: 1 });
+    s.fill(14, 7, 17, 7, '#'); s.door(16, 6, { to: 'main', door: 2 });
+    s.col(6, 2, '::::::'); s.col(13, 2, '::::::');
+    s.set(2, 4, 'T'); s.set(17, 4, 'T');
+    for (let i = 0; i < 6; i++) { const y = 11 + i * 4, x = i % 2 ? 11 : 6; s.coins(x, y, 3); s.coins(x, y + 1, 3); }
+    s.fill(2, 20, 5, 20, '#'); s.fill(14, 26, 17, 26, '#'); s.set(4, 19, 'C'); s.set(15, 25, 'C');
+    s.e(13, 17, 'jelly:3'); s.e(5, 30, 'jelly:3');
+    s.coinCol(9, 30, 6); s.coinCol(10, 30, 6);
+    s.set(9, 37, '3'); s.set(10, 37, '+'); s.set(8, 37, 'C');
+    const shaft = s.room({ swim: true });
+
+    J.addLevel(13, {
+      name: 'Sunken Temple', short: '13 SUNKEN TEMPLE', theme: 'temple', music: 'underwater', tagline: 'DIVE IN AND FIND THE KEY!', secrets: 4, par: 300,
+      rooms: { main, vault, shaft },
+    });
+  })();
 })();
