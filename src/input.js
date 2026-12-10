@@ -189,6 +189,9 @@
     out.up = i === 7 || i <= 1; out.right = i >= 1 && i <= 3; out.down = i >= 3 && i <= 5; out.left = i >= 5;
     return out;
   }
+  // raw controller readout for troubleshooting: open the game with ?paddebug in the URL
+  const padDebug = /paddebug/.test(location.search) ? Object.assign(document.createElement('div'), { style: 'position:fixed;left:0;top:0;right:0;z-index:99;background:#000c;color:#7f7;font:12px monospace;padding:4px;pointer-events:none;white-space:pre-wrap' }) : null;
+  if (padDebug) document.addEventListener('DOMContentLoaded', () => document.body.appendChild(padDebug));
   const listPads = () => { try { return navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { return []; } };
   function padConnected(p) {
     known.set(p.index, { id: p.id, family: family(p.id), rest: Array.from(p.axes), hat: -1, stick: { left: false, right: false, up: false, down: false } });
@@ -223,18 +226,20 @@
       const btn = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
       const d = { left: false, right: false, up: false, down: false };
       const st = stickDirs(p.axes[0] || 0, p.axes[1] || 0, k.stick); k.stick = st;
-      // d-pad: standard layout puts it on buttons 12-15
-      if (p.mapping === 'standard') { d.up = btn(12); d.down = btn(13); d.left = btn(14); d.right = btn(15); }
-      // ...but Bluetooth pads (8BitDo and friends) often report it on axes instead, even
-      // under the standard layout, so the axis forms are always checked as well.
-      // Two axes that rest at zero (Firefox/Linux style, axes 6/7)
-      if (p.axes.length >= 8 && Math.abs(k.rest[6] || 0) < 0.1 && Math.abs(k.rest[7] || 0) < 0.1) {
-        d.left ||= p.axes[6] < -0.5; d.right ||= p.axes[6] > 0.5; d.up ||= p.axes[7] < -0.5; d.down ||= p.axes[7] > 0.5;
-      }
       // Hat-switch axis: 8 steps from -1 to 1, neutral above 1 (1.29 on macOS, 3.29 on Windows).
       // Found the first time any axis past the left stick reads that neutral value.
       if (k.hat < 0) for (let i = 2; i < p.axes.length; i++) if (p.axes[i] > 1.05 && p.axes[i] < 4) { k.hat = i; break; }
       if (k.hat >= 0) { const h = hatDirs(p.axes[k.hat]); d.left ||= h.left; d.right ||= h.right; d.up ||= h.up; d.down ||= h.down; }
+      // Buttons 12-15. Standard layout puts the d-pad there, and so does iOS/macOS Safari for
+      // pads it doesn't class as "extended" (mapping is '' then, but the button order is still
+      // standard: 8BitDo pads on iPhone land here). Skipped only for pads whose d-pad turned out
+      // to be a hat, where 12-15 can be Home / stick clicks.
+      if (p.mapping === 'standard' || k.hat < 0) { d.up ||= btn(12); d.down ||= btn(13); d.left ||= btn(14); d.right ||= btn(15); }
+      // Two axes that rest at zero (Firefox/Linux style, axes 6/7)
+      if (p.axes.length >= 8 && Math.abs(k.rest[6] || 0) < 0.1 && Math.abs(k.rest[7] || 0) < 0.1) {
+        d.left ||= p.axes[6] < -0.5; d.right ||= p.axes[6] > 0.5; d.up ||= p.axes[7] < -0.5; d.down ||= p.axes[7] > 0.5;
+      }
+      if (padDebug) padDebug.textContent = `${p.id} | map:'${p.mapping}' | btn:[${p.buttons.map((b, i) => (b.pressed || b.value > 0.5 ? i : -1)).filter((i) => i >= 0)}] | axes:[${Array.from(p.axes).map((a) => a.toFixed(2))}] | hat:${k.hat}`;
       const ps = {
         left: d.left || st.left, right: d.right || st.right, up: d.up || st.up, down: d.down || st.down,
         jump: btn(0) || btn(1),
