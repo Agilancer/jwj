@@ -1,0 +1,19 @@
+# L32 gem 2 (drill lock): the forward hold is sealed from the hull corridor by a 3x3 `bigrock`. reach.js can't see
+# entity rock, so this replay is the proof: in the corridor (under the rope ladder's hatch) with the Drill Mitts,
+# face west and drill-dash: the bore chews through all three cells into the hold; walk on to gem 2.
+# run: node tools/drive.js "level=32&x=173&y=13&power=drill" .scratch/r32g2 @tools/replays/L32_gem2_drillhold.txt
+wait:500
+down:ArrowLeft
+wait:250
+tap:x
+wait:700
+eval:(()=>{const L=J.game.level;return {p:[L.player.x/16|0,L.player.y/16|0],rock:L.room.entities.filter(e=>e.isLock).map(e=>[e.need,e.bored|0])}})()
+tap:x
+wait:700
+up:ArrowLeft
+down:ArrowLeft
+wait:800
+up:ArrowLeft
+wait:200
+shot
+eval:(()=>{const L=J.game.level;return {p:[L.player.x/16|0,L.player.y/16|0],gems:L.gems}})()

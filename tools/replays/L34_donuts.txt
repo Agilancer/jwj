@@ -1,0 +1,9 @@
+# L34 reachHint [90,13 -> 105,11]: off the end of the crumbling bridge, three short hops across the donuts (each one
+# sags and drops if you stand on it), under the bee, to CP1's ledge. Small hops: a full jump meets the bee.
+# The eval below holds RIGHT, hops at each take-off and lets go of RIGHT over each landing spot, as a player would.
+# run: node tools/drive.js "level=34&x=78&y=13" .scratch/r34d @tools/replays/L34_donuts.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player,ds=L.room.entities.filter(e=>e.kind==='donut').sort((a,b)=>a.x-b.x);const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};const tg=ds.map(d=>d.x).concat([105*16]);let st=0,k=0;window.__st=()=>[st,k,ds.length];key('ArrowRight',1);const iv=setInterval(()=>{if(st===0){if(p.onGround&&p.x+p.w>91*16-2){hop(150);st=1}}else if(st===1){if(!p.onGround&&p.cx>tg[k]+6){key('ArrowRight',0);st=2}}else if(st===2){if(p.onGround){k++;if(k>=tg.length){st=3;clearInterval(iv);return}key('ArrowRight',1);hop(150);st=1}}},16)})()
+wait:4000
+shot
+eval:(()=>{const p=J.game.level.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state,hp:p.hp}})()

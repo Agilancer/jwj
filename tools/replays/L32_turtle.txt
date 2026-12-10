@@ -1,0 +1,20 @@
+# L32 reachHint [57,10 -> 78,12]: drop from wreck 1 onto Ferryback the turtle, ride it across the channel, hop onto the sandbar.
+# run: node tools/drive.js "level=32&x=57&y=10" .scratch/r32t @tools/replays/L32_turtle.txt
+wait:400
+down:ArrowRight
+wait:350
+up:ArrowRight
+wait:600
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,on:p.ground&&p.ground.kind}})()
+shot
+wait:3600
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,on:p.ground&&p.ground.kind}})()
+down:z
+wait:60
+down:ArrowRight
+wait:250
+up:z
+wait:500
+up:ArrowRight
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state}})()

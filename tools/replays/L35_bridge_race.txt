@@ -1,0 +1,8 @@
+# L35 bridge block over the sea. Bonk the block, hop onto it, run the plank before it crumbles (about 7 s).
+# Expect: log bonked, top (feet row 10, on the plank), across; x about 60.
+# run: node tools/drive.js "level=35&x=46&y=12" .scratch/L35_bridge_race @tools/replays/L35_bridge_race.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};let st=0,w=0,log=[];window.__log=log;key('ArrowRight',1);const iv=setInterval(()=>{w++;if(p.state==='dead'){log.push(['dead',Math.round(p.x/16*10)/10,Math.round(p.y/16*10)/10]);clearInterval(iv);return}if(st===0){if(p.cx>=49*16+4){key('ArrowRight',0);if(Math.abs(p.vx)<0.3){hop(200);st=1;w=0}}}else if(st===1){if(w>40&&p.onGround){log.push(['bonked',Math.round(p.x/16*10)/10]);key('ArrowLeft',1);st=2;w=0}}else if(st===2){if(p.cx<=48*16){key('ArrowLeft',0)}if(p.cx<=48*16&&Math.abs(p.vx)<0.2){st=3;w=0}}else if(st===3){if(w===2){key('ArrowRight',1);hop(300)}if(w>10&&p.onGround){log.push(['top',Math.round(p.x/16*10)/10,Math.round((p.y+p.h)/16*10)/10,w]);st=4;w=0}}else if(st===4){if(p.x>60*16){key('ArrowRight',0);log.push(['across',w]);clearInterval(iv)}}},16)})()
+wait:5000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {x:Math.round(p.x/16*10)/10,y:Math.round((p.y+p.h)/16*10)/10,state:p.state,log:window.__log}})()

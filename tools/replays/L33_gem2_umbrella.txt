@@ -1,0 +1,20 @@
+# L33 reachHint [67,49 -> 73,20]: with the Umbrella, jump off the outer ledge, hold JUMP to float right into the updraft
+# that hangs off the cliff, ride it up and step left onto the eyrie perch for gem 2. (Go just after a gust: the eval sets the gale clock to the calm.)
+# run: node tools/drive.js "level=33&x=66&y=49&power=umbrella" .scratch/r33g2 @tools/replays/L33_gem2_umbrella.txt
+wait:300
+eval:J.game.level.t=370
+down:ArrowRight
+down:z
+wait:1000
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,vy:p.vy}})()
+up:ArrowRight
+wait:3300
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,vy:p.vy}})()
+shot
+down:ArrowLeft
+wait:1500
+up:ArrowLeft
+up:z
+wait:400
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,gems:J.game.level.gems}})()

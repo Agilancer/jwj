@@ -1,0 +1,14 @@
+# L34 reachHint [216,8 -> 242,10]: the great drop. From CP2's station, three ropes in a row (alternating phases): jump to
+# the first as it swings back, let go as it swings forward to catch the next one coming toward you, and from the last
+# one drop onto the titan's tail by the bell.
+# The eval below watches the ropes and presses JUMP at the take-off and each release, as a player would.
+# run: node tools/drive.js "level=34&x=213&y=8" .scratch/r34f @tools/replays/L34_great_drop.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player,ropes=L.room.entities.filter(e=>e.kind==='rope').sort((a,b)=>a.ax-b.ax);const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};const plan={edge:217*16,ropes:[3,4,5],rel:[0.3,0.3,0.35]};let st=0,k=0;window.__st=()=>[st,k];const r=()=>ropes[plan.ropes[k]];const mv=(q)=>Math.cos(q.om*q.t+q.ph);key('ArrowRight',1);const iv=setInterval(()=>{const q=r();if(st===0){if(p.x+p.w>=plan.edge-26){key('ArrowRight',0);st=1}}else if(st===1){if(q.a<-0.55*q.amp&&mv(q)<0){key('ArrowRight',1);hop(200);st=2}}else if(st===2){if(p._ctl===q){st=3}else if(p.onGround&&p.x+p.w<plan.edge){st=0}}else if(st===3){if(q.a>plan.rel[k]*q.amp&&mv(q)>0){key('ArrowRight',1);hop(220);k++;st=k<plan.ropes.length?2:4}}else if(st===4){if(p.onGround){key('ArrowRight',0);st=5;clearInterval(iv)}}},16)})()
+wait:9000
+down:ArrowRight
+wait:600
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state,won:L.state}})()

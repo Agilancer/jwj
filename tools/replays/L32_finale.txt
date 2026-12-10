@@ -1,0 +1,23 @@
+# L32 reachHint [233,12 -> 258,12]: the barrel volley. Hop into the first barrel off the gangway, then press JUMP in each
+# barrel (up-right, down-right, up-right, right) to zigzag to the far beach. Fire when no cannonball crosses the next flight.
+# run: node tools/drive.js "level=32&x=232&y=12" .scratch/r32f @tools/replays/L32_finale.txt
+wait:400
+down:ArrowRight
+down:z
+wait:120
+up:z
+wait:250
+up:ArrowRight
+wait:300
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,st:p.state}})()
+tap:z
+wait:600
+tap:z
+wait:600
+tap:z
+wait:600
+shot
+tap:z
+wait:1600
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,st:p.state}})()

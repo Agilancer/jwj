@@ -1,0 +1,55 @@
+# L32 hold reachHint [6,12 -> 23,4]: land on the P-switch; the crate tower turns to coins and the coins inside it to blocks,
+# a staircase up to the shelf with gem 3. Climb it before the switch runs out.
+# run: node tools/drive.js "level=32&room=hold&x=6&y=9" .scratch/r32g3 @tools/replays/L32_gem3_pswitch.txt
+wait:600
+eval:(()=>{const e=J.game.level.room.entities.find(e=>e.kind==='pswitch');return {timer:e.timer}})()
+down:ArrowRight
+wait:420
+up:ArrowRight
+wait:200
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,px:p.x|0}})()
+down:z
+wait:180
+down:ArrowRight
+wait:250
+up:z
+up:ArrowRight
+wait:300
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,px:p.x|0}})()
+down:z
+wait:180
+down:ArrowRight
+wait:250
+up:z
+up:ArrowRight
+wait:300
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,px:p.x|0}})()
+down:z
+wait:180
+down:ArrowRight
+wait:250
+up:z
+up:ArrowRight
+wait:300
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,px:p.x|0}})()
+down:z
+wait:180
+down:ArrowRight
+wait:250
+up:z
+up:ArrowRight
+wait:300
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,px:p.x|0}})()
+down:z
+wait:180
+down:ArrowRight
+wait:250
+up:z
+up:ArrowRight
+wait:300
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,px:p.x|0}})()
+down:ArrowRight
+wait:600
+up:ArrowRight
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,gems:J.game.level.gems}})()
