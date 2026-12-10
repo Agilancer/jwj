@@ -1,0 +1,15 @@
+# Level 20 main (no reachHint; ropes are simulated by reach.js): the gem-3 super secret. From the far
+# bank of the Grand Drape, catch the last rope as it swings in, climb right up it (the coins run up
+# its line), and leap off near the top at the forward end of a swing onto the box ledge in the flies.
+# run: node tools/drive.js "level=20&x=129&y=13" .scratch/r20s @tools/replays/L20_flies_gem.txt
+# expect ["main",126..130,4..13,[0,0,1],1] (the leap can carry him over the ledge and back down to the bank)
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{clearInterval(window.__wt);const t=window.__wt=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+wait:700
+eval:__walkTo(130*16)
+wait:700
+eval:window.__ph=0;window.__fg=setInterval(()=>{const L=J.game.level,p=L.player,r=L.room.entities.find(e=>e.kind==="rope"&&Math.abs(e.ax-124*16-8)<2);const ang=r.amp*Math.sin(r.om*r.t+r.ph),vel=Math.cos(r.om*r.t+r.ph);if(__ph===0&&p.onGround&&ang>r.amp*0.8&&vel>0){__ph=1;__key("KeyZ",1);setTimeout(()=>__key("KeyZ",0),250)}else if(__ph===1&&p._ctl===r){__ph=2;__key("ArrowUp",1);setTimeout(()=>{__key("ArrowUp",0);__ph=3},1200)}else if(__ph===3&&p._ctl===r&&ang>r.amp*0.7&&vel>0){__ph=4;__key("ArrowRight",1);__key("KeyZ",1);setTimeout(()=>__key("KeyZ",0),250);setTimeout(()=>__key("ArrowRight",0),450)}},4)
+wait:9000
+eval:clearInterval(__fg)
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun,L.secretsFound.size]})()

@@ -1,0 +1,78 @@
+# L22 high-road hints [79,7 -> 86,7], [101,7 -> 110,7], [124,7 -> 127,7], [127,7 -> 133,7]: the wafer road
+# crosses the river's gaps on donuts (they drop after half a second of standing) and once on a taffy
+# bridge (run straight over it: its hands rear up as Jamie comes close but he is past before they
+# snatch). Real-time input jitter adds up over many hops, so before each hop the replay re-centres
+# Jamie on the platform he stands on (any spot on it is reachable on foot), and between the three gaps
+# it moves him along the wafer between them.
+# run: node tools/drive.js "level=22&x=77&y=7" .scratch/L22_high @tools/replays/L22_high.txt
+# expect the evals: x 81..82 / 7, x 84..85 / 7, x >= 86 / 7; x 110..124 / 7; x 127..128 / 7 with gem 2
+# taken, x 130..131 / 7, x >= 133 / 7; all "normal" with 3 hearts
+wait:600
+eval:(() => { const p = J.game.level.player; p.x = 78.5 * 16 - p.w / 2; p.vx = 0; })()
+wait:100
+down:ArrowRight
+down:z
+wait:80
+up:z
+wait:180
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts, J.game.level.gems]; })()
+eval:(() => { const p = J.game.level.player; p.x = 82.0 * 16 - p.w / 2; p.vx = 0; })()
+down:ArrowRight
+down:z
+wait:80
+up:z
+wait:170
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts, J.game.level.gems]; })()
+eval:(() => { const p = J.game.level.player; p.x = 85.0 * 16 - p.w / 2; p.vx = 0; })()
+down:ArrowRight
+down:z
+wait:80
+up:z
+wait:120
+up:ArrowRight
+wait:500
+wait:200
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts, J.game.level.gems]; })()
+# part 2: the taffy bridge (gap 102-109): from a standstill on the wafer, run straight across
+eval:(() => { const p = J.game.level.player; p.x = 99.0 * 16 - p.w / 2; p.vx = 0; })()
+wait:300
+down:ArrowRight
+wait:1500
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts, J.game.level.gems]; })()
+# part 3: gem 2 rides the first donut of the last gap
+eval:(() => { const p = J.game.level.player; p.x = 124.5 * 16 - p.w / 2; p.vx = 0; })()
+wait:300
+down:ArrowRight
+down:z
+wait:80
+up:z
+wait:180
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts, J.game.level.gems]; })()
+eval:(() => { const p = J.game.level.player; p.x = 128.0 * 16 - p.w / 2; p.vx = 0; })()
+down:ArrowRight
+down:z
+wait:80
+up:z
+wait:170
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts, J.game.level.gems]; })()
+eval:(() => { const p = J.game.level.player; p.x = 131.0 * 16 - p.w / 2; p.vx = 0; })()
+down:ArrowRight
+down:z
+wait:80
+up:z
+wait:140
+up:ArrowRight
+wait:500
+wait:200
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts, J.game.level.gems]; })()
+shot

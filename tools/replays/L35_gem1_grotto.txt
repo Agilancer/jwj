@@ -1,0 +1,8 @@
+# L35 gem 1: the lit grotto over the gallery channel. Swim up through its mouth, climb the kelp, hop onto the ledge.
+# Expect: gems [1,0,0].
+# run: node tools/drive.js "level=35&room=gallery&x=27&y=12" .scratch/L35_gem1_grotto @tools/replays/L35_gem1_grotto.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const wps=[[30.5,9],[30.5,6.5],[31,4],[34,4]];let i=0,w=0,log=[];window.__log=log;const iv=setInterval(()=>{w++;if(p.state==='hurt'&&!window.__h){window.__h=1;log.push(['hurt',Math.round(p.x/16*10)/10,Math.round(p.y/16*10)/10])}if(p.state!=='hurt')window.__h=0;const [tx,ty]=wps[i];const cx=p.cx/16,cy=(p.y+p.h/2)/16;if(Math.abs(cx-tx)<0.5&&Math.abs(cy-ty)<0.8){log.push(['wp',i,w]);i++;if(i>=wps.length){['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].forEach(k=>key(k,0));clearInterval(iv);return}}key('ArrowRight',cx<tx-0.25);key('ArrowLeft',cx>tx+0.25);if(i===2){key('ArrowUp',1)}else if(i===3){key('ArrowUp',0);if(w%20===0){key('KeyZ',1);setTimeout(()=>key('KeyZ',0),150)}}else{key('ArrowDown',cy<ty-0.6);if(cy>ty+0.6&&w%14===0){key('KeyZ',1);setTimeout(()=>key('KeyZ',0),60)}}if(w>900){log.push(['timeout',i]);clearInterval(iv)}},16)})()
+wait:8000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {x:Math.round(p.x/16*10)/10,y:Math.round(p.y/16*10)/10,gems:L.gems,log:window.__log}})()

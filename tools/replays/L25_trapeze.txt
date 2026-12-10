@@ -1,0 +1,41 @@
+# L25 playtest (no hint behind it): the set piece, THE FLYING TRAPEZE. From checkpoint 2, catch the first
+# trapeze at the top of its swing, climb down, let go on the forward swing (gem 2 on the catcher's perch on
+# the way), catch the second, let go near its far point, catch the third and let go onto the far side.
+# Each catch and release waits for the trapeze's swing phase, so real-time jitter does not matter.
+# run: node tools/drive.js "level=25&x=9&y=24" .scratch/L25_trapeze @tools/replays/L25_trapeze.txt
+# expect: "go", then "on rope 2" with gems [0,1,0], then "on rope 3", then x 33..40 / y 18..24 (the note
+# block at 34 bounces him onto the ledge), gems [0,1,0], "normal", 3 hearts
+wait:600
+eval:new Promise((res) => { const r = J.game.level.entities.filter((e) => e.kind === 'rope')[0], t0 = Date.now(); const id = setInterval(() => { const th = r.om * r.t + r.ph; if ((Math.sin(th) > 0.89 && Math.cos(th) > 0) || Date.now() - t0 > 6000) { clearInterval(id); res('go'); } }, 4); })
+down:ArrowRight
+wait:200
+down:KeyZ
+wait:500
+up:KeyZ
+down:ArrowDown
+wait:670
+up:ArrowDown
+eval:new Promise((res) => { const r = J.game.level.entities.filter((e) => e.kind === 'rope')[0], t0 = Date.now(); const id = setInterval(() => { const th = r.om * r.t + r.ph; if ((Math.sin(th) > 0.47 && Math.cos(th) > 0) || Date.now() - t0 > 6000) { clearInterval(id); res('let go 1'); } }, 4); })
+down:KeyZ
+wait:500
+up:KeyZ
+wait:500
+eval:[J.game.level.player.state === 'cutscene' ? 'on rope 2' : 'missed', J.game.level.gems]
+down:ArrowDown
+wait:500
+up:ArrowDown
+eval:new Promise((res) => { const r = J.game.level.entities.filter((e) => e.kind === 'rope')[1], t0 = Date.now(); const id = setInterval(() => { const th = r.om * r.t + r.ph; if ((Math.sin(th) > 0.92 && Math.cos(th) > 0) || Date.now() - t0 > 6000) { clearInterval(id); res('let go 2'); } }, 4); })
+down:KeyZ
+wait:500
+up:KeyZ
+wait:700
+eval:J.game.level.player.state === 'cutscene' ? 'on rope 3' : 'missed'
+eval:new Promise((res) => { const r = J.game.level.entities.filter((e) => e.kind === 'rope')[2], t0 = Date.now(); const id = setInterval(() => { const th = r.om * r.t + r.ph; if ((Math.sin(th) > 0.47 && Math.cos(th) > 0) || Date.now() - t0 > 6000) { clearInterval(id); res('let go 3'); } }, 4); })
+down:KeyZ
+wait:300
+up:KeyZ
+wait:900
+up:ArrowRight
+wait:600
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, J.game.level.gems, p.state, J.session.hearts]; })()
+shot

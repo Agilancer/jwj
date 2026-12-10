@@ -1,0 +1,27 @@
+# L22 hint [22,13 -> 24,7]: a hidden block (tell: the coin arc that leads up to the gem-1 ledge ends in
+# mid-air above it) is bonked out of the air, then used as a step up to the floating ledge with gem 1.
+# run: node tools/drive.js "level=22&x=22&y=13" .scratch/L22_gem1 @tools/replays/L22_gem1.txt
+# expect the eval to print tile x 24..26, tile y 7 and the first gem taken
+wait:600
+tap:z
+wait:700
+down:ArrowLeft
+wait:200
+up:ArrowLeft
+wait:300
+down:ArrowRight
+down:z
+wait:150
+up:ArrowRight
+wait:500
+up:z
+wait:300
+down:ArrowRight
+down:z
+wait:200
+up:ArrowRight
+wait:400
+up:z
+wait:400
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.game.level.gems]; })()
+shot

@@ -1,0 +1,43 @@
+# L27 Comet Canyon: the right chimney with Cloud Shoes (reachHint [30,113 -> 30,65]).
+# run: node tools/drive.js "level=27&x=38&y=113&power=cloud" out @tools/replays/L27_cloud.txt
+# Each vent tops out a few rows under the next ledge. Ride vent V1, cloud at the top, jump left onto
+# C1; vent V2 (over C1) lifts Jamie again: cloud, jump right onto C2; then jump, cloud, jump onto S7.
+# expected: evals show C1 (stand 90), C2 (stand 74), S7 (stand 65)
+wait:500
+down:ArrowRight
+wait:300
+up:ArrowRight
+wait:1250
+tap:x
+wait:60
+down:ArrowLeft
+down:z
+wait:700
+up:z
+wait:500
+up:ArrowLeft
+wait:300
+eval:(() => { const p = J.game.level.player; return ['C1', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot
+wait:650
+tap:x
+wait:60
+down:ArrowRight
+down:z
+wait:700
+up:z
+wait:800
+eval:(() => { const p = J.game.level.player; return ['C2', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+wait:200
+up:ArrowRight
+down:z
+wait:650
+tap:x
+up:z
+wait:80
+down:z
+wait:900
+up:z
+wait:900
+eval:(() => { const p = J.game.level.player; return ['S7', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

@@ -1,0 +1,26 @@
+# L29 Nebula Gardens: the three main-room teleporter links (playtest; reach.js simulates pads, no reachHints).
+# run: node tools/drive.js "level=29&x=18&y=29" out @tools/replays/L29_pads.txt
+# Walk onto pad a and press UP; then (debug moves, standing in for the walk between them) stand
+# Jamie by pad b on the lower route and pad c on island L2 and warp the same way.
+# expected: three evals "warped" at about x 41, 142 and 192, stand row 29, state "normal"
+wait:500
+eval:(window.waitFor = (f, label, ms = 6000) => new Promise((res) => { const t0 = performance.now(); const t = setInterval(() => { const p = J.game.level.player; const ok = f(p); if (ok || performance.now() - t0 > ms) { clearInterval(t); res(ok ? label : 'TIMEOUT ' + label + ' at ' + (p.cx / 16).toFixed(1) + ',' + ((p.y + p.h) / 16).toFixed(1)) } }, 5) }), 'waitFor ready')
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 20.9 * 16, 'on pad a')
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return ['stopped', (p.cx / 16).toFixed(2)] })()
+tap:ArrowUp
+wait:1200
+eval:(() => { const p = J.game.level.player; return ['warped', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+eval:(() => { const p = J.game.level.player; p.x = 122 * 16 + 8 - p.w / 2; p.y = 30 * 16 - p.h; p.vx = 0; p.vy = 0; return 'by pad b' })()
+wait:600
+tap:ArrowUp
+wait:1200
+eval:(() => { const p = J.game.level.player; return ['warped', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+eval:(() => { const p = J.game.level.player; p.x = 174 * 16 + 8 - p.w / 2; p.y = 30 * 16 - p.h; p.vx = 0; p.vy = 0; return 'by pad c' })()
+wait:600
+tap:ArrowUp
+wait:1200
+eval:(() => { const p = J.game.level.player; return ['warped', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

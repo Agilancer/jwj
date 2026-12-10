@@ -1,0 +1,14 @@
+# L33 reachHints [25,27 -> 17,26] and [15,26 -> 6,25]: the ridge. From each pinnacle, jump onto the swing platform as it
+# reaches you, ride it across and step off onto the next pinnacle; the last one carries Jamie to the lighthouse bell.
+# The eval below plays it like a player: it watches the swings, presses LEFT / JUMP when a player would, and leans
+# against the gale while riding.
+# run: node tools/drive.js "level=33&x=26&y=27" .scratch/r33r @tools/replays/L33_ridge_swings.txt
+wait:300
+eval:J.game.level.t=0
+eval:(()=>{const L=J.game.level,p=L.player;const sp=L.room.entities.filter(e=>e.kind==='swingplat'&&e.y<500).sort((a,b)=>b.x-a.x);const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));let st=0,br=0;window.__st=()=>st;const brace=(on)=>{const w=on?L.room.def.wind:0,want=w<-0.2?1:w>0.2?-1:0;if(want!==br){if(br)key(br>0?'ArrowRight':'ArrowLeft',0);if(want)key(want>0?'ArrowRight':'ArrowLeft',1);br=want}};const iv=setInterval(()=>{const a=sp[0],b=sp[1];if(st===1||st===4)brace(p.onGround&&(p.ground===a||p.ground===b));if(st===0&&a.x+48>396){key('ArrowLeft',1);key('KeyZ',1);setTimeout(()=>{key('KeyZ',0);key('ArrowLeft',0)},260);st=1}else if(st===1&&p.onGround&&p.ground===a&&a.x<278){brace(false);key('ArrowLeft',1);st=2}else if(st===2&&p.onGround&&p.ground!==a){key('ArrowLeft',0);st=3}else if(st===3&&p.onGround&&!p.ground&&b.x+48>252){key('KeyZ',1);setTimeout(()=>key('ArrowLeft',1),60);setTimeout(()=>key('KeyZ',0),140);setTimeout(()=>key('ArrowLeft',0),330);st=4}else if(st===4&&p.onGround&&p.ground===b&&b.x<122){brace(false);key('ArrowLeft',1);st=5;clearInterval(iv)}},16)})()
+wait:4000
+eval:(()=>{const p=J.game.level.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,state:p.state}})()
+shot
+wait:6000
+shot
+eval:(()=>{const p=J.game.level.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,state:p.state,won:J.game.level.state}})()

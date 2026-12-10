@@ -1,0 +1,13 @@
+# L35 gem 3, the world's super-secret: it needs DRILL and STONE together (both slots). Drill-dive through the hard
+# rock under the coin column; a hidden door waits at the bottom of the pit. In the Leviathan's Heart Jamie can only
+# drop from the ledge: turn to stone over the coin column and the statue presses the plate, which opens the three
+# gates to gem 3. The heart's other door (always open) leads back to the main path.
+# Expect: pit (room main), heart, plate 1, gems 001, after door main x about 118.
+# run: node tools/drive.js "level=35&x=104&y=12&power=drill&power2=stone" .scratch/L35_gem3_drill_stone @tools/replays/L35_gem3_drill_stone.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const tap=(c,ms)=>{key(c,1);setTimeout(()=>key(c,0),ms||60)};const hop=(ms)=>tap('KeyZ',ms);let st=0,w=0,log=[],pl=null;window.__log=log;key('ArrowRight',1);const iv=setInterval(()=>{w++;if(p.state==='dead'){log.push(['dead']);clearInterval(iv);return}if(st===0){if(p.cx>=107.5*16-2){key('ArrowRight',0);if(Math.abs(p.vx)<0.2){hop(200);st=1;w=0}}}else if(st===1){if(w===14){key('ArrowDown',1);tap('KeyX',80)}if(w===30)key('ArrowDown',0);if(w>30&&p.onGround&&!p.mode){log.push(['pit',L.room.name,Math.round(p.x/16*10)/10,Math.round((p.y+p.h)/16*10)/10]);st=2;w=0}}else if(st===2){const dx=107*16+8-p.cx;if(w<40){key('ArrowLeft',dx<-3);key('ArrowRight',dx>3)}if(w===40){key('ArrowLeft',0);key('ArrowRight',0)}if(w===50)tap('ArrowUp',150);if(w>90&&L.room.name==='heart'){log.push(['heart']);pl=L.room.entities.find(e=>e.isLock&&e.need==='stone');st=3;w=0}if(w>200){log.push(['no door']);clearInterval(iv)}}else if(st===3){if(w===20)key('ArrowRight',1);if(w>20&&p.cx>=5.9*16)key('ArrowRight',0);if(w>20&&!p.onGround&&p.vy>1&&p.cx>6.0*16){tap('KeyC',900);st=4;w=0}}else if(st===4){if(w>20&&p.onGround&&w>80){log.push(['plate',pl.done?1:0,Math.round(p.x/16*10)/10]);key('ArrowRight',1);st=5;w=0}}else if(st===5){if(p.cx>15.3*16){key('ArrowRight',0);log.push(['gems',L.gems.join('')]);key('ArrowLeft',1);st=6;w=0}if(w>300){log.push(['stuck',Math.round(p.x/16*10)/10]);key('ArrowRight',0);clearInterval(iv)}}else if(st===6){if(p.cx<10.6*16){key('ArrowLeft',0);st=7;w=0}}else if(st===7){const dx=9*16+8-p.cx;if(w<40){key('ArrowLeft',dx<-3);key('ArrowRight',dx>3)}if(w===40){key('ArrowLeft',0);key('ArrowRight',0)}if(w===55)tap('ArrowUp',150);if(w===100){log.push(['after door',L.room.name,Math.round(p.x/16*10)/10,Math.round((p.y+p.h)/16*10)/10]);clearInterval(iv)}}},16)})()
+wait:4000
+shot
+wait:6000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {room:L.room.name,x:Math.round(p.x/16*10)/10,gems:L.gems,log:window.__log}})()

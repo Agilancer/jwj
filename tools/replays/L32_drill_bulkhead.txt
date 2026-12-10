@@ -1,0 +1,26 @@
+# L32 reachHint [185,13 -> 189,13]: in the Big Wreck's hull corridor, press B facing the 3-crate bulkhead: the Drill Mitts
+# bore straight through. Then climb the rope ladder at the end back up to the aft deck.
+# run: node tools/drive.js "level=32&x=183&y=13&power=drill" .scratch/r32d @tools/replays/L32_drill_bulkhead.txt
+wait:400
+down:ArrowRight
+wait:300
+tap:x
+wait:700
+up:ArrowRight
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,px:p.x|0}})()
+down:ArrowRight
+wait:330
+up:ArrowRight
+eval:(()=>{const p=J.game.level.player;return {px:p.x|0}})()
+down:ArrowUp
+wait:1500
+up:ArrowUp
+down:ArrowRight
+down:z
+wait:250
+up:z
+wait:300
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround}})()

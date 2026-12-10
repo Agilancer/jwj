@@ -1,0 +1,18 @@
+# L35 the Drowned Gallery (swim pocket on the critical path): dive, pass Zapeel, squeeze, ride the floor current past
+# Gloomgill and the Inkling, rise up the exit shaft, climb the kelp, take the door back to the main room.
+# The bot swims waypoints like a player: under Zapeel's sweep, below Gloomgill's line, over the Inkling.
+# Expect: no hurt, room main, x about 95.
+# run: node tools/drive.js "level=35&room=gallery&x=2&y=4" .scratch/L35_gallery @tools/replays/L35_gallery.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const wps=[[5,9],[8,14],[21,14],[23,12],[27,14],[35,13],[39,9],[45,9],[49.5,8],[50,6],[50.5,3],[53,4]];let i=0,w=0,log=[],hurt=0,lastHp=p.hp;window.__log=log;const iv=setInterval(()=>{w++;if(p.state==='dead'){log.push(['dead',Math.round(p.x/16*10)/10,Math.round(p.y/16*10)/10]);clearInterval(iv);return}if(p.state==='hurt'&&!window.__h){window.__h=1;hurt++;log.push(['hurt',Math.round(p.x/16*10)/10,Math.round(p.y/16*10)/10])}if(p.state!=='hurt')window.__h=0;const [tx,ty]=wps[i];const cx=p.cx/16,cy=(p.y+p.h/2)/16;if(Math.abs(cx-tx)<0.6&&Math.abs(cy-ty)<0.8){log.push(['wp',i,w]);i++;if(i>=wps.length){['ArrowLeft','ArrowRight','ArrowDown'].forEach(k=>key(k,0));key('ArrowUp',1);setTimeout(()=>key('ArrowUp',0),200);clearInterval(iv);return}}key('ArrowRight',cx<tx-0.3);key('ArrowLeft',cx>tx+0.3);if(i>=10){key('ArrowUp',ty<cy-0.5);key('ArrowDown',0)}else{key('ArrowDown',cy<ty-0.6)}if(cy>ty+0.6&&w%14===0&&i<10){key('KeyZ',1);setTimeout(()=>key('KeyZ',0),60)}if(i===9&&w%14===0){key('KeyZ',1);setTimeout(()=>key('KeyZ',0),60)}},16)})()
+wait:4000
+shot
+wait:5000
+shot
+wait:6000
+shot
+down:ArrowUp
+wait:150
+up:ArrowUp
+wait:1200
+eval:(()=>{const L=J.game.level,p=L.player;return {room:L.room.name,x:Math.round(p.x/16*10)/10,y:Math.round(p.y/16*10)/10,state:p.state,log:window.__log}})()

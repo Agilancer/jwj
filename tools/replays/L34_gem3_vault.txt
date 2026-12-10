@@ -1,0 +1,11 @@
+# L34 vault reachHint [18,12 -> 22,5]: the Sentinel's Vault. Gem 3 sits on a shelf 7 tiles up, and the only step is the
+# sentinel floating above it. Stand short of the shelf and turn your back: it wakes and sinks toward you. Face it when
+# it hangs over your head (stone again), step out from under it, face it again, hop onto it (riding it keeps it stone),
+# then hop up onto the shelf.
+# The eval below plays it like a player: it watches the sentinel, turns, steps and hops.
+# run: node tools/drive.js "level=34&room=vault&x=2&y=12" .scratch/r34v @tools/replays/L34_gem3_vault.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player,sn=L.room.entities.find(e=>e.kind==='sentinel');const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};const tap=(c)=>{key(c,1);setTimeout(()=>key(c,0),40)};let st=0,w=0;window.__st=()=>[st,sn.mode,Math.round(sn.x/16*10)/10,Math.round(sn.y/16*10)/10];key('ArrowRight',1);const iv=setInterval(()=>{w++;if(st===0){if(p.cx>=18*16){key('ArrowRight',0);st=1;w=0}}else if(st===1){if(w===20){tap('ArrowLeft');st=2}}else if(st===2){if(sn.mode==='hunt'&&sn.y>=158){tap('ArrowRight');st=3;w=0}}else if(st===3){if(w===10){key('ArrowRight',1)}if(w>10&&p.cx>sn.cx+13){key('ArrowRight',0);tap('ArrowLeft');st=4;w=0}}else if(st===4){if(w===8){key('ArrowLeft',1);hop(260);setTimeout(()=>key('ArrowLeft',0),200);st=5}}else if(st===5){if(p.onGround&&p.ground===sn){st=6;w=0}}else if(st===6){if(w===10){key('ArrowRight',1);hop(260);st=7}}else if(st===7){if(p.onGround&&p.y+p.h<=6*16+1){st=8;w=0}}else if(st===8){if(p.cx>27*16+4){key('ArrowRight',0);st=9;clearInterval(iv)}}},16)})()
+wait:14000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state,gems:L.gems}})()

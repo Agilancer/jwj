@@ -1,0 +1,15 @@
+# L31 gem 3 (stone lock): the clam's gate is an entity, so reach.js walks straight through it; this replay
+# shows the real way in. Swim to just above the plate (below the westward surface current), hold B to sink
+# as a statue onto it (the gate opens for good), then swim right into the clam for gem 3.
+# The eval below steers like a player: line up over the plate, stroke up a little, then hold B.
+# run: node tools/drive.js "level=31&x=157&y=12&power=stone" .scratch/r31g3 @tools/replays/L31_gem3_plate.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player,pl=L.room.entities.find(e=>e.isLock&&e.need==='stone');const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));let st=0,dir=0,n=0;window.__st=()=>st;const iv=setInterval(()=>{n++;const dx=pl.cx-p.cx,want=Math.abs(dx)>2?Math.sign(dx):0;if(st<2&&want!==dir){if(dir)key(dir>0?'ArrowRight':'ArrowLeft',0);if(want)key(want>0?'ArrowRight':'ArrowLeft',1);dir=want}if(st===0){if(p.y+p.h>pl.y-18&&n%12===0){key('KeyZ',1);setTimeout(()=>key('KeyZ',0),60)}if(!want&&p.y+p.h<pl.y-20&&p.y+p.h>pl.y-48&&!p.onGround){key('KeyX',1);st=1;setTimeout(()=>{key('KeyX',0);st=2;clearInterval(iv)},1100)}}},16)})()
+wait:2500
+eval:(()=>{const L=J.game.level,p=L.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,locks:L.room.entities.filter(e=>e.isLock).map(e=>[e.need,e.done?1:0])}})()
+down:ArrowRight
+wait:2000
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {x:p.x/16|0,y:p.y/16|0,gems:L.gems}})()

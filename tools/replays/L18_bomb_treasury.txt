@@ -1,0 +1,30 @@
+# Level 18 main, route [94,11,97,9] (demo: reach.js finds it without a hint now): from the shelf under the lock-B lintel, bump the Bomb Block;
+# its blast breaks the crate seal beside it, then hop up into the alcove and take the treasury door.
+# run: node tools/drive.js "level=18&x=93&y=11" .scratch/r18b @tools/replays/L18_bomb_treasury.txt
+# expect ["seal",0,0] (both crates gone), ["alcove",97..98,9], then ["treasury",...]
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{clearInterval(window.__wt);const t=window.__wt=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+wait:700
+eval:__walkTo(95*16+6)
+wait:600
+tap:KeyZ
+wait:500
+eval:__walkTo(93*16+8)
+wait:2600
+eval:(()=>{const r=J.game.level.room;return ["seal",r.tileAt(96,8),r.tileAt(96,9)]})()
+eval:__walkTo(95*16+8)
+wait:600
+down:ArrowRight
+tap:KeyZ
+wait:500
+up:ArrowRight
+wait:300
+eval:__walkTo(98*16+8)
+wait:500
+shot
+eval:(()=>{const p=J.game.level.player;return ["alcove",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+down:ArrowUp
+wait:300
+up:ArrowUp
+wait:1200
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.secretsFound.size]})()

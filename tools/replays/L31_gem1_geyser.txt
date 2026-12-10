@@ -1,0 +1,11 @@
+# L31 reachHint [34,9 -> 31,3]: the geyser beside the reef arch lifts Jamie out of the sea; steer left onto the arch for gem 1.
+# run: node tools/drive.js "level=31&x=34&y=11" .scratch/r31g1 @tools/replays/L31_gem1_geyser.txt
+wait:400
+tap:z
+wait:500
+down:ArrowLeft
+wait:1200
+up:ArrowLeft
+wait:300
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,gems:J.game.level.gems}})()

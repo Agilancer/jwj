@@ -1,0 +1,28 @@
+# Level 18 main, route [20,13,5,6] (demo: reach.js finds it without a hint now): the gallery mirror at x=20 warps Jamie into the sealed portrait
+# alcove (pad at 5,6); walk right for gem 1, then ride the mirror back out.
+# run: node tools/drive.js "level=18&x=20&y=13" .scratch/r18g @tools/replays/L18_gallery_mirror.txt
+# expect ["in",5,6], ["main",7..8,6,[1,0,0]], ["back",20,13]
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{clearInterval(window.__wt);const t=window.__wt=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+# (starts on the pad: Mr. Vanish guards the gallery and his cards knock a slow walker off it)
+wait:700
+eval:__walkTo(20*16+8)
+wait:200
+down:ArrowUp
+wait:300
+up:ArrowUp
+wait:800
+eval:(()=>{const p=J.game.level.player;return ["in",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+eval:__walkTo(8*16+2)
+wait:900
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun]})()
+eval:__walkTo(5*16+8)
+wait:800
+eval:__walkTo(5*16+8)
+wait:400
+down:ArrowUp
+wait:300
+up:ArrowUp
+wait:800
+eval:(()=>{const p=J.game.level.player;return ["back",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()

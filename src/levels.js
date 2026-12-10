@@ -546,7 +546,7 @@
     m.fill(127, 11, 130, 13, '.'); m.set(129, 13, '3'); m.set(128, 13, '+'); m.coins(127, 12, 4);
     m.door(120, 13, { to: 'throne', door: 0 });
     // throne room
-    const t = new R(32, 15, { theme: 'castle', music: 'boss', bossGoal: [27, 12], bgwall: 'windows' });
+    const t = new R(32, 15, { theme: 'castle', music: 'boss', bossGoal: [27, 12], bg: 'keep' });
     t.fill(0, 0, 31, 1, '#'); t.ground(0, 31, 13); t.fill(0, 0, 0, 14, '#'); t.fill(31, 0, 31, 14, '#');
     t.door(2, 12, {});
     t.set(6, 9, 'T'); t.set(12, 6, 'T'); t.set(19, 6, 'T'); t.set(25, 9, 'T');
@@ -557,7 +557,7 @@
     t.e(22, 12, 'boss:king');
     add({
       name: 'Grumble Keep', short: '5 GRUMBLE KEEP', theme: 'castle', music: 'castle', tagline: 'THE KING AWAITS...', secrets: 3, par: 260, boss: true,
-      rooms: { main: m.room({ bgwall: 'windows' }), vault: bonusRoom('castle', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), throne: t.room() },
+      rooms: { main: m.room({ bg: 'keep' }), vault: bonusRoom('castle', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), throne: t.room() },
     });
   })();
 })();

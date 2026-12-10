@@ -1,0 +1,37 @@
+# L28 Orbital Station, the Vault bonus: the p-switch coin rush (reachHint [8,15 -> 18,15] in room vault).
+# run: node tools/drive.js "level=28&room=vault&x=6&y=15" out @tools/replays/L28_vault.txt
+# Land on the p-switch: for 9 s every brick is a coin. Run through the brick wall (the coins you take
+# leave a gap for later), hop up to the gem ledge and grab the brick-field coins before it ends.
+# expected: the p-switch eval shows a running timer; the last shows gems "001" and Jamie on the ledge (stand 10)
+wait:500
+down:z
+wait:150
+down:ArrowRight
+wait:200
+up:ArrowRight
+wait:100
+up:z
+wait:500
+eval:(() => { const L = J.game.level, s = L.room.entities.find((e) => e.kind === 'pswitch'); return ['p-switch', s.timer, Math.floor(L.player.cx / 16)] })()
+# run for the step (x 23-25, row 13): jump at x 20, brake over the step
+down:ArrowRight
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx >= 20 * 16) { clearInterval(t); res(['at', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+down:z
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx >= 23.3 * 16) { clearInterval(t); res(['at', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+up:ArrowRight
+down:ArrowLeft
+wait:120
+up:ArrowLeft
+up:z
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.onGround) { clearInterval(t); res(['at', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+# on the step: a short hop right up to the gem ledge (x 29-34, row 11)
+down:ArrowRight
+wait:150
+down:z
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx >= 31 * 16) { clearInterval(t); res(['at', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+up:ArrowRight
+up:z
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.onGround) { clearInterval(t); res(['at', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+wait:300
+eval:(() => { const L = J.game.level, p = L.player; return ['gem ledge', L.gemsThisRun.join(''), Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state, J.game.coins] })()
+shot

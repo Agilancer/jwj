@@ -1,0 +1,8 @@
+# L35 secret: the hoard door. From the start, hop onto the last block, up to the dark ledge with the unlit lamp,
+# and press UP by the hidden door (it shimmers when Jamie stands beside it). Expect: room hoard.
+# run: node tools/drive.js "level=35&x=3&y=12" .scratch/L35_hoard_door @tools/replays/L35_hoard_door.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};let st=0,w=0,log=[];window.__log=log;key('ArrowRight',1);const iv=setInterval(()=>{w++;if(st===0){if(p.cx>=11.7*16){key('ArrowRight',0);if(Math.abs(p.vx)<0.2){key('ArrowLeft',1);hop(300);st=1;w=0}}}else if(st===1){if(w===12)key('ArrowLeft',0);if(w>12&&p.onGround){log.push(['on',Math.round(p.x/16*10)/10,Math.round((p.y+p.h)/16*10)/10]);st=2;w=0}}else if(st===2){if(w===10){key('ArrowRight',1);hop(300)}if(w>20&&p.onGround){log.push(['ledge',Math.round(p.x/16*10)/10,Math.round((p.y+p.h)/16*10)/10]);st=3;w=0}}else if(st===3){if(p.cx>=15.7*16){key('ArrowRight',0);st=4;w=0}}else if(st===4){if(w===15){key('ArrowUp',1);setTimeout(()=>key('ArrowUp',0),150)}if(w===100){log.push(['room',L.room.name]);clearInterval(iv)}}},16)})()
+wait:4000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {room:L.room.name,x:Math.round(p.x/16*10)/10,y:Math.round((p.y+p.h)/16*10)/10,log:window.__log}})()

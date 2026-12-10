@@ -1,0 +1,16 @@
+# L21 hint [17,13 -> 14,6]: the "sugar loft" secret on the cellar roof, left of the start,
+# reached with a bubble double jump once Jamie owns the wand (come back for it).
+# run: node tools/drive.js "level=21&x=23&y=13&power=bubble" .scratch/L21_sugar_loft @tools/replays/L21_sugar_loft.txt
+# expect the eval to print a tile x in 3..15 and tile y 6 (standing on the cellar roof)
+wait:1200
+down:ArrowLeft
+wait:150
+down:z
+wait:150
+tap:x
+wait:1200
+up:z
+up:ArrowLeft
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+shot

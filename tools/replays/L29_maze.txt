@@ -1,0 +1,41 @@
+# L29 Nebula Gardens, the Teleporter Maze bonus: the pad chain to gem 3 (playtest; reach.js simulates pads, no reachHints).
+# run: node tools/drive.js "level=29&room=maze&x=5&y=17" out @tools/replays/L29_maze.txt
+# Entry cell (bottom left): pad a -> top left; walk to pad c -> bottom right; walk to pad d -> top middle;
+# walk to pad e -> top right, the gem cell (gem 3 at x 30, the way out at x 33).
+# expected: "a" at (4,7), "c" at (26,17), "d" at (15,7), "e" at (26,7), then gems "001"
+wait:500
+eval:(window.waitFor = (f, label, ms = 6000) => new Promise((res) => { const t0 = performance.now(); const t = setInterval(() => { const p = J.game.level.player; const ok = f(p); if (ok || performance.now() - t0 > ms) { clearInterval(t); res(ok ? label : 'TIMEOUT ' + label + ' at ' + (p.cx / 16).toFixed(1) + ',' + ((p.y + p.h) / 16).toFixed(1)) } }, 5) }), 'waitFor ready')
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 9.4 * 16, 'to pad a')
+up:ArrowRight
+wait:500
+tap:ArrowUp
+wait:1000
+eval:(() => { const p = J.game.level.player; return ['a', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)] })()
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 8.4 * 16, 'to pad c')
+up:ArrowRight
+wait:500
+tap:ArrowUp
+wait:1000
+eval:(() => { const p = J.game.level.player; return ['c', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)] })()
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 32.4 * 16, 'to pad d')
+up:ArrowRight
+wait:500
+tap:ArrowUp
+wait:1000
+eval:(() => { const p = J.game.level.player; return ['d', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)] })()
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 19.4 * 16, 'to pad e')
+up:ArrowRight
+wait:500
+tap:ArrowUp
+wait:1000
+eval:(() => { const p = J.game.level.player; return ['e', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)] })()
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:300
+eval:(() => { const L = J.game.level, p = L.player; return ['gem cell', L.gemsThisRun.join(''), Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

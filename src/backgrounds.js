@@ -291,7 +291,7 @@
       mountains(pines, 280, (x) => pf(x) + 10, { mid: '#d4e2fa', light: '#ffffff', dark: '#b8cbee' });
       for (let i = 0; i < 50; i++) { const x = (i * 41 + 7) % BW; tree(pines, x, Math.round(280 - pf(x) - 10) + 3, 18 + (i * 5 % 14), ['#2a4a6a', '#3a5e82', '#5a80a4', '#ffffff'], 'pine'); }
       const near = mk(); const nf = ridge(59, 18, [3, 5]); mountains(near, 312, (x) => nf(x) + 4, { mid: '#e8f0ff', light: '#ffffff', dark: '#c8d8f4', edge: '#ffffff' });
-      return { sky, layers: [{ B: peaks, f: 0.1, yf: 0.08 }, { B: pines, f: 0.25, yf: 0.2 }, { B: near, f: 0.45, yf: 0.32, off: 30 }], particles: 'snow' };
+      return { sky, layers: [{ B: peaks, f: 0.1, yf: 0.08 }, { B: pines, f: 0.25, yf: 0.2 }, { B: near, f: 0.45, yf: 0.32, off: 30 }], particles: 'snow', foot: ['#46568a', 0.62] };
     },
     beach() {
       const sky = gradient(['#2a7ae0', '#5ab0f4', '#9ad8ff', '#e0f6ff'], BW, BH);
@@ -327,25 +327,29 @@
         if (B_has(bank, x, y) && t < 0.15) continue;
         putWrap(bank, x, y, dith(x, y, t * 1.6) ? '#b05a8a' : dith(x, y, 0.6 - t) ? '#d47aa0' : '#c46a96');
       }
+      // distant floating islands: small, rounded on top and hazed into the sky behind them (no bright
+      // grass cap or outline), so they never read as platforms next to the real ones
+      const SKY = ['#2a2070', '#6a3a90', '#c45a92', '#f6906a', '#ffd48a'];
+      const skyAt = (y) => { const t = Math.max(0, Math.min(0.999, y / (BH - 1))) * (SKY.length - 1), i = Math.floor(t); return J.mixHex(SKY[i], SKY[i + 1], t - i); };
       const isl = mk();
       for (let i = 0; i < 5; i++) {
-        const cx = Math.round(i * 130 + 40 + r() * 40), cy = Math.round(120 + r() * 90), w = Math.round(30 + r() * 40), depth = Math.round(w * 0.65);
+        const cx = Math.round(i * 130 + 40 + r() * 40), cy = Math.round(130 + r() * 70), w = Math.round(18 + r() * 22), depth = Math.round(w * 0.7);
+        const hz = (c, y, k) => J.mixHex(c, skyAt(y), k);
         const jag = ridge(100 + i, 1, [13, 29]);
-        for (let y = 0; y < depth; y++) {
-          const ww = w / 2 * (1 - Math.pow(y / depth, 1.4)) + jag(y * 9) * 2;
+        for (let y = -4; y < depth; y++) {
+          const ww = y < 0 ? w / 2 * Math.sqrt(Math.max(0, 1 - (y * y) / 16)) * 0.9 : w / 2 * (1 - Math.pow(y / depth, 1.4)) + jag(y * 9) * 1.5;
           for (let k = Math.round(-ww); k <= Math.round(ww); k++) {
-            const u = k / Math.max(1, ww); // -1 left (lit) .. 1 right (shade)
-            let c = '#7a4682';
-            if (u < -0.45 && (u < -0.65 || dith(cx + k, cy + y, 0.6))) c = '#a066a0';
-            else if (u > 0.35 && (u > 0.6 || dith(cx + k, cy + y, 0.6))) c = '#55305f';
-            if (Math.round(ww) - Math.abs(k) < 1 || y === depth - 1) c = '#3e2248';
-            if ((y + k * 3) % 11 === 0 && y > 3) c = '#55305f'; // strata cracks
-            putWrap(isl, cx + k, cy + y, c);
+            const u = k / Math.max(1, ww), Y = cy + y; // -1 left (lit) .. 1 right (shade)
+            let c = y < 1 ? (u < -0.2 ? '#8aa08a' : '#788e80') : '#8a5a92';       // a soft turf mound, then rock
+            if (y >= 1 && u < -0.45 && (u < -0.65 || dith(cx + k, Y, 0.6))) c = '#9a6aa0';
+            else if (y >= 1 && u > 0.35 && (u > 0.6 || dith(cx + k, Y, 0.6))) c = '#704a80';
+            if (y >= 3 && (y + k * 3) % 11 === 0) c = '#704a80';           // strata cracks
+            putWrap(isl, cx + k, Y, hz(c, Y, 0.55 + Math.min(0.15, y / depth * 0.2)));
           }
         }
-        for (let k = -w / 2 - 1; k <= w / 2 + 1; k++) { putWrap(isl, cx + k, cy - 1, '#4a8a5e'); putWrap(isl, cx + k, cy - 2, k < 0 ? '#9ad890' : '#7ac078'); putWrap(isl, cx + k, cy, '#3a6a4a'); }
-        for (let k = -w / 2 + 3; k < w / 2 - 3; k += 5 + (k & 3)) { const len = 3 + ((k * 7) & 7); for (let y = 0; y < len; y++) putWrap(isl, cx + k, cy + 1 + y + Math.round(w * 0.15 * (1 - Math.abs(k) / (w / 2))), '#3a6a4a'); } // roots
-        if (i % 2 === 0) castleSil(isl, cx - 8, cy - 2, 14, 24 + r() * 20, '#6a3a76', '#ffd890');
+        for (let k = -w / 2 + 3; k < w / 2 - 3; k += 5 + (k & 3)) { const len = 2 + ((k * 7) & 3); for (let y = 0; y < len; y++) { const Y = cy + depth - 2 + y - Math.round(depth * Math.abs(k) / w); putWrap(isl, cx + k, Y, hz('#704a80', Y, 0.62)); } } // roots
+        if (i % 2 === 0) castleSil(isl, cx - 5, cy - 2, 10, 14 + r() * 12, hz('#5a3a6e', cy - 10, 0.55), hz('#ffd890', cy - 10, 0.45));
+        else for (let t = 0; t < 2; t++) tree(isl, cx - 4 + t * 7, cy - 1, 9 + t * 3, [hz('#4a5a5a', cy, 0.55), hz('#5a7a6a', cy - 6, 0.55), hz('#6a8a78', cy - 8, 0.55)], 'round');
       }
       const near = mk(); for (let i = 0; i < 7; i++) cloud(near, i * 95 + r() * 30, 300 + r() * 10, 80 + r() * 30, ['#e8a0c0', '#ffd0e0', '#fff4f8']);
       return { sky, layers: [{ B: bank, f: 0.06, yf: 0.05, drift: 2 }, { B: isl, f: 0.18, yf: 0.15 }, { B: near, f: 0.4, yf: 0.3, drift: 6, off: 40 }], particles: 'sparkle' };
@@ -378,6 +382,27 @@
     },
   };
 
+  // Pit-fade support: world.js fades the bottom 64 px of every bottomless pit to near-black.
+  // A style may return foot: [hex, k] to shade whatever its layers paint into that band (the
+  // band each layer shows at the view bottom when the camera rests on the floor) toward hex,
+  // up to strength k at the very bottom, so bright scenery never shows through a pit.
+  function footShade(def, hex, k) {
+    const [r1, g1, b1] = J.hex(hex);
+    const shade = (B, y0) => {
+      for (let y = Math.max(0, y0); y < B.h; y++) {
+        const t = clamp01((y - y0) / 64), a = k * t * t * (3 - 2 * t);
+        if (a <= 0) continue;
+        for (let x = 0; x < B.w; x++) {
+          const i = y * B.w + x, v = B.d[i]; if (!v) continue;
+          const q = Math.min(4, Math.floor(a * 4 + (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16)) / 4; if (q <= 0) continue;
+          const r0 = v & 255, g0 = (v >> 8) & 255, b0 = (v >> 16) & 255;
+          B.d[i] = ((v & 0xff000000) | (Math.round(b0 + (b1 - b0) * q) << 16) | (Math.round(g0 + (g1 - g0) * q) << 8) | Math.round(r0 + (r1 - r0) * q)) >>> 0;
+        }
+      }
+    };
+    shade(def.sky, def.sky.h - 64);
+    for (const L of def.layers) if (!L.top) shade(L.B, BH - 64 - (L.off || 0));
+  }
   const cache = {};
   J.bg = {
     STYLES, // other files add styles: J.bg.STYLES.name = () => ({ sky, layers, particles })
@@ -385,6 +410,7 @@
     get(style) {
       if (cache[style]) return cache[style];
       const def = (STYLES[style] || STYLES.meadow)();
+      if (def.foot) footShade(def, def.foot[0], def.foot[1]);
       const out = { sky: toCanvas(def.sky), layers: def.layers.map((l) => Object.assign({}, l, { c: toCanvas(l.B), B: null })), particles: def.particles, shafts: def.shafts, glow: def.glow, heat: def.heat, glowFloor: def.glowFloor };
       cache[style] = out;
       return out;

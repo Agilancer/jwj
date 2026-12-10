@@ -1,0 +1,16 @@
+# L21 hint [80,13 -> 89,10]: the Fizz Gap (7 tiles of soda up to a bank 3 tiles higher) crossed on a bubble.
+# The wand comes from the refill block at 78,11 just before the gap; the query hands it over directly.
+# run: node tools/drive.js "level=21&x=79&y=13&power=bubble" .scratch/L21_fizz_gap @tools/replays/L21_fizz_gap.txt
+# Blow a bubble (X), run and jump after it, land on it holding JUMP, drift onto the far bank.
+# expect the eval to print a tile x in 88..92 and tile y 10, state "normal"
+wait:1200
+tap:x
+wait:200
+down:ArrowRight
+down:z
+wait:1500
+up:z
+up:ArrowRight
+wait:600
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+shot

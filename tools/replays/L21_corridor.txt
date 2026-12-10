@@ -1,0 +1,27 @@
+# L21 hints [153,13 -> 167,11] and [168,11 -> 181,13]: the low-roof twist. TAP the note pads
+# (a held bounce bonks the candy roof and falls into the soda): bank -> pads 156/161 -> islet
+# 166..168 -> pads 172/177 -> far bank.
+# run: node tools/drive.js "level=21&x=152&y=13" .scratch/L21_corridor @tools/replays/L21_corridor.txt
+# expect the first eval to print tile y 11 with x in 166..168 (the islet), the second x >= 181, y 13
+wait:1200
+down:ArrowRight
+wait:100
+down:z
+wait:150
+up:z
+wait:1400
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+eval:(() => { const p = J.game.level.player; p.x = 167 * 16 + 3; p.vx = 0; })()
+wait:200
+down:ArrowRight
+wait:230
+down:z
+wait:150
+up:z
+wait:1700
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot

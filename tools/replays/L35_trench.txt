@@ -1,0 +1,8 @@
+# L35 the Slingstar trench: drop in, jump the star as it flings itself across, climb out the far side.
+# Expect: log in, dodge, out (x about 156), no hurt.
+# run: node tools/drive.js "level=35&x=142&y=12" .scratch/L35_trench @tools/replays/L35_trench.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player,sr=L.room.entities.find(e=>e.kind==='star');const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};let st=0,w=0,log=[];window.__log=log;key('ArrowRight',1);const iv=setInterval(()=>{w++;if(p.state==='hurt'&&!window.__h){window.__h=1;log.push(['hurt',Math.round(p.x/16*10)/10])}if(p.state!=='hurt')window.__h=0;if(p.state==='dead'){log.push(['dead']);clearInterval(iv);return}if(st===0){if(p.onGround&&p.y+p.h>14*16+8){key('ArrowRight',0);log.push(['in',Math.round(p.x/16*10)/10,sr.mode]);st=1;w=0}}else if(st===1){if(sr.mode==='fling'&&Math.abs(sr.cx-p.cx)<56&&p.onGround){hop(250);log.push(['dodge',Math.round(p.x/16*10)/10]);st=2;w=0}if(w>200){log.push(['no fling',sr.mode]);st=2}}else if(st===2){if(w>20&&p.onGround&&sr.mode!=='fling'){key('ArrowRight',1);st=3;w=0}}else if(st===3){if(p.cx>152*16){hop(300)}if(p.cx>156*16&&p.onGround){key('ArrowRight',0);log.push(['out',Math.round(p.x/16*10)/10,sr.mode]);clearInterval(iv)}}},16)})()
+wait:6000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {x:Math.round(p.x/16*10)/10,y:Math.round((p.y+p.h)/16*10)/10,state:p.state,log:window.__log}})()

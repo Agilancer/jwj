@@ -1,0 +1,20 @@
+# Level 16 cellar, route [8,12,22,6] (demo: reach.js finds it without a hint now): up barrel, hold barrel, then the aim barrel fired RIGHT onto the shelf with gem 2.
+# run: node tools/drive.js "level=16&room=cellar&x=6&y=12" .scratch/r16n @tools/replays/L16_cellar_shelf.txt
+# __aim(tx,dir) taps jump the moment the aim barrel in column tx points at dir (0 up, 1 up-right, 2 right): keyboard events only.
+# expect ["cellar",22..27,6,[0,1,0]]
+eval:window.__aim=(tx,dir)=>{const t=setInterval(()=>{const L=J.game.level;const b=L.room.entities.find(e=>e.kind==="barrel"&&Math.floor(e.bx/16)===tx&&e.phase===1);if(b&&b.dir===dir&&b.t-b.t0>5){window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyZ"}));setTimeout(()=>window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyZ"})),60);clearInterval(t)}},4)}
+wait:700
+eval:__aim(16,2)
+down:ArrowRight
+wait:300
+up:ArrowRight
+tap:KeyZ
+wait:700
+tap:KeyZ
+wait:2500
+down:ArrowRight
+wait:500
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun,L.secretsFound.size]})()

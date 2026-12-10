@@ -1,0 +1,28 @@
+# L28 Orbital Station, the dark deck: the vine slot at the end of the robot tunnel
+# (playtest; reach.js treats a ! vine block as grown, so no reachHint). The tunnel ends in a ! block set in the wall at floor
+# level, with a one-tile slot above it. Only a Thunder Rod bolt can bump it (a jump cannot reach its
+# underside); a vine grows up the slot to the upper walkway.
+# run: node tools/drive.js "level=28&room=lower&x=45&y=16&power=thunder" out @tools/replays/L28_vine.txt
+# expected: the last eval shows Jamie on the upper walkway, stand row 5
+wait:500
+tap:x
+wait:1200
+shot
+down:ArrowRight
+wait:380
+down:z
+wait:250
+up:z
+up:ArrowRight
+wait:300
+down:ArrowUp
+wait:2200
+up:ArrowUp
+eval:(() => { const p = J.game.level.player; return ['vine top', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+down:ArrowRight
+tap:z
+wait:600
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return ['walkway', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot
