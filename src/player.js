@@ -8,6 +8,7 @@
     RUN: 2.35, ACC: 0.17, DEC: 0.22, TURN: 0.34, AIR_ACC: 0.13, AIR_DEC: 0.045,
     G_UP: 0.264, G_DOWN: 0.45, MAX_FALL: 7.0, JUMP: 6.0, RUN_JUMP_BONUS: 0.35,
     CUT: -2.1, APEX_V: 1.0, COYOTE: 6, BUFFER: 7, STOMP: 4.4, STOMP_HELD: 6.3,
+    WALL_COYOTE: 6, LEDGE: 3, // gecko: frames a wall-jump still works after leaving the wall; ledge lip (px) Jamie is popped up over
   };
   J.PHYS = K;
   const ABILITIES = ['flame', 'frost', 'yoyo', 'rocket', 'gecko', 'hardhat', 'pogo', 'jetpack', 'dash', 'umbrella', 'lantern', 'tiny'];
@@ -90,7 +91,7 @@
       this.sqx = 1; this.sqy = 1;
       this.throwT = 0; this.cool = 0;
       this.jumpHeld = false; this.airJumps = 0; this.fuel = 120; this.dashT = 0; this.canDash = true;
-      this.poundT = 0; this.wallDir = 0; this.wallLock = 0;
+      this.poundT = 0; this.wallDir = 0; this.wallLock = 0; this.wallCoyote = 0; this.wallSide = 0;
       this.climbing = false;
       this.scarf = Array.from({ length: 5 }, () => ({ x: 0, y: 0, px: 0, py: 0 }));
       this.scarfInit = false;
@@ -278,6 +279,7 @@
         if (!this.climbing && (inp.held.up || inp.held.down)) { this.climbing = true; this.vx = 0; this.vy = 0; }
       }
       if (this.climbing) {
+        this.wallCoyote = 0; // a vine is not a wall: no wall-jump off it after letting go
         if (!onVine) { this.climbing = false; }
         else {
           this.vx = dirIn * 1.1; this.vy = (inp.held.up ? -1.4 : 0) + (inp.held.down ? 1.6 : 0);
@@ -324,7 +326,7 @@
 
       // ----- jumping -----
       if (inp.pressed.jump) this.buffer = K.BUFFER; else if (this.buffer > 0) this.buffer--;
-      if (this.onGround) { this.coyote = K.COYOTE; this.airJumps = 0; this.canDash = true; this.fuel = Math.min(120, this.fuel + 3); }
+      if (this.onGround) { this.coyote = K.COYOTE; this.airJumps = 0; this.canDash = true; this.fuel = Math.min(120, this.fuel + 3); this.wallCoyote = 0; }
       else if (this.coyote > 0) this.coyote--;
       const inSand = this.overlapsTile([T.SAND]);
       // drop through one-way platforms with down + jump
@@ -348,9 +350,12 @@
         }
       } else if (this.buffer > 0 && (this.coyote > 0 || inSand) && this.state !== 'hurt' && !onSpring) {
         this.doJump(inSand ? 0.65 : 1);
-      } else if (this.buffer > 0 && this.wallSliding && this.has('gecko')) {
-        this.buffer = 0; this.vy = -5.8; this.vx = -this.wallDir * 2.8; this.facing = -this.wallDir; this.wallLock = 9; this.wallSliding = false;
-        this.sqx = 0.8; this.sqy = 1.2; J.audio.play('jump'); L.dust(this.cx + this.wallDir * 5, this.y + this.h - 4, 4, -this.wallDir);
+      } else if (this.buffer > 0 && this.wallCoyote > 0 && !this.onGround && this.has('gecko') && this.state !== 'hurt') {
+        // gecko wall-jump: any time Jamie is airborne against a wall (rising or falling, held into it
+        // or not), or up to WALL_COYOTE frames after leaving it; he kicks off the wall he last touched
+        const side = this.wallSide;
+        this.buffer = 0; this.wallCoyote = 0; this.vy = -5.8; this.vx = -side * 2.8; this.facing = -side; this.wallLock = 9; this.wallSliding = false;
+        this.sqx = 0.8; this.sqy = 1.2; J.audio.play('jump'); L.dust(this.cx + side * 5, this.y + this.h - 4, 4, -side);
       } else if (this.buffer > 0 && this.has('rocket') && this.airJumps < 1 && !this.onGround && this.state === 'normal') {
         this.buffer = 0; this.airJumps++; this.vy = -5.7; this.jumpHeld = true;
         J.audio.play('jump2'); this.sqx = 0.75; this.sqy = 1.25;
@@ -417,8 +422,14 @@
         const keep = this.vx; this.vx = this.onGround ? wind * 0.5 : wind * (this.floating ? 1.4 : 1);
         J.phys.moveX(this, room, L); this.vx = keep;
       }
+      this.ledgeHelp(room);
       J.phys.moveX(this, room, L);
       this.wallDir = this.hitWall || (this.has('gecko') && !this.onGround ? this.touchingWall() : 0);
+      // wall-jump contact (gecko): wall-sliding, or any wall beside Jamie at head height (rising or
+      // falling, held into or not; a knee-high step is not a wall). Remembered for WALL_COYOTE frames.
+      const kick = this.has('gecko') && !this.onGround ? (this.wallSliding && this.wallDir) || this.kickWall() : 0;
+      if (kick) { this.wallCoyote = K.WALL_COYOTE; this.wallSide = kick; }
+      else if (this.wallCoyote > 0) this.wallCoyote--;
       // dash breaks cracked walls
       if ((this.dashT > 0 || this.mega > 0) && this.hitWall && this.wallTile) {
         const t = room.tileAt(this.wallTile.tx, this.wallTile.ty);
@@ -469,6 +480,7 @@
       const hard = v > 4;
       this.sqx = hard ? 1.28 : 1.14; this.sqy = hard ? 0.72 : 0.86;
       if (hard) { L.dust(this.cx, this.bottom, 5); J.audio.play('land'); }
+      else if (v > 1.5) J.fx.dustLand(L, this.cx, this.bottom, 8, true); // soft landing: a small puff off each foot
       if (this.mega > 0 && v > 2) { L.shake(3, 10); J.audio.play('step'); for (const e of L.entities) if (e.enemy && e.onGround && Math.abs(e.x - this.x) < 120 && e.stun) e.stun(60); }
     }
     poundLand() {
@@ -522,7 +534,7 @@
         if (!this.onGround && this.poundT === 0 && !this.swimming) { this.poundT = 1; this.vy = 0; J.audio.play('jump2'); }
       } else if (POWERS[pw] && POWERS[pw].press) POWERS[pw].press(this, slot);
     }
-    setMode(m) { if (this.mode) this.endMode(); this.mode = m; this.dashT = 0; this.poundT = 0; this.climbing = false; }
+    setMode(m) { if (this.mode) this.endMode(); this.mode = m; this.dashT = 0; this.poundT = 0; this.climbing = false; this.wallCoyote = 0; }
     endMode() { const m = this.mode; this.mode = null; if (m && m.end) m.end(this); }
     // per-airtime limits of abilities reset on the ground, on vines and in water
     airReset() { for (let i = 0; i < 2; i++) { const d = POWERS[this.powers[i]]; if (d && d.ground) d.ground(this); } }
@@ -565,6 +577,27 @@
       // spray behind the board
       const sp = Math.abs(this.vx);
       if (sp > 0.6 && L.t % 2 === 0) L.particles.add({ x: this.cx - this.facing * 9, y: this.surfaceY + 1, vx: -this.facing * J.rr(0.4, 1.4) * sp * 0.5, vy: -J.rr(0.6, 1.6) - sp * 0.3, g: 0.14, life: 18, color: J.pick(this.liquidColors()), size: J.pick([1, 2, 2]) });
+    }
+    // Ledge help: feet that would catch a ledge lip by LEDGE px or less while moving into it pop
+    // up onto it (never through a ceiling, never while ducking). Runs just before moveX.
+    ledgeHelp(room) {
+      const vx = this.vx;
+      if (!vx || this.crouch || this.climbing || this.swimming) return;
+      const feet = this.y + this.h, ty = Math.floor((feet - 0.01) / TS), clip = feet - ty * TS;
+      if (clip > K.LEDGE) return;
+      const P = J.phys, tx = Math.floor((vx > 0 ? this.x + this.w - 0.01 + vx : this.x + vx) / TS);
+      if (!P.blocks(room, tx, ty, this, 'x')) return;
+      // the whole body has to fit above the lip, in the columns it covers now and after the step
+      const ny = ty * TS - this.h;
+      const x0 = Math.floor(Math.min(this.x, this.x + vx) / TS), x1 = Math.floor((Math.max(this.x, this.x + vx) + this.w - 0.01) / TS);
+      for (let yy = Math.floor(ny / TS); yy < ty; yy++) for (let xx = x0; xx <= x1; xx++) if (P.blocks(room, xx, yy, this, 'x')) return;
+      this.y = ny;
+    }
+    // side (1 / -1) of a solid tile right beside Jamie's head, or 0
+    kickWall() {
+      const room = this.level.room, ty = Math.floor((this.y + 4) / TS);
+      for (const d of [1, -1]) if (J.tiles.SOLID.has(room.tileAt(Math.floor((d > 0 ? this.x + this.w + 1 : this.x - 1) / TS), ty))) return d;
+      return 0;
     }
     touchingWall() {
       const room = this.level.room;
@@ -621,7 +654,7 @@
       if (this.stateT > 72) L.onPlayerDeath();
     }
     // Level clear: land, stroll past the bell, dance on the beat, face the camera, thumbs up.
-    // (world.js ends the level 300 frames after the bell; the routine is timed to finish inside that.)
+    // (world.js ends the level 336 frames after the bell; the routine is timed to finish inside that.)
     updateScripted() {
       const L = this.level;
       if (this.state !== 'win') return;
@@ -635,16 +668,20 @@
       this.vx = 0;
       if (W.land < 0) return;
       const t = this.stateT, since = t - W.land;
-      // the clear jingle starts ~36 frames after the bell: hops land on its beats and the thumbs-up
-      // lands on the downbeat of bar 3 (BEAT = 24 frames at 150 bpm)
+      // the clear jingle starts on frame 36 (world.js starts it on that frame): hops land on its beats
+      // and the thumbs-up lands on the downbeat of bar 3 (BEAT = 24 frames at 150 bpm)
       const song = J.audio.SONGS && J.audio.SONGS.clear, BEAT = Math.round(3600 / ((song && song.bpm) || 150)), B0 = 36;
       const THUMB = B0 + BEAT * 8, DANCE_END = THUMB - (BEAT >> 1);
       if (t >= THUMB) {
+        // world.js punches the view in to 2x over 10 frames from here; the thumb gleams as it lands
+        const tt = t - THUMB;
         if (W.phase !== 'thumb') {
-          W.phase = 'thumb'; this.sqx = 0.8; this.sqy = 1.2; J.audio.play('select');
-          L.particles.burst(this.cx + 7, this.y + 4, 10, { color: ['#ffffff', '#ffe27a', '#8ee0ff'], speed: 1.8, life: 26, size: 1, fade: true, drag: 0.92 });
+          W.phase = 'thumb'; this.sqx = 0.8; this.sqy = 1.2; J.audio.play('thumbs');
+          const h = J.jamiePose(pose('thumbsup', 'win')).hand;
+          W.hx = h ? h.x : 7; W.hy = h ? h.y : -14;
         }
-        if ((t - THUMB) % 26 === 13) L.particles.add({ type: 'sprite', sprite: 'spark1', x: this.cx + J.rr(-12, 12), y: this.y + J.rr(-6, 10), life: 16, fade: true });
+        if (tt === 6 || (tt > 30 && tt % 44 === 6)) J.fx.glint(L, this.cx + this.facing * W.hx, this.bottom + W.hy - 2, tt === 6 ? 1 : 0.7);
+        if (tt % 26 === 13) L.particles.add({ type: 'sprite', sprite: 'spark1', x: this.cx + J.rr(-12, 12), y: this.y + J.rr(-6, 10), life: 16, fade: true });
       } else if (t >= DANCE_END) { if (W.phase !== 'front') { W.phase = 'front'; this.facing = 1; } }
       else if (since >= 6 && since < 40 && t < DANCE_END - 40) {
         W.phase = 'walk'; this.vx = 1.4; this.facing = 1; J.phys.moveX(this, L.room, L); this.animDist += 1.4;

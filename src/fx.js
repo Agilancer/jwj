@@ -163,10 +163,19 @@
       default: pp.add({ type: 'spark', x, y, vx: J.rr(-0.6, 0.6), vy: J.rr(-0.6, 0.6), life: 10, len: 2, color: color || '#ffe27a', fade: true });
     }
   };
-  // fx.dustLand(level, x, feetY, w): twin puffs kicked sideways by a landing
-  fx.dustLand = (L, x, y, w = 12) => {
+  // fx.dustLand(level, x, feetY, w, soft): twin puffs kicked sideways by a landing
+  // (soft: one small, short-lived puff per foot, for everyday hops)
+  fx.dustLand = (L, x, y, w = 12, soft = false) => {
     const pp = L.particles, h = w / 2;
+    if (soft) { for (let s = -1; s <= 1; s += 2) pp.add({ type: 'smoke', x: x + s * h, y: y - 1, vx: s * 0.7, vy: -0.25, drag: 0.86, life: 11, size: 1.6, color: SMOKE[1] }); return; }
     for (let s = -1; s <= 1; s += 2) for (let k = 0; k < 2; k++) pp.add({ type: 'smoke', x: x + s * h, y: y - 1, vx: s * (0.9 + k * 0.6), vy: -0.3 - k * 0.2, drag: 0.88, life: 14 + k * 4, size: 2 + (w > 16 ? 1 : 0), color: SMOKE[k] });
+  };
+  // fx.glint(level, x, y, size=1): a gleam on something shiny (the level-clear thumbs-up): a white
+  // four-point star that snaps open, holds and closes over ~14 frames, plus a few motes
+  fx.glint = (L, x, y, size = 1) => {
+    const p = L.particles.add({ type: 'glint', x, y, life: 14, size, color: '#fff6c0' });
+    if (p) L.particles.burst(x, y, 3 + Math.round(size * 2), { type: 'star', color: ['#ffffff', '#ffe27a'], speed: 1.4, life: 18, size: 1, fade: true, drag: 0.9 });
+    return p;
   };
 
   // ---- lightning between two points ----
@@ -219,6 +228,31 @@
     if (!opts.quiet) { L.flash('#eaf4ff', 3, 0.25); L.cam.addTrauma(0.2); }
     return b;
   };
+
+  // ---- sounds that belong to an effect ----
+  // 'thumbs': the level-clear thumbs-up gleam (a bright C-major "ting" with a shimmer). Registered
+  // on the game's SFX table so J.audio.play('thumbs') honours the sound option like any other sfx.
+  const SND = {
+    thumbs: (t) => {
+      const ac = J.audio.ctx && J.audio.ctx(), out = J.audio.sfxOut && J.audio.sfxOut();
+      if (!ac || !out) return;
+      const tone = (type, at, dur, f0, f1, vol) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.setValueAtTime(f0, at);
+        if (f1) o.frequency.exponentialRampToValueAtTime(f1, at + Math.min(dur, 0.06));
+        g.gain.value = 0; g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+        o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + 0.05);
+      };
+      const f = J.audio.freq;
+      tone('square', t, 0.05, f('G5'), 0, 0.05); // the flick of the wrist
+      tone('square', t + 0.045, 0.06, f('C6'), 0, 0.05);
+      tone('sine', t + 0.09, 0.9, f('C7') * 0.98, f('C7'), 0.15); // the gleam: a bell-like ping
+      tone('sine', t + 0.09, 0.6, f('G7') * 1.004, 0, 0.05);
+      tone('triangle', t + 0.09, 0.32, f('C7'), 0, 0.1);
+      ['E8', 'G7', 'C8', 'E7'].forEach((n, i) => tone('sine', t + 0.2 + i * 0.055, 0.16, f(n), 0, 0.035)); // glitter tail
+    },
+  };
+  if (J.audio && J.audio.SFX) for (const k in SND) if (!J.audio.SFX[k]) J.audio.SFX[k] = SND[k];
 
   J.fx = fx;
 })();
