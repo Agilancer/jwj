@@ -429,4 +429,172 @@
       rooms: { main, vault, shaft },
     });
   })();
+
+  // ============================================================
+  // LEVEL 14 - THUNDER FALLS: blasted up cliffs and across the falls by barrel cannons.
+  // Debuts: puffseed, the Seed Pouch. Block: liftblock (Hard Hat pound ride). Rooms are 20 tall:
+  // the ground surface is row 17 (Jamie stands on row 16), cliffs rise to rows 8-10.
+  // ============================================================
+  (() => {
+    const W = 196, G = 17;
+    const m = new R(W, 20, { theme: 'falls' });
+    m.ground(0, W - 1, G);
+
+    // ---- [A] the pool shore: the puffseed debut (a free bounce to a coin ledge) ----
+    m.set(3, 16, '@');
+    m.e(11, 16, 'puffseed:5');
+    m.str(13, 10, '----'); m.coins(13, 9, 4);
+    m.coinCol(11, 11, 3);
+    m.str(18, 13, '?c?');
+
+    // ---- [B] the first cannon: a hold barrel blasts Jamie up an 8-tile cliff ----
+    m.fill(26, 9, 38, 19, '#');
+    m.e(24, 16, 'barrel:u:hold:7');
+    m.coinCol(24, 10, 5);
+    m.coins(28, 8, 9);
+
+    // ---- [C] the first falls: an aiming barrel sweeps right / up-right over the plunge river.
+    // Right crosses; up-right lands on the spray ledge with gem 1. Either way Jamie gets over. ----
+    river(m, 45, 57, 18);
+    m.e(49, 3, 'waterfall:15:4');
+    m.e(44, 15, 'barrel:r:aim:13:ur');
+    m.coins(46, 15, 11);
+    m.str(52, 9, '-----'); m.set(54, 8, '1'); m.set(55, 8, '+'); m.coins(52, 8, 2);
+
+    // ---- [D] a gull over the meadow, then a geyser up the second cliff ----
+    m.e(64, 9, 'gull');
+    m.coins(60, 13, 3);
+    m.fill(74, 9, 81, 19, '#');
+    m.e(72, 16, 'geyser:5:150:0');
+    m.coins(75, 8, 6);
+    m.e(78, 6, 'bee:h:2');
+
+    // ---- [E] CP1 and the Seed Pouch debut ----
+    m.set(84, 16, 'k');
+    m.str(87, 13, '?'); m.lucky(88, 13, 'seed'); m.str(89, 13, '?');
+    m.e(91, 16, 'signpost:B_PLANTS_A_BEANSTALK|HOLD_UP_TO_CLIMB_IT');
+    // secret only the seed opens: a soil patch in a trench under the overhang; its tall stalk
+    // climbs the chimney to the nook with gem 2 (a plain 5-tile stalk stops under the rock)
+    m.fill(95, 0, 100, 13, '#');
+    m.fill(97, 4, 97, 13, '.'); m.fill(98, 4, 99, 6, '.');
+    m.fill(96, 17, 98, 18, '.');
+    m.e(97, 18, 'soil');
+    m.set(99, 6, '2'); m.set(98, 6, '+');
+    // forced use: the third cliff is 7 tiles tall; plant at its foot and climb
+    m.fill(104, 10, 118, 19, '#');
+    m.coinCol(103, 9, 3);
+    m.coins(106, 9, 6);
+
+    // ---- [F] the log run: logs on the lip of the big falls tip over half a second after you land ----
+    river(m, 119, 132, 18);
+    m.e(125, 3, 'waterfall:15:3');
+    for (const x of [121, 125, 129]) { m.e(x, 10, 'plat:fall::2:::log'); m.coins(x, 8, 2); }
+    m.e(127, 6, 'bee:v:2');
+    m.fill(133, 10, 141, 19, '#');
+    m.coins(134, 9, 4);
+
+    // ---- [G] CP2, the Hard Hat and the lift block: pound it to ride up to gem 3 ----
+    m.set(143, 16, 'k');
+    m.str(145, 13, '?'); m.lucky(146, 13, 'hardhat'); m.str(147, 13, '?');
+    m.e(150, 16, 'signpost:STAND_ON_THE_LIFT|DOWN+B_IN_AIR_POUNDS');
+    m.e(153, 16, 'liftblock:8');
+    m.fill(154, 0, 160, 4, '#'); m.fill(160, 5, 160, 6, '#'); m.fill(155, 7, 159, 7, '#'); // a cave mouth in the cliff, open to the lift only
+    m.set(157, 6, '3'); m.set(156, 6, '+'); m.coins(158, 6, 2);
+    m.e(162, 9, 'owl');
+
+    // ---- [H] a cocomonk under the overhang ----
+    m.fill(166, 7, 172, 9, '#');
+    m.e(169, 10, 'cocomonk');
+    m.coins(164, 13, 3);
+
+    // ---- [I] FINALE: the cannon salvo up the summit cliff to the bell ----
+    m.e(174, 16, 'barrel:u:auto:5');
+    m.e(174, 11, 'barrel:u:hold:4');
+    m.fill(177, 8, W - 1, 19, '#');
+    m.coins(179, 7, 5);
+    m.set(190, 7, 'E');
+    const main = m.room();
+
+    J.addLevel(14, {
+      name: 'Thunder Falls', short: '14 THUNDER FALLS', theme: 'falls', music: 'wilds', tagline: 'RIDE THE BARREL CANNONS!', secrets: 3, par: 200,
+      rooms: { main },
+    });
+  })();
+  // ============================================================
+  // LEVEL 15 - CANOPY CROWN: up through the treetops to Queen Thornelia's clearing.
+  // The world's exam (no debut): the Grapple Hook and the Seed Pouch return for its secrets, and
+  // a Flame block (fire hurts Thornelia's bulb double) waits by the boss door.
+  // ============================================================
+  (() => {
+    const W = 150;
+    const m = new R(W, 17, { theme: 'canopy', music: 'wilds' });
+    m.ground(0, W - 1);
+    m.pit(22, 24); m.pit(58, 61); m.pit(96, 98);
+
+    // ---- [A] the root path ----
+    m.set(3, 13, '@');
+    m.coins(6, 12, 4);
+    m.str(10, 10, '?b?');
+    arc(m, 20, 12, 26, 12, 3, 5);
+    m.e(30, 13, 'cocomonk');
+    m.e(36, 8, 'bee:h:2');
+
+    // ---- [B] the boughs: gem 1 two hops up ----
+    m.str(40, 11, '----'); m.str(45, 8, '---'); m.set(46, 7, '1'); m.coins(40, 10, 3);
+    m.e(52, 13, 'frog');
+
+    // ---- [C] a vine over the first wide gap (a running jump clears it too) ----
+    canopy(m, 55, 64);
+    m.e(59, 3, 'rope:8:45:0');
+    arc(m, 56, 12, 63, 12, 3, 6);
+
+    // ---- [D] CP1, the Grapple Hook, and a hook ring to the gem-2 nest ----
+    m.set(66, 13, 'k');
+    m.lucky(69, 10, 'grapple');
+    m.e(74, 9, 'owl');
+    m.e(77, 4, 'hookring');
+    m.str(81, 6, '--'); m.set(82, 5, '2'); m.set(81, 5, '+');
+    m.e(86, 13, 'snap');
+    m.coins(88, 12, 4);
+
+    // ---- [E] the Seed Pouch: a soil patch grows a stalk to the high nook ----
+    m.lucky(92, 10, 'seed');
+    m.str(95, 11, '----'); // over the gap
+    m.e(104, 13, 'soil');
+    m.str(103, 5, '---'); m.set(104, 4, '+'); m.set(103, 4, 'o'); m.set(105, 4, 'o');
+
+    // ---- [F] gem 3 up the hanging boughs, guarded by a bee ----
+    m.str(110, 11, '---'); m.str(114, 8, '---'); m.set(115, 7, '3');
+    m.e(113, 5, 'bee:h:2');
+    // a hidden block (the gap in the coin row is the tell) is the step up to the third secret
+    m.set(118, 12, 'o'); m.set(122, 12, 'o');
+    m.hidden(120, 10, '1up');
+    m.str(119, 7, '---'); m.set(120, 6, '+');
+    m.e(125, 13, 'cocomonk');
+
+    // ---- [G] CP2, a Heart Block and Flame before the clearing ----
+    m.set(128, 13, 'k');
+    m.e(131, 10, 'heartblock');
+    m.lucky(134, 10, 'flame');
+    m.coins(136, 12, 2);
+    m.set(138, 9, 'T'); m.set(142, 9, 'T');
+    m.door(140, 13, { to: 'arena', door: 0 });
+    m.fill(146, 0, W - 1, 13, '#');
+    const main = m.room();
+
+    // (reach.js loads the level files without the boss art: a plain clearing stands in)
+    const tempArena = () => {
+      const t = new R(32, 16, { theme: 'canopy', music: 'boss', bossGoal: [27, 13] });
+      t.fill(0, 0, 31, 1, '#'); t.ground(0, 31, 14); t.fill(0, 0, 0, 15, '#'); t.fill(31, 0, 31, 15, '#');
+      t.door(2, 13, {}); t.str(5, 10, '----'); t.str(23, 10, '----'); t.lucky(10, 10, 'flame');
+      t.e(16, 13, 'boss:thornelia');
+      return t.room();
+    };
+    const arena = J.BOSS_ARENAS && J.BOSS_ARENAS.thornelia ? J.BOSS_ARENAS.thornelia({ item: 'flame' }) : tempArena();
+    Object.assign(arena.doors[0], { to: 'main', door: 0 });
+    J.addLevel(15, {
+      name: 'Canopy Crown', short: '15 CANOPY CROWN', theme: 'canopy', music: 'wilds', tagline: 'FACE QUEEN THORNELIA!', secrets: 3, par: 200, boss: true,
+      rooms: { main, arena },
+    });
+  })();
 })();

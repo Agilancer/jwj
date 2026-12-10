@@ -31,3 +31,32 @@ The spots are built so the lock can be dropped in without moving anything:
 - L14 soil patch (seed): the cliff nook with gem 2.
 
 (Per-level beat lists, secrets and hints follow below as each level is built.)
+
+## Levels 14 and 15 as shipped (lean builds)
+
+The owner asked to ship before the World 3 builder finished, so levels 14 and 15 were built lean:
+one main room each, plus the boss arena in 15. The matrix above shows the original plans.
+
+**14 Thunder Falls** (`src/levels_w3.js`, one 196x20 room). Barrel cannons blast Jamie up three
+cliffs and across two plunge rivers.
+- Puffseed debut at the start, then the Seed Pouch debut at CP1. Its soil-patch secret holds
+  gem 2, and the forced use is the 7-tile third cliff.
+- Falling logs on the lip of the big falls.
+- Hard Hat plus lift block up to gem 3 in a cave mouth.
+- A cannon salvo up the summit cliff to the bell.
+- Secrets: the spray ledge (gem 1), the soil chimney (gem 2), the lift cave (gem 3).
+
+**15 Canopy Crown** (one 150x17 room plus the arena). The world's exam, with no debut.
+- Root path and boughs (gem 1 two hops up), and a vine over the first wide gap.
+- CP1 with a Grapple block. A hook ring swings to the gem-2 nest (secret).
+- A Seed block. A soil patch grows a stalk to a high nook (secret).
+- Gem 3 up the hanging boughs.
+- A hidden 1UP block (the gap in the coin row is the tell) is the step to the third secret.
+- CP2, a Heart Block and a Flame block (fire hurts Thornelia's bulb double), then the boss door
+  into `J.BOSS_ARENAS.thornelia({ item: 'flame' })`.
+
+`node tools/reach.js 14-15` and `--all-powers` report both COMPLETABLE with no ability carried in.
+Each secret needs an ability that the level itself provides. No reachHints, no replays.
+
+Not done (from the original plan): L15's cable cars and barrels, a bonus room in either level,
+and the L14 branching route.

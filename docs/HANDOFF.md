@@ -156,12 +156,19 @@ The release check used for every merge:
 
 ## 7. Last verification (at handoff)
 
-Fill-in record of the final checks run on the branch head before the part-2 PR:
+The final checks run on the branch head before the part-2 PR:
 
 * `node --check` passes on every file in `src/` and `tools/`.
-* `node tools/reach.js`: all 40 levels COMPLETABLE (results in section 9 for anything flagged).
-* Screenshot passes: every world's levels (start plus a run), title show at 1280x720 and
-  844x390 with and without the menu, map, shooter, mini game, Velscour arena. No console errors.
+* `node tools/reach.js`: all 40 levels COMPLETABLE. One expected miss: the L40 reliquary
+  secret behind Blink-only glass, which the no-ability run can't reach.
+* Screenshot passes, with no console errors:
+  * every level of worlds 3-8, at its start and after a run right;
+  * the title show at 1280x720 and 844x390, with and without the menu;
+  * the Thornelia arena (level 15);
+  * the map with everything unlocked, a shooter stage, a mini game, the ending, level 1, and the
+    Velscour, Jangles and Kraken arenas.
+
+  The other boss arenas were smoke-tested at earlier merges on this branch.
 
 ## 8. Critic round 1: findings and what was done
 
@@ -206,7 +213,7 @@ Ordered roughly by value.
 2. **Boss fights inside their levels.** Every arena was smoke-tested on its own
    (`?arena=<boss>`), and every level builder checked that the boss door leads into the arena.
    Not every fight was played start to finish from inside its level. The ones builders did not
-   play: Velscour (40), Jangles (25). Play each and confirm the power block before the door
+   play: Thornelia (15), Velscour (40), Jangles (25). Play each and confirm the power block before the door
    gives an ability that can hurt that boss.
 3. **reach.js** limits:
    * It does not simulate wind zones, balloon rides, swim-surface exits, the bridge block,
@@ -216,6 +223,11 @@ Ordered roughly by value.
      does not allow, so it can name the wrong ability for a locked gem. Fix
      the simulation to match `locks.js`.
 4. **Content gaps** reported by builders:
+   * **Levels 14 and 15 are lean builds.** The owner asked to ship before the World 3 builder
+     finished. Each is a single main room (15 also has the Thornelia arena), with no bonus room.
+     Both pass reach.js. Bringing them up to the other worlds' bar (bonus rooms, the planned
+     cable cars, a branching route in 14) is the biggest content task left; see
+     `docs/levels/world3.md`.
    * The lift block is unused in worlds 6 and 8.
    * Levels 36 and 37 have no ability-lock secrets.
    * In level 26, a carried-in rocket, jetpack or grapple can skip the cloud crossings, because

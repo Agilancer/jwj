@@ -123,12 +123,12 @@
   const FALLBACK = {
     1: ['Sunny Meadows', 'meadow'], 2: ['Mushroom Woods', 'forest'], 3: ['Crystal Caverns', 'cave'], 4: ['Sunset Sands', 'desert'], 5: ['Grumble Keep', 'castle'],
     6: ['Frosty Peaks', 'snow'], 7: ['Tidepool Bay', 'beach'], 8: ['Cloud Kingdom', 'sky'], 9: ['Gear Works', 'factory'], 10: ['Molten Citadel', 'lava'],
-    11: ['Tangle Jungle', 'jungle'], 12: ['Murkmire', 'swamp'], 13: ['Sunken Temple', 'temple'], 14: ['Thunder Falls', 'falls'], 15: ['Canopy Crown', 'canopy'],
-    16: ['Pumpkin Hollow', 'pumpkin'], 17: ['Gloomstone Graves', 'graveyard'], 18: ['Mournwood Manor', 'manor'], 19: ['Tick-Tock Tower', 'clocktower'], 20: ['Phantom Opera', 'opera'],
-    21: ['Gumdrop Hills', 'gumdrop'], 22: ['Chocolate River', 'choco'], 23: ['Toybox Town', 'toybox'], 24: ['Carnival Lights', 'carnival'], 25: ['The Big Top', 'bigtop'],
-    26: ['Moonhop Craters', 'moon'], 27: ['Comet Trail', 'comet'], 28: ['Starlight Station', 'station'], 29: ['Nebula Drift', 'nebula'], 30: ['The Mothership', 'mothership'],
-    31: ['Coral Gardens', 'coral'], 32: ['Wreckers Reef', 'wreck'], 33: ['Stormbreak Cliffs', 'storm'], 34: ['Sky Ruins', 'ruins'], 35: ["Kraken's Lair", 'lair'],
-    36: ['Ashen Wastes', 'ashen'], 37: ['Bone Bridge', 'bone'], 38: ['Obsidian Maze', 'obsidian'], 39: ['Echo Gauntlet', 'echo'], 40: ["Velscour's Throne", 'throne'],
+    11: ['Tanglevine Jungle', 'jungle'], 12: ['Murkmire Swamp', 'swamp'], 13: ['Sunken Temple', 'temple'], 14: ['Thunder Falls', 'falls'], 15: ['Canopy Crown', 'canopy'],
+    16: ['Pumpkin Hollow', 'pumpkin'], 17: ['Gravestone Grove', 'graveyard'], 18: ['Haunted Manor', 'manor'], 19: ['Clocktower Climb', 'clocktower'], 20: ['Phantom Opera', 'opera'],
+    21: ['Gumdrop Hills', 'gumdrop'], 22: ['Chocolate River', 'choco'], 23: ['Toybox Town', 'toybox'], 24: ['Carnival Coaster', 'carnival'], 25: ['Big Top', 'bigtop'],
+    26: ['Moonlit Dunes', 'moon'], 27: ['Comet Canyon', 'comet'], 28: ['Orbital Station', 'station'], 29: ['Nebula Gardens', 'nebula'], 30: ['Mothership Core', 'mothership'],
+    31: ['Coral Catacombs', 'coral'], 32: ['Shipwreck Shoals', 'wreck'], 33: ['Stormbreak Cliffs', 'storm'], 34: ["Titan's Spine", 'ruins'], 35: ["Leviathan's Lair", 'lair'],
+    36: ['Ashen Wastes', 'ashen'], 37: ['Bonefield Bridge', 'bone'], 38: ['Obsidian Labyrinth', 'obsidian'], 39: ['Gauntlet of Echoes', 'echo'], 40: ['Throne of Velscour', 'throne'],
   };
   const defCache = {};
   ui.levelDef = (n) => J.LEVELS[n - 1] || defCache[n] || (defCache[n] = { name: (FALLBACK[n] || ['Level ' + n])[0], theme: (FALLBACK[n] || [0, 'meadow'])[1], tagline: '', boss: n % 5 === 0, secrets: 3, par: 240, missing: true });
