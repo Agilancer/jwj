@@ -1,0 +1,27 @@
+# L26 Moonlit Dunes: the Gulf Ferry, Cloud Shoes over a bottomless pit under a rock arch (playtest; reach.js simulates the cloud, no reachHint).
+# run: node tools/drive.js "level=26&x=187&y=20&power=cloud" out @tools/replays/L26_gulf.txt
+# (the refill cloud block sits right above the start spot). Run, a LOW hop off the rim, cloud on the way
+# down, ride it under the arch (x 196-197) with no keys held, then a full leap off the cloud to the far rim.
+# expected: "on cloud" left of the arch, "past arch" at x 198+, last eval Jamie safe on the far rim or in the tube mouth [210..219,20,"normal"]
+wait:500
+down:ArrowRight
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx >= 189.4 * 16) { clearInterval(t); res('rim') } }, 5) })
+down:z
+wait:50
+up:z
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.vy > 0.5 && p.cx >= 192.5 * 16) { clearInterval(t); res('falling') } }, 5) })
+up:ArrowRight
+tap:x
+wait:300
+eval:(() => { const p = J.game.level.player; return ['on cloud', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.ground ? p.ground.kind : null] })()
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx >= 198.6 * 16 || p.state !== 'normal') { clearInterval(t); res(['past arch', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.ground ? p.ground.kind : null]) } }, 5) })
+shot
+down:ArrowRight
+down:z
+wait:900
+up:z
+wait:1500
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

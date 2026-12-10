@@ -1,0 +1,35 @@
+# L29 Nebula Gardens: the Crystal Curtains set piece (playtest; reach.js simulates blink, no reachHints).
+# run: node tools/drive.js "level=29&x=212&y=29&power=blink" out @tools/replays/L29_curtains.txt
+# C1 is flush with the rim: walk up to it and blink (X) on the ground. C2 and C3 hang over a 1-wide gap:
+# run off the island's edge with a jump, blink as you meet the crystal and let go of RIGHT.
+# expected: "P1" at x 216-222, "P2" at x 226-234, "goal side" at x 238+, all stand row 29 and state "normal"
+wait:500
+eval:(window.waitFor = (f, label, ms = 6000) => new Promise((res) => { const t0 = performance.now(); const t = setInterval(() => { const p = J.game.level.player; const ok = f(p); if (ok || performance.now() - t0 > ms) { clearInterval(t); res(ok ? label : 'TIMEOUT ' + label + ' at ' + (p.cx / 16).toFixed(1) + ',' + ((p.y + p.h) / 16).toFixed(1)) } }, 5) }), 'waitFor ready')
+down:ArrowRight
+eval:waitFor((p) => p.x + p.w >= 214 * 16 - 1, 'at C1')
+tap:x
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return ['P1', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 222.4 * 16, 'edge of P1')
+down:z
+eval:waitFor((p) => p.x + p.w >= 224 * 16 - 3, 'at C2')
+tap:x
+up:z
+up:ArrowRight
+eval:waitFor((p) => p.onGround || p.state !== 'normal', 'landed')
+wait:200
+eval:(() => { const p = J.game.level.player; return ['P2', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 234.4 * 16, 'edge of P2')
+down:z
+eval:waitFor((p) => p.x + p.w >= 236 * 16 - 3, 'at C3')
+tap:x
+up:z
+up:ArrowRight
+eval:waitFor((p) => p.onGround || p.state !== 'normal', 'landed')
+wait:300
+wait:300
+eval:(() => { const p = J.game.level.player; return ['goal side', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state, p.hearts] })()
+shot

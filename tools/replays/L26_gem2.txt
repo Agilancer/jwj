@@ -1,0 +1,31 @@
+# L26 Moonlit Dunes: Star Gem 2 on the sky island past the Gulf arch (cloud only; playtest, reach.js simulates it, no reachHint).
+# run: node tools/drive.js "level=26&x=211&y=20&power=cloud" out @tools/replays/L26_gem2.txt
+# From the far rim, leap back toward the arch, drop the cloud at the top of the leap (it drifts toward
+# the arch), then leap again off the cloud: Jamie rises through the one-way girder and lands on it.
+# Walk onto the gem, then step off to the right and drift down onto the far rim.
+# expected: "on cloud" at about stand row 11, then gems "010" on the island (stand 5), last Jamie safe on the rim or in the tube mouth [209..219,20,"normal"]
+wait:500
+down:ArrowLeft
+down:z
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx <= 208.5 * 16) { clearInterval(t); res('leap') } }, 5) })
+up:ArrowLeft
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.vy >= 0) { clearInterval(t); res(['apex', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+up:z
+tap:x
+wait:300
+eval:(() => { const p = J.game.level.player; return ['on cloud', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.ground ? p.ground.kind : null] })()
+down:z
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.vy >= 0) { clearInterval(t); res(['apex 2', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.onGround || p.state !== 'normal') { clearInterval(t); res(['landed', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16)]) } }, 5) })
+up:z
+down:ArrowLeft
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx <= 204.3 * 16) { clearInterval(t); res('on gem') } }, 5) })
+up:ArrowLeft
+wait:300
+eval:(() => { const l = J.game.level, p = l.player; return ['gems', l.gemsThisRun.join(''), Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16)] })()
+shot
+down:ArrowRight
+wait:2500
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()

@@ -1,0 +1,30 @@
+# L28 Orbital Station: the Reactor Gallery switch bridges (playtest; reach.js simulates switches, no reachHint).
+# run: node tools/drive.js "level=28&x=120&y=17" out @tools/replays/L28_gallery.txt
+# On each island, jump to bonk the switch overhead: red makes bridge 1, red again swaps to bridge 2
+# (bridge 1 drops away), blue makes bridge 3. The ceiling lasers over bridges 2 and 3 fire on a beat:
+# wait on the island until the beam stops (the "wait for laser" evals only watch), then run.
+# expected: evals show islands 2 (x 133-136), 3 (148-151), 4 (163-167), stand row 17, 3 hearts
+wait:500
+tap:z
+wait:500
+down:ArrowRight
+wait:1700
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return ['I2', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state, p.hearts] })()
+tap:z
+eval:new Promise((r) => { const z = J.game.level.room.entities.find((e) => e.kind === 'laser' && Math.floor(e.x / 16) === 141); let was = false; const f = () => { if (was && !z.fire) r('laser 141 off'); else { was = was || z.fire; requestAnimationFrame(f); } }; f(); })
+down:ArrowRight
+wait:1750
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return ['I3', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state, p.hearts] })()
+shot
+tap:z
+eval:new Promise((r) => { const z = J.game.level.room.entities.find((e) => e.kind === 'laser' && Math.floor(e.x / 16) === 156); let was = false; const f = () => { if (was && !z.fire) r('laser 156 off'); else { was = was || z.fire; requestAnimationFrame(f); } }; f(); })
+down:ArrowRight
+wait:1800
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return ['I4', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state, p.hearts] })()
+shot

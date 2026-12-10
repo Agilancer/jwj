@@ -1,0 +1,21 @@
+# L30 Mothership Core: the Thunder Rod from the boss-door block hurts Zorb (playtest; no reachHint).
+# run: node tools/drive.js "level=30&room=arena&x=4&y=13&power=thunder" out @tools/replays/L30_boss.txt
+# Phase 1 opening: stand under the left shield node (x 7, on the ledge at row 10) and bolt it
+# straight UP (UP + X). The node switches off, as a stomp would.
+# expected: "node" eval shows [false, true] (left node off) and Jamie alive
+wait:500
+eval:(window.waitFor = (f, label, ms = 6000) => new Promise((res) => { const t0 = performance.now(); const t = setInterval(() => { const p = J.game.level.player; const ok = f(p); if (ok || performance.now() - t0 > ms) { clearInterval(t); res(ok ? label : 'TIMEOUT ' + label + ' at ' + (p.cx / 16).toFixed(1) + ',' + ((p.y + p.h) / 16).toFixed(1)) } }, 5) }), 'waitFor ready')
+wait:2500
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 7.2 * 16, 'under node')
+up:ArrowRight
+wait:300
+down:ArrowUp
+wait:60
+down:x
+wait:80
+up:x
+up:ArrowUp
+wait:600
+eval:(() => { const L = J.game.level; return ['node', L.room.entities.filter((e) => e.kind === 'zorbnode').map((e) => e.on), L.player.state, L.player.hearts] })()
+shot

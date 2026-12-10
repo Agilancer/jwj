@@ -1,0 +1,24 @@
+# L28 Orbital Station, dark deck: the thunder lock (gem 2). reach.js ignores gates, so this replay is the proof.
+# run: node tools/drive.js "level=28&room=lower&x=40&y=5&power=thunder" out @tools/replays/L28_gem2.txt
+# From the upper walkway (after the vine climb), stand under the conduit in the ceiling (x 36), bolt it
+# straight UP: gate g at x 31 slides open for 8 s. Walk into the closet: gem 2 at x 27.
+# expected: the gate eval shows the conduit lit, the last eval shows gems "010"
+wait:500
+down:ArrowLeft
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx <= 36.6 * 16) { clearInterval(t); res('under conduit') } }, 5) })
+up:ArrowLeft
+wait:400
+down:ArrowUp
+wait:60
+down:x
+wait:80
+up:x
+up:ArrowUp
+wait:700
+eval:(() => { const L = J.game.level, c = L.room.entities.find((e) => e.kind === 'conduit' || (e.isLock && e.need === 'thunder')); return ['conduit lit', c ? c.lit : 'none', Math.floor(L.player.cx / 16)] })()
+down:ArrowLeft
+wait:1300
+up:ArrowLeft
+wait:300
+eval:(() => { const L = J.game.level, p = L.player; return ['gem 2', L.gemsThisRun.join(''), Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

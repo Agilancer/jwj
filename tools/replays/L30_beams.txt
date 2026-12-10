@@ -1,0 +1,48 @@
+# L30 Mothership Core: the antigrav beams (playtest; reach.js simulates beams, no reachHint).
+# run: node tools/drive.js "level=30&x=64&y=25" out @tools/replays/L30_beams.txt
+# 1) Gem 2, the laser vault: step into the short beam at x 66, ride it up through the ceiling hole,
+#    drift left onto the vault floor, wait for the vault laser (x 62) to switch off, run to the gem (x 59).
+# 2) Then (a debug move, standing in for the walk back) the beam shaft at x 79: ride to the top and
+#    step left onto the alcove's lip (x 77-78, row 8) and walk to gem 1 (x 74); then ride up again and
+#    step right onto catwalk 1 (x 80+, stand 9).
+# expected: "vault floor" at stand 17, gems "010" then "110", "catwalk" at stand 9, state "normal" throughout
+wait:500
+eval:(window.waitFor = (f, label, ms = 6000) => new Promise((res) => { const t0 = performance.now(); const t = setInterval(() => { const p = J.game.level.player; const ok = f(p); if (ok || performance.now() - t0 > ms) { clearInterval(t); res(ok ? label : 'TIMEOUT ' + label + ' at ' + (p.cx / 16).toFixed(1) + ',' + ((p.y + p.h) / 16).toFixed(1)) } }, 5) }), 'waitFor ready')
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 65.8 * 16, 'in beam')
+up:ArrowRight
+eval:waitFor((p) => p.y + p.h <= 16 * 16, 'risen')
+down:ArrowLeft
+wait:250
+up:ArrowLeft
+eval:waitFor((p) => p.onGround, 'landed')
+eval:(() => { const p = J.game.level.player; return ['vault floor', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+eval:new Promise((r) => { const z = J.game.level.room.entities.find((e) => e.kind === 'laser' && Math.floor(e.x / 16) === 62); let was = false; const f = () => { if (was && !z.fire) r('vault laser off'); else { was = was || z.fire; requestAnimationFrame(f); } }; f(); })
+down:ArrowLeft
+wait:700
+up:ArrowLeft
+wait:200
+eval:(() => { const L = J.game.level, p = L.player; return ['gem 2', L.gemsThisRun.join(''), (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot
+eval:(() => { const p = J.game.level.player; p.x = 78 * 16; p.y = 26 * 16 - p.h; p.vx = 0; p.vy = 0; return 'by the shaft' })()
+wait:300
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 79.2 * 16, 'in shaft beam')
+up:ArrowRight
+eval:waitFor((p) => p.y + p.h <= 7.2 * 16, 'at the top')
+down:ArrowLeft
+eval:waitFor((p) => p.onGround, 'landed')
+wait:400
+up:ArrowLeft
+wait:300
+eval:(() => { const L = J.game.level, p = L.player; return ['gem 1', L.gemsThisRun.join(''), (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot
+down:ArrowRight
+eval:waitFor((p) => p.cx >= 79.2 * 16, 'back in the beam')
+up:ArrowRight
+wait:400
+down:ArrowRight
+eval:waitFor((p) => p.onGround && p.cx >= 80.5 * 16, 'on catwalk')
+up:ArrowRight
+wait:200
+eval:(() => { const p = J.game.level.player; return ['catwalk', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state] })()

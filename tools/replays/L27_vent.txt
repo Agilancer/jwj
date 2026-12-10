@@ -1,0 +1,16 @@
+# L27 Comet Canyon: the first updraft vent (reachHint [38,168 -> 33,149]).
+# run: node tools/drive.js "level=27&x=35&y=168" out @tools/replays/L27_vent.txt
+# Walk into the vent: it lifts Jamie off the floor and up past slab 1; steer left onto the slab.
+# expected final eval: Jamie standing on the S2 floor, about [33..35,149,"normal"]
+wait:500
+down:ArrowRight
+wait:250
+up:ArrowRight
+wait:1300
+shot
+down:ArrowLeft
+wait:500
+up:ArrowLeft
+wait:900
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

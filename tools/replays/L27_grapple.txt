@@ -1,0 +1,47 @@
+# L27 Comet Canyon: the left chimney with the Grapple Hook (playtest; reach.js simulates grapple, no reachHint).
+# run: node tools/drive.js "level=27&x=11&y=113&power=grapple" out @tools/replays/L27_grapple.txt
+# Three times: jump, and near the top of the jump hold UP and press B - the hook bites the one-way lip
+# above, reels Jamie up through it and flings him onto it (OW1, OW2, OW3); then a plain jump onto S7.
+# expected: evals show stand rows 99, 86, 72, 65 in turn
+wait:500
+down:z
+wait:600
+down:ArrowUp
+tap:x
+up:ArrowUp
+up:z
+wait:1500
+eval:(() => { const p = J.game.level.player; return ['OW1', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+down:ArrowRight
+wait:330
+up:ArrowRight
+down:z
+wait:600
+down:ArrowUp
+tap:x
+up:ArrowUp
+up:z
+wait:1500
+eval:(() => { const p = J.game.level.player; return ['OW2', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot
+down:ArrowLeft
+wait:250
+down:z
+wait:600
+up:ArrowLeft
+down:ArrowUp
+tap:x
+up:ArrowUp
+up:z
+wait:1500
+eval:(() => { const p = J.game.level.player; return ['OW3', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+down:ArrowLeft
+wait:450
+up:ArrowLeft
+wait:150
+down:z
+wait:700
+up:z
+wait:900
+eval:(() => { const p = J.game.level.player; return ['S7', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

@@ -1,0 +1,14 @@
+# L30 Mothership Core: the exam wall on catwalk 2 (playtest; reach.js simulates blink, no reachHint).
+# run: node tools/drive.js "level=30&x=112&y=9&power=blink" out @tools/replays/L30_exam.txt
+# The 2-thick crystal wall (x 115-116) runs from the ceiling to the bottom of the core: walk up to it
+# and blink (X) through; land on catwalk 2 beyond it.
+# expected: "past wall" at x 118-124, stand row 9, state "normal"
+wait:500
+eval:(window.waitFor = (f, label, ms = 6000) => new Promise((res) => { const t0 = performance.now(); const t = setInterval(() => { const p = J.game.level.player; const ok = f(p); if (ok || performance.now() - t0 > ms) { clearInterval(t); res(ok ? label : 'TIMEOUT ' + label + ' at ' + (p.cx / 16).toFixed(1) + ',' + ((p.y + p.h) / 16).toFixed(1)) } }, 5) }), 'waitFor ready')
+down:ArrowRight
+eval:waitFor((p) => p.x + p.w >= 115 * 16 - 1, 'at wall')
+tap:x
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return ['past wall', (p.cx / 16).toFixed(1), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

@@ -1,0 +1,30 @@
+# L28 Orbital Station, Solar Array wing: the blue bridges (playtest; reach.js simulates switches, no reachHint).
+# run: node tools/drive.js "level=28&room=upper&x=30&y=16" out @tools/replays/L28_bridges.txt
+# Bonk the blue switch at the pit edge: bridge 1 appears. On the island, bonk the second blue switch:
+# bridge 2 appears and bridge 1 drops away behind you (the way back is the teleporter at the far end).
+# expected: evals show the island (x 41-47) and then the far side (x 57+), stand row 16
+wait:500
+down:z
+wait:300
+up:z
+wait:500
+down:ArrowRight
+wait:1700
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return ['island', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+# step back under the switch (x 44) before the bonk
+down:ArrowLeft
+eval:new Promise((res) => { const t = setInterval(() => { const p = J.game.level.player; if (p.cx <= 44.6 * 16) { clearInterval(t); res('under switch') } }, 5) })
+up:ArrowLeft
+wait:400
+down:z
+wait:300
+up:z
+wait:500
+down:ArrowRight
+wait:1500
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return ['far side', Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot

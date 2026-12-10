@@ -1,0 +1,25 @@
+# L26 Moonlit Dunes: the Bowl, Cloud Shoes forced use (playtest; reach.js simulates the cloud, no reachHint).
+# run: node tools/drive.js "level=26&x=122&y=20&power=cloud" out @tools/replays/L26_bowl.txt
+# (the two cloud blocks sit right above the start spot). Run, jump at the rim, cloud at the top
+# of the leap, then jump straight off the cloud and drift onto the far ledge.
+# expected final eval: standing on the far ledge, about [148,13,"normal"]
+wait:500
+down:ArrowRight
+wait:150
+down:z
+wait:950
+up:ArrowRight
+tap:x
+up:z
+wait:60
+shot
+down:z
+down:ArrowRight
+wait:1500
+shot
+up:z
+wait:450
+up:ArrowRight
+wait:600
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor((p.y + p.h - 1) / 16), p.state] })()
+shot
