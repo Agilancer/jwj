@@ -10,7 +10,8 @@
      --power a[,b]  carry one or two abilities in (older first). Any ability name is accepted; the
                     ones that move Jamie or open walls are simulated, a little more cautiously than
                     the game: rocket jetpack umbrella cloud dash drill blink grapple gecko pogo
-                    tiny surf seed hardhat stone bomb hammer
+                    tiny surf seed hardhat stone bomb hammer; cloak thunder gale buddy boomerang
+                    open their locks
      --all-powers   run each level with no ability carried in, then name the abilities that open each
                     gem / secret / door / goal it misses; ends with the "exit with no ability" check
      --no-pickups   ignore abilities found inside the level ('!' and hidden blocks, '$', item:, chest:)
@@ -20,7 +21,10 @@
      --map          print every room with the reached cells marked '*'
      --time         print the run time on stderr (REACH_DEBUG=1 also prints BFS states per pass)
    Rooms with a `rise` flag also get a warning when the route idles for more than about a second
-   below the flood's final line. Unknown spawn kinds are named once on stderr and ignored. */
+   below the flood's final line. Blocks (src/blocks.js) are solid; bridge, bomb, balloon and lift
+   blocks change routes once hit. Ability locks (src/locks.js) are shut until their ability is in
+   hand; gates open with their opener's ability; the grapple swings from hook rings. Unknown spawn
+   kinds are named once on stderr and ignored (see docs/roster/engine.md). */
 const fs = require('fs');
 const path = require('path');
 const SRC = path.join(__dirname, '..', 'src');
@@ -91,13 +95,23 @@ const TS = 16;
 const K = { RUN: 2.35, AIR: 0.13, AIRDEC: 0.045, GUP: 0.264, GDN: 0.45, MAXF: 7, JUMP: 6.0, BONUS: 0.35, CUT: -2.1 };
 // abilities the checker simulates (bit masks); the rest carry no movement
 const MOVERS = ['rocket', 'jetpack', 'umbrella', 'cloud', 'dash', 'drill', 'blink', 'grapple', 'gecko', 'pogo', 'tiny', 'surf', 'seed', 'hardhat', 'stone', 'bomb', 'hammer'];
-const P = {}; MOVERS.forEach((n, i) => { P[n] = 1 << i; });
+// abilities that only open ability locks (src/locks.js); they get bits too, but no movement
+const LOCKERS = ['cloak', 'thunder', 'gale', 'buddy', 'boomerang'];
+const P = {}; MOVERS.concat(LOCKERS).forEach((n, i) => { P[n] = 1 << i; });
+const POUND = P.hardhat | P.stone | P.drill; // what pounds a block from above
+const MOVEM = MOVERS.reduce((m, n) => m | P[n], 0);
+const SIDEHIT = P.hammer | P.dash | P.drill | P.bomb | P.thunder | P.boomerang; // hits a block from beside
 const AIRM = P.rocket | P.jetpack | P.umbrella | P.cloud | P.dash | P.drill | P.blink | P.grapple;
 const BREAKERS = P.drill | P.hammer | P.dash | P.bomb | P.hardhat | P.stone;
 const pmask = (n) => P[n] || 0;
 // tile flags
 const SOL = 1, ONE = 2, SPK = 4, LIQ = 8, LTOP = 16, VINE = 32, SAND = 64, BRK = 128, CRK = 256, CBR = 512, PLAT = 1024,
-  SPR = 2048, FAN = 4096, NOST = 8192, SB = 16384, LOCK = 32768, SWIM = 65536, LOWG = 131072, NOTE = 262144, BOOST = 524288;
+  SPR = 2048, FAN = 4096, NOST = 8192, SB = 16384, LOCK = 32768, SWIM = 65536, LOWG = 131072, NOTE = 262144, BOOST = 524288,
+  ABL = 1 << 20, ROCK = 1 << 21, BWALL = 1 << 22, PEG = 1 << 23, GLASS = 1 << 24, SOIL = 1 << 25; // ABL: flags swap to AF[i] while NEED[i] is held
+const SWING_LEN = 40, SWING_G = 0.32, BAL_DUR = 240; // hook-ring swing, balloon ride (src/abilities.js, src/blocks.js)
+// the 14 lucky-style blocks of src/blocks.js: all solid 16x16
+const BLOCKS = new Set(['clockblock', 'slotblock', 'quakeblock', 'frostblock', 'magnetblock', 'heartblock', 'bridgeblock', 'balloonblock', 'bombblock', 'seerblock', 'pinatablock', 'domino', 'liftblock', 'discoblock']);
+const OPENERS = { conduit: 'thunder', pinwheel: 'gale', plate: 'stone', birdslot: 'buddy', cornerswitch: 'boomerang' }; // gate openers
 const TILE = { '#': SOL, X: SOL, b: SOL | BRK, c: SOL | CBR, '?': SOL, '!': SOL, U: SOL, '=': SOL, x: SOL | CRK, '[': SOL, ']': SOL, I: SOL, '<': SOL, '>': SOL, '^': SOL | SPK, v: SOL, '-': ONE, s: ONE | SAND, '~': LIQ | LTOP, w: LIQ, '|': VINE, ':': VINE };
 const DEFAULT_LEGEND = { o: 'coin', 1: 'gem:0', 2: 'gem:1', 3: 'gem:2', k: 'checkpoint', E: 'goal', S: 'spring', F: 'fan', '+': 'secretzone', T: 'torch', C: 'crystal' };
 const RISE_SWIM = new Set(['water', 'sea', 'swamp', 'choco', 'soda', 'ink', 'coolant', 'mirror', 'mercury']);
@@ -115,7 +129,7 @@ const WAIT = { plat: 60, ride: 90, rope: 40, aim: 96, auto: 16 }; // idle frames
 // ======================= ROOM PREPARATION =======================
 // One level -> rooms with typed-array tile flags, entity tables and the BFS node space.
 function prepare(def, broken, armed) {
-  const L = { rooms: {}, list: [], ents: [], locks: 0, keys: 0, rise: false, pickups: [] };
+  const L = { rooms: {}, list: [], ents: [], locks: 0, keys: 0, rise: false, pickups: [], trigs: [], needs: 0 };
   let base = 0;
   for (const [name, r] of Object.entries(def.rooms)) {
     const rows = r.map, h = rows.length, w = Math.max(...rows.map((s) => s.length));
@@ -127,6 +141,7 @@ function prepare(def, broken, armed) {
       name, w, h, base, legend, rows, def: r, swim: !!swim && liq !== 'lava' && liq !== 'acid', grav, maxF: Math.ceil(240 / Math.min(1, grav)),
       F: new Uint32Array(w * h), SV: new Float32Array(w * h), FV: new Uint8Array(w * h), GK: new Float32Array(w * h).fill(grav),
       SBC: new Uint8Array(w * h), LID: new Uint8Array(w * h), GRP: new Int32Array(w * h).fill(-1), WT: new Uint16Array(w * h), BD: new Int8Array(w * h),
+      NEED: new Uint32Array(w * h), AF: new Uint32Array(w * h), post: [], gates: [], openers: [], rings: [], soils: [],
       groups: [], marks: [], doors: [], ropes: [], barrels: [], bumpers: [], teles: new Map(), acts: new Map(), hints: r.reachHints || [], rise: r.rise || null,
     };
     if (R.rise) L.rise = true;
@@ -139,7 +154,6 @@ function prepare(def, broken, armed) {
       let f = TILE[c] || 0;
       if (c === 'f' && STRICT) f = SOL;
       if (BREAKABLE && (c === 'x' || c === 'b')) f = 0;
-      if (broken.has(R.base + i)) f = ONE; // a broken brick: open, or still a floor for a player who left it
       if ((f & LIQ) && R.swim) f |= SWIM;
       R.F[i] |= f;
       if (c === 'D') dl.push({ x, y });
@@ -158,12 +172,39 @@ function prepare(def, broken, armed) {
       if (item === 'vine' && hc.c !== '$' && !(STRICT && hc.c === 'h')) for (let y = hc.y - 1; y >= 0 && !(R.F[y * w + hc.x] & SOL); y--) R.F[y * w + hc.x] |= VINE;
       if (P[item] && PICK && !(STRICT && hc.c === 'h')) L.pickups.push({ R, x: hc.x, y: hc.y, item, bump: hc.c !== '$' });
     });
+    for (const fn of R.post) fn(); // tiles written by locks (rock, walls, currents) replace the map's
+    // gates open while an opener of theirs (same id, same room) has its ability in hand
+    for (const g of R.gates) {
+      let need = 0; for (const o of R.openers) if (o.id === g.id) need |= P[o.need];
+      if (!need) warnOnce('gate:' + R.name + g.id, `gate '${g.id}' in room ${R.name} has no opener: it stays shut`);
+      L.needs |= need;
+      if (g.lift) { if (need) for (let q = 0; q < g.w; q++) addAct(R, g.x + q, g.y - 1, { lift: g.h, need }); continue; }
+      for (let j = 0; j < g.h && g.y - j >= 0; j++) { const c = (g.y - j) * w + g.x; R.AF[c] = R.F[c]; R.F[c] |= SOL | (need ? ABL : 0); R.NEED[c] = need; }
+    }
+    // blocks that change the room once bumped: bridges, ladders, bombs (chains), balloon rides
+    const mine = L.trigs.filter((t) => t.R === R);
+    for (const t of mine) t.armed = t.armed || armed.has(t.key);
+    for (let more = true; more;) { more = false; for (const t of mine) if (t.armed && t.kind === 'bombblock') for (const u of mine) if (!u.armed && u.kind === 'bombblock' && Math.abs(u.x - t.x) <= 1 && Math.abs(u.y - t.y) <= 1) { u.armed = true; more = true; } }
+    for (const t of mine) {
+      for (let k = 2; k <= 5; k++) { if (t.y + k - 1 >= h || (R.F[(t.y + k - 1) * w + t.x] & SOL)) break; addAct(R, t.x, t.y + k, { trig: t }); } // head bonk
+      addAct(R, t.x, t.y - 1, { trig: t, need: POUND }); // pound from above
+      for (const d of [-1, 1]) addAct(R, t.x + d, t.y, { trig: t, need: SIDEHIT }); // hammer, dash, drill, bomb or a shot from beside
+      if (!t.armed || t.ent) continue;
+      armed.add(t.key);
+      if (t.kind === 'bombblock') { R.F[t.y * w + t.x] = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = t.x + dx, yy = t.y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && (R.F[yy * w + xx] & (BRK | CRK))) R.F[yy * w + xx] = ONE; } }
+      else if (t.dir === 'u') { for (let k = 1; k <= t.len && t.y - k >= 0 && !R.F[(t.y - k) * w + t.x]; k++) R.F[(t.y - k) * w + t.x] |= VINE; }
+      else for (let k = 1; k <= t.len; k++) { const xx = t.x + (t.dir === 'l' ? -k : k); if (xx < 0 || xx >= w || (R.F[t.y * w + xx] & SOL)) break; R.F[t.y * w + xx] |= PLAT; }
+    }
+    for (const c of broken) if (c >= R.base && c < R.base + w * h) R.F[c - R.base] = ONE; // a broken tile: open, or still a floor for a player who left it
+    R.ablMask = 0; for (let i = 0; i < w * h; i++) if (R.F[i] & ABL) R.ablMask |= R.NEED[i];
     // gravity / low-gravity zones scale each cell
     for (let i = 0; i < w * h; i++) if (R.GK[i] !== grav) { R.F[i] |= LOWG; R.lowg = true; }
     R.props = R.barrels.length + R.ropes.length + R.bumpers.length > 0;
     R.swMask = 0; R.lockMask = 0;
     for (let i = 0; i < w * h; i++) { if (R.F[i] & SB) R.swMask |= 1 << (R.SBC[i] & 7); if (R.F[i] & LOCK) R.lockMask |= 1 << R.LID[i]; }
   }
+  // only abilities that move Jamie or open one of this level's locks are worth a BFS state
+  L.pickups = L.pickups.filter((pk) => P[pk.item] & (MOVEM | L.needs));
   // tele pairs, pickups as BFS actions
   for (const R of L.list) for (const list of R.teles.values()) if (list.length > 1) list.forEach((t, i) => addAct(R, t.x, t.y, { tele: list[(i + 1) % list.length] }));
   for (const pk of L.pickups) {
@@ -302,6 +343,46 @@ function addSpec(L, R, x, y, spec) {
       L.ents.push(b); R.barrels.push(b); return;
     }
     case 'bumper': R.bumpers.push({ cx: px + 8, cy: py + 8, pow: num(a[0], 6.2) }); return;
+    // ---- blocks (src/blocks.js): all solid 16x16; bridge, bomb and balloon change routes once hit
+    case 'bridgeblock': case 'bombblock': case 'balloonblock': {
+      const d = String(a[0] || 'r').toLowerCase();
+      R.F[i] |= SOL;
+      L.trigs.push({ R, x, y, kind: k, key: 'T' + R.name + ':' + x + ',' + y, dir: d === 'l' || d === 'u' ? d : 'r', len: Math.max(1, Math.round(num(a[1], 6))), ent: k === 'balloonblock', armed: false });
+      return;
+    }
+    case 'liftblock': R.F[i] |= SOL; addAct(R, x, y - 1, { lift: Math.max(1, Math.round(num(a[0], 4))), need: POUND }); return; // a pound on top rides it up
+    case 'frostblock': warnOnce('frost', "'frostblock' is a plain solid block here (its ice-cube stepping stones are not modelled)"); R.F[i] |= SOL; return;
+    case 'clockblock': case 'slotblock': case 'quakeblock': case 'magnetblock': case 'heartblock': case 'seerblock': case 'pinatablock': case 'domino': case 'discoblock':
+      R.F[i] |= SOL; return;
+    // ---- ability locks (src/locks.js): solid or a hazard until the ability is in hand
+    case 'bigrock': case 'bombwall': case 'glasswall': { // tall ones rise from the spawn tile
+      const big = k === 'bigrock', wT = Math.max(1, num(big ? a[0] : a[1], big ? 3 : 1)), hT = Math.max(1, num(big ? a[1] : a[0], 3));
+      const fl = SOL | (big ? ROCK : k === 'bombwall' ? BWALL : GLASS);
+      R.post.push(() => { for (let j = 0; j < hT && y - j >= 0; j++) for (let q = 0; q < wT && x + q < R.w; q++) R.F[(y - j) * R.w + x + q] = fl; });
+      return;
+    }
+    case 'peg': R.F[i] |= SOL | PEG; return;
+    case 'lasergrid': { // beams hurt unless cloaked
+      const hT = Math.max(2, num(a[0], 3)); L.needs |= P.cloak;
+      R.post.push(() => { for (let j = 0; j < hT && y - j >= 0; j++) { const c = (y - j) * R.w + x; R.AF[c] = R.F[c]; R.F[c] |= SOL | NOST | ABL; R.NEED[c] = P.cloak; } });
+      return;
+    }
+    case 'current': { // a fast stream: no swimming in it, surfing rides it
+      const wT = Math.max(2, num(a[0], 12)), d = Math.max(1, num(a[2], 2));
+      R.post.push(() => { for (let q = 0; q < wT && x + q < R.w; q++) for (let j = 0; j < d && y + j < R.h; j++) R.F[(y + j) * R.w + x + q] = j ? LIQ : LIQ | LTOP; });
+      return;
+    }
+    case 'soil': R.soils.push({ x, y }); return;
+    case 'hookring': { const e = { type: 'ring', R, id: L.ents.length, rx: px + 8, ry: py + 11, wait: 0 }; L.ents.push(e); R.rings.push(e); return; }
+    case 'conduit': R.F[i] |= SOL; R.openers.push({ id: a[0] || 'a', need: OPENERS[k] }); return;
+    case 'pinwheel': case 'plate': case 'birdslot': case 'cornerswitch': R.openers.push({ id: a[0] || 'a', need: OPENERS[k] }); return;
+    case 'gate': { // gate:id:h:u|d|lift:w
+      const mode = a[2] === 'd' || a[2] === 'lift' ? a[2] : 'u', hT = Math.max(1, num(a[1], 3));
+      if (mode !== 'lift') { R.gates.push({ id: a[0] || 'a', x, y, h: hT }); return; }
+      const wT = Math.max(1, num(a[3], 3));
+      for (let q = 0; q < wT; q++) setF(R, x + q, y, PLAT);
+      R.gates.push({ id: a[0] || 'a', x, y, h: hT, w: wT, lift: true }); return;
+    }
     default:
       if (UNMODELLED[k]) { warnOnce('u:' + k, `'${k}' is not simulated (routes through it need reachHints)`); return; }
       if (!KNOWN.has(k)) warnOnce('k:' + k, `unknown spawn kind '${k}' (ignored)`);
@@ -310,15 +391,16 @@ function addSpec(L, R, x, y, spec) {
 
 // ======================= COLLISION =======================
 const NK = 5, STAND = 0, VIN = 1, WALLL = 2, WALLR = 3, CLOUD = 4;
-let CR = null, PWM = 0, TINY = false, SURF = false, PW = 10, PH = 22, CSW = 0, CLK = 0;
+let CR = null, PWM = 0, TINY = false, SURF = false, PW = 10, PH = 22, CSW = 0, CLK = 0, DYN = false; // DYN: a state-dependent cell was read
 function cf(R, tx, ty) {
   if (tx < 0 || tx >= R.w) return ty >= R.h ? 0 : SOL;
   if (ty < 0 || ty >= R.h) return 0;
   const i = ty * R.w + tx; let f = R.F[i];
-  if (f & (SB | LOCK)) {
-    if ((f & SB) && ((CSW >> (R.SBC[i] & 7)) & 1) !== (R.SBC[i] >> 3)) f |= SOL;
-    if ((f & LOCK) && !((CLK >> R.LID[i]) & 1)) f |= SOL;
-  }
+  if (!(f & (ABL | SB | LOCK))) return f;
+  DYN = true;
+  if ((f & ABL) && (PWM & R.NEED[i])) f = R.AF[i];
+  if ((f & SB) && ((CSW >> (R.SBC[i] & 7)) & 1) !== (R.SBC[i] >> 3)) f |= SOL;
+  if ((f & LOCK) && !((CLK >> R.LID[i]) & 1)) f |= SOL;
   return f;
 }
 const solid = (R, tx, ty) => (cf(R, tx, ty) & SOL) !== 0;
@@ -480,8 +562,9 @@ function branchAir(R, x, y, vx, vy, used, acts, depth, atApex) {
   if (a & P.drill) for (const dd of [-1, 1]) for (const d of [dd, 0]) kid({ vy: 0, dir: d, drillT: 13, drillDir: dd, drillAir: true, used: used | P.drill });
   if (a & P.blink) for (const dd of [-1, 1]) { const nx = blinkTo(R, x, y, dd); if (nx !== null) for (const d of [dd, 0]) kid({ x: nx, vx: dd * Math.max(Math.abs(vx), 1.6), vy: Math.min(vy, 0) * 0.5 - 0.6, dir: d, used: used | P.blink }); }
   if ((a & P.grapple) && atApex) for (const fc of [-1, 1]) for (const up of [false, true]) { if (up && fc < 0) continue; grapple(R, x, y, vx, vy, fc, up, false, used | P.grapple, acts, nd); }
+  else if ((a & P.grapple) && R.rings.length) for (const fc of [-1, 1]) { const rg = ringFor(R, x, y, fc); if (rg) emitEnt(rg); }
 }
-// blink: farthest free spot up to 64 px ahead, crossing walls at most 2 tiles thick
+// blink: farthest free spot up to 64 px ahead, crossing walls at most 2 tiles thick (glass any thickness)
 function blinkTo(R, x, y, dir) {
   const W = PW, H = PH, r0 = Math.floor(y / TS), r1 = Math.floor((y + H - 0.01) / TS);
   for (let d = 64; d >= 4; d -= 2) {
@@ -489,7 +572,7 @@ function blinkTo(R, x, y, dir) {
     if (nx < 0 || nx > R.w * TS - W || boxSolid(R, nx, y, W, H)) continue;
     const c0 = Math.floor((dir > 0 ? x + W : nx + W) / TS), c1 = Math.floor((dir > 0 ? nx : x) / TS);
     let ok = true;
-    for (let ty = r0; ty <= r1 && ok; ty++) { let run = 0; for (let tx = c0; tx <= c1; tx++) { if (solid(R, tx, ty)) { if (++run > 2) { ok = false; break; } } else run = 0; } }
+    for (let ty = r0; ty <= r1 && ok; ty++) { let run = 0; for (let tx = c0; tx <= c1; tx++) { const f = cf(R, tx, ty); if ((f & SOL) && !(f & GLASS)) { if (++run > 2) { ok = false; break; } } else run = 0; } }
     if (ok) return nx;
   }
   return null;
@@ -497,6 +580,7 @@ function blinkTo(R, x, y, dir) {
 // grapple: hook flies 45 degrees forward (or straight up) up to 124 px; Jamie reels in, then flings on
 // past the hook or hangs from it and jumps off
 function grapple(R, x, y, vx, vy, face, up, ground, used, acts, depth) {
+  if (R.rings.length) { const rg = ringFor(R, x, y, face); if (rg) { emitEnt(rg); return; } }
   const W = PW, H = PH, hdx = up ? 0 : face * 0.7071, hdy = up ? -1 : -0.7071;
   let len = 0, hx = 0, hy = 0, hooked = false;
   for (let t = 0; t < 14 && !hooked; t++) {
@@ -603,7 +687,10 @@ function expandStand(R, x, y) {
   if (PWM & P.drill) for (const dd of [-1, 1]) sim(R, { x: x * TS + 3, y: py, vx: dd * 4.9, vy: 0, dir: dd, hold: 0, jh: false, drillT: 20, drillDir: dd, used: 0, acts: AIRM, depth: 1 });
   if (PWM & P.blink) for (const dd of [-1, 1]) { const nx = blinkTo(R, x * TS + 3, py, dd); if (nx !== null) sim(R, { x: nx, y: py, vx: dd * 1.6, vy: 0, dir: dd, hold: 0, jh: false, acts: AIRM, depth: 1 }); }
   if (PWM & P.grapple) for (const fc of [-1, 1]) for (const up of [false, true]) grapple(R, x * TS + 3, py, 0, 0, fc, up, true, P.grapple, AIRM, 1);
-  if ((PWM & P.seed) && !TINY) for (let k = 0; k <= 4; k++) { const f = cf(R, x, y - k); if (f & ~VINE) break; seedJump(R, x, y - k); } // a beanstalk at the feet
+  if ((PWM & P.seed) && !TINY) {
+    for (let k = 0; k <= 4; k++) { const f = cf(R, x, y - k); if (f & ~VINE) break; seedJump(R, x, y - k); } // a beanstalk at the feet
+    for (const so of R.soils) if (so.y === y && Math.abs(so.x - x) <= 3) for (let k = 0; k < 10 && !solid(R, so.x, so.y - k); k++) emit(VIN, so.x, so.y - k, R); // soil: a 10-tile stalk
+  }
 }
 function seedJump(R, x, y) { for (const d of [-1, 0, 1]) for (const hold of [999, 8]) sim(R, { x: x * TS + 3, y: (y + 1) * TS - PH, vx: d * 1.5, vy: -K.JUMP * 0.85, dir: d, hold, jh: true, acts: hold > 100 ? AIRM : 0 }); emit(VIN, x, y, R); }
 function expandVine(R, x, y) {
@@ -652,6 +739,22 @@ function expandEnt(e) {
       const vx = hit ? 0 : u[0] * 3.6, vy = hit ? Math.min(0, u[1]) : u[1] < 0 ? u[1] * 4.6 : u[1] * 3;
       for (const d of [-1, 0, 1]) for (const hold of [999, 0]) fly(R, { x, y, vx, vy, dir: d, hold, jh: false, flN: !hit && u[0] ? 30 : 0, flV: vx, acts: hold ? AIRM : 0 });
     }
+  } else if (e.type === 'ring') { // swinging from a hook ring: pump from a dead hang, let go anywhere along the arc
+    let rl = SWING_LEN; while (rl > 16 && boxSolid(R, e.rx - W / 2, e.ry + rl - 4, W, H)) rl -= 4;
+    let a = 0, w = 0, x = e.rx - W / 2, y = e.ry + rl - 4;
+    const done = new Set();
+    for (let t = 1; t <= 600; t++) {
+      const a0 = a;
+      w += -SWING_G / rl * Math.sin(a) + (w >= 0 ? 0.0016 : -0.0016) * Math.cos(a); w *= 0.996; a += w;
+      if (Math.abs(a) > 1.45) { a = Math.sign(a) * 1.45; w *= -0.2; }
+      const tx = e.rx + Math.sin(a) * rl - W / 2, ty = e.ry + Math.cos(a) * rl - 4;
+      if (boxSolid(R, tx, ty, W, H)) { a = a0; w *= -0.3; if (t > 12) emit(STAND, Math.floor((x + W / 2) / TS), Math.floor((y + H - 0.01) / TS), R); continue; }
+      x = tx; y = ty;
+      const v = w * rl, vx = Math.max(-5, Math.min(5, Math.cos(a) * v * 1.1)), vy = Math.min(-Math.sin(a) * v * 1.05 - 2.2, -2.4), key = Math.round(a * 8) * 64 + Math.round(vx * 2);
+      if (done.has(key)) continue;
+      done.add(key);
+      for (const d of [-1, 0, 1]) for (const hold of [999, 8]) fly(R, { x, y, vx, vy, dir: d, hold, jh: true, flN: Math.abs(vx) > K.RUN ? 40 : 0, flV: vx, acts: hold > 100 ? AIRM : 0 });
+    }
   } else if (e.type === 'rope') {
     const gmin = Math.min(24, e.len - 4), gmax = e.len - 3;
     for (let gr = gmin; ; gr = Math.min(gmax, gr + 16)) {
@@ -694,7 +797,41 @@ function actions(R, x, y, kind) {
     } else if (a.key && !(s.keys & a.key)) pushNode(stateId(s.p0, s.p1, s.sw, s.keys | a.key, s.locks), node, 0);
     else if (a.lock && !(s.locks & a.lock) && popc(s.keys) > popc(s.locks)) pushNode(stateId(s.p0, s.p1, s.sw, s.keys, s.locks | a.lock), node, 0);
     else if (a.sw && kind === STAND) pushNode(stateId(s.p0, s.p1, s.sw ^ a.sw, s.keys, s.locks), node, 0);
+    else if (a.trig) {
+      if (a.need && !(PWM & a.need)) continue;
+      if (a.trig.ent) { if (kind === STAND) balloonRide(R, x, y); } else if (kind === STAND || kind === VIN) a.trig.armed = true; // bridges and bombs: the next pass rebuilds the room
+    } else if (a.lift && kind === STAND && (PWM & a.need)) liftRide(R, x, y, a.lift);
   }
+}
+// a lift (lift block, gate lift) carries Jamie up to n tiles, stopping under a ceiling
+function liftRide(R, x, y, n) {
+  for (let k = 1; k <= n; k++) { const yy = y - k; if (yy < 0 || solid(R, x, yy) || (!TINY && solid(R, x, yy - 1))) break; pushNode(CSID, (R.base + yy * R.w + x) * NK + STAND, k * 8); }
+}
+// a balloon block's bunch lifts Jamie from where he stands: ~4 s floating up, steering; JUMP lets go
+function balloonRide(R, cx, cy) {
+  const W = PW, H = PH;
+  for (const d of [-1, 0, 1]) {
+    let x = cx * TS + 3, y = (cy + 1) * TS - H, vx = 0, vy = -1.2;
+    for (let t = 1; t <= BAL_DUR; t++) {
+      vx = approach(vx, d * 1.4, 0.1); vy = approach(vy, t > BAL_DUR - 30 ? 0.6 : -0.75, 0.09);
+      x += vx; if (boxSolid(R, x, y, W, H)) { x -= vx; vx = 0; }
+      y += vy; if (boxSolid(R, x, y, W, H)) { y -= vy; vy = vy < 0 ? 0.6 : -0.5; }
+      if (t % 20 === 0) for (const d2 of [-1, 0, 1]) for (const hold of [999, 8]) sim(R, { x, y, vx, vy: -4.4, dir: d2, hold, jh: true, acts: hold > 100 ? AIRM : 0 });
+    }
+    for (const d2 of [-1, 0, 1]) sim(R, { x, y, vx, vy, dir: d2, hold: 0, jh: false, acts: AIRM });
+  }
+}
+// the hook ring the grapple aims at instead (src/locks.js ringFor): nearest one above, ahead, in sight
+function ringFor(R, x, y, face) {
+  const hx = x + PW / 2 + face * 4, hy = y + 4; let best = null, bd = 124;
+  for (const e of R.rings) {
+    const dx = e.rx - hx, dy = e.ry - hy, d = Math.hypot(dx, dy);
+    if (d > bd || dy > -6 || dx * face < -24) continue;
+    let clear = true; const n = Math.ceil(d / 4);
+    for (let i = 1; i < n && clear; i++) if (solid(R, Math.floor((hx + dx * i / n) / TS), Math.floor((hy + dy * i / n) / TS))) clear = false;
+    if (clear) { bd = d; best = e; }
+  }
+  return best;
 }
 // a block's item pops out once Jamie bumps it: every state already standing beside its top takes it now
 function armNow(pk) {
@@ -726,13 +863,15 @@ function bfs(def, carry, broken, armed) {
     const ent = cell >= LV.ENTBASE ? LV.ents[cell - LV.ENTBASE] : null;
     const R = CR = ent ? ent.R : LV.list[LV.roomOf[cell]], li = cell - R.base, x = li % R.w, y = (li - x) / R.w;
     if (!ent) actions(R, x, y, kind);
-    const sl = ':' + (CSW & R.swMask) + ':' + (CLK & R.lockMask), key = node + ':' + (PWM & PHYS) + sl, rec = cache.get(key);
-    if (rec) for (let j = 0; j < rec.length; j += 2) pushNode(sid, rec[j], rec[j + 1]);
-    else { REC = []; MODE = 0; expand(ent, R, x, y, kind); cache.set(key, REC); REC = null; }
-    if (PWM & (AIRM | GROUNDM)) {
-      const k1 = node + ':' + PWM + sl + ':1', r1 = cache.get(k1);
-      if (r1) for (let j = 0; j < r1.length; j += 2) pushNode(sid, r1[j], r1[j + 1]);
-      else { REC = []; MODE = 1; expand(ent, R, x, y, kind); MODE = 0; cache.set(k1, REC); REC = null; }
+    // an expansion that never read a switch block, key lock or ability lock is shared by every state
+    // with the same physics; one that did is keyed by the switch / key / ability bits too
+    const sl = ':' + (CSW & R.swMask) + ':' + (CLK & R.lockMask) + ':' + (PWM & R.ablMask);
+    for (let mode = 0; mode < 2; mode++) {
+      if (mode && !(PWM & (AIRM | GROUNDM))) break;
+      const base = node + ':' + (PWM & (mode ? AIRM | GROUNDM | PHYS : PHYS)) + ':' + mode, rec = cache.get(base + ':*') || cache.get(base + sl);
+      if (rec) { for (let j = 0; j < rec.length; j += 2) pushNode(sid, rec[j], rec[j + 1]); continue; }
+      REC = []; MODE = mode; DYN = false; expand(ent, R, x, y, kind); MODE = 0;
+      cache.set(base + (DYN ? sl : ':*'), REC); REC = null;
     }
   }
   return LV;
@@ -761,14 +900,14 @@ function breakables(L, broken) {
       for (const d of [-1, 1]) {
         // a wall face opens only where every tile in Jamie's rows breaks (or is already open)
         const opens = (tx, mask) => rows.every((r) => !solid(R, tx, r) || (cf(R, tx, r) & mask));
-        const mk = (m & (P.drill | P.hammer | P.bomb)) ? BRK | CRK : (m & P.dash) ? CRK : 0;
+        const mk = ((m & (P.drill | P.hammer | P.bomb)) ? BRK | CRK : (m & P.dash) ? CRK : 0) | (m & P.drill ? ROCK : 0) | (m & P.hammer ? PEG : 0) | (m & P.bomb ? BWALL : 0);
         if (!mk) continue;
         for (let k = 1; k <= 10 && opens(x + d * k, mk); k++) for (const r of rows) brk(x + d * k, r, mk);
       }
       if (kind !== STAND) continue;
       if (m & P.hardhat) { for (let k = TINY ? 1 : 2; k <= 5; k++) { if (solid(R, x, y - k)) { if (cf(R, x, y - k) & BRK) run(0, -1, BRK); break; } } run(0, 1, BRK | CRK | CBR); }
-      if (m & (P.stone | P.drill)) run(0, 1, BRK | CRK);
-      if (m & P.bomb) for (const bx of [x, x - 2, x + 2]) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx * TS, dy * TS + 4) <= 38) brk(bx + dx, y + dy, BRK | CRK);
+      if (m & (P.stone | P.drill)) run(0, 1, BRK | CRK | (m & P.drill ? ROCK : 0));
+      if (m & P.bomb) for (const bx of [x, x - 2, x + 2]) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx * TS, dy * TS + 4) <= 38) brk(bx + dx, y + dy, BRK | CRK | BWALL);
     }
   }
   return add;
@@ -789,11 +928,12 @@ function analyse(li, carry, quiet, pick = PICKUPS) {
   for (let it = 0; it < 12; it++) {
     L = bfs(def, carry, broken, armed);
     if (!L) return null;
-    const nb = breakables(L, broken), na = armPickups(L);
+    const nb = breakables(L, broken), na = armPickups(L) + L.trigs.filter((t) => t.armed && !armed.has(t.key)).length;
     if (process.env.REACH_DEBUG) console.error(`L${li} it${it} states=${STATES.map((q) => q.p0 + '/' + q.p1 + (q.sw ? ' sw' + q.sw : '') + (q.keys ? ' k' + q.keys : '')).join(' ')} q=${Q.length} broke=${nb.length} armed=${na}`);
     if (!nb.length && !na) break;
     for (const c of nb) broken.add(c);
     for (const pk of L.pickups) if (pk.armed) armed.add(pk.key);
+    for (const t of L.trigs) if (t.armed) armed.add(t.key);
   }
   return report(li, def, L, carry, quiet);
 }
@@ -833,7 +973,7 @@ function report(li, def, L, carry, quiet) {
       for (let y = 0; y < R.h; y++) { let s = ''; for (let x = 0; x < R.w; x++) s += at(R, x, y) ? '*' : R.rows[y][x] || '.'; console.log('   ' + s); }
     }
   }
-  return { ok, head, out, marks };
+  return { ok, head, out, marks, needs: L.needs };
 }
 // rising rooms: idle time the found route spends below the flood's final line
 function riseWait(L, R) {
@@ -878,7 +1018,7 @@ for (const li of levels) {
   all = real.ok && all;
   if (!real.ok) exitFails.push(`L${li}`);
   const need = new Map(bare.marks.filter((m) => !m.reached).map((m) => [m.id, []]));
-  if (need.size) for (const ab of MOVERS) {
+  if (need.size) for (const ab of MOVERS.concat(LOCKERS.filter((n) => real.needs & P[n]))) {
     const r = analyse(li, [ab], true, false); if (!r) continue;
     for (const m of r.marks) if (need.has(m.id) && m.reached) need.get(m.id).push(ab);
   }
