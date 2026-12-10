@@ -429,95 +429,164 @@
       rooms: { main, vault, shaft },
     });
   })();
-
   // ============================================================
-  // LEVEL 14 - THUNDER FALLS: blasted up cliffs and across the falls by barrel cannons.
-  // Debuts: puffseed, the Seed Pouch. Block: liftblock (Hard Hat pound ride). Rooms are 20 tall:
-  // the ground surface is row 17 (Jamie stands on row 16), cliffs rise to rows 8-10.
+  // LEVEL 14 - THUNDER FALLS: climb the cliffs beside the falls, blasted upward by barrel cannons.
+  // Debuts: puffseed, the Seed Pouch. Blocks: liftblock, clockblock, domino.
+  // One tall room (64 rows): the start pool is at the bottom left (Jamie stands on row 59) and the
+  // summit bell at the top right (row 9). At the basin the route forks: a barrel salvo up the open
+  // falls (fast) or the back cave inside the crest (Hard Hat, the soil pocket with gem 2 and the lift
+  // to the grotto bonus room with gem 3). Both meet on the crest for the Thunder Run.
   // ============================================================
   (() => {
-    const W = 196, G = 17;
-    const m = new R(W, 20, { theme: 'falls' });
-    m.ground(0, W - 1, G);
+    const W = 222, H = 64;
+    const m = new R(W, H, { theme: 'falls' });
+    const cliff = (x0, x1, top) => m.fill(x0, top, x1, H - 1, '#');
+    // ---- terrain: terraces up the falls ----
+    cliff(0, 25, 60);                 // T0: the start pool shore (stand 59)
+    cliff(26, 46, 52);                // T1 (stand 51)
+    m.liquid(47, 58, 53);             // the plunge river under the first falls
+    cliff(59, 69, 52);                // T1b
+    cliff(70, 96, 44);                // T2: the undercliff floor (stand 43)
+    m.fill(81, 32, 96, 35, '#');      // the slab over the seed cave (its top is T3's floor)
+    m.fill(81, 0, 84, 31, '#');       // the great cliff: from the slab up to the sky, so T3 is only reached from below
+    cliff(97, 113, 32);               // T3: the vista (stand 31)
+    cliff(114, 127, 36);              // the basin (stand 35): the fork
+    cliff(128, 161, 13);              // the crest (stand 12)
+    m.fill(122, 13, 127, 13, '#');    // the crest lip over the basin
+    m.liquid(162, 194, 15);           // the Thunder Falls chasm
+    cliff(195, 221, 10);              // the summit (stand 9)
+    m.fill(160, 0, 211, 4, '#');      // the brow: a rock ceiling over the Thunder Run (no flying over it)
 
-    // ---- [A] the pool shore: the puffseed debut (a free bounce to a coin ledge) ----
-    m.set(3, 16, '@');
-    m.e(11, 16, 'puffseed:5');
-    m.str(13, 10, '----'); m.coins(13, 9, 4);
-    m.coinCol(11, 11, 3);
-    m.str(18, 13, '?c?');
+    // ---- [A] the start pool: the puffseed debut (one springy bounce up to a coin ledge) ----
+    m.set(3, 59, '@');
+    m.e(11, 59, 'puffseed:5');
+    m.str(13, 53, '----'); m.coins(13, 52, 4);
+    m.coinCol(11, 54, 3);
+    m.str(18, 56, '?c?');
 
-    // ---- [B] the first cannon: a hold barrel blasts Jamie up an 8-tile cliff ----
-    m.fill(26, 9, 38, 19, '#');
-    m.e(24, 16, 'barrel:u:hold:7');
-    m.coinCol(24, 10, 5);
-    m.coins(28, 8, 9);
+    // ---- [B] the first cannon: a hold barrel blasts Jamie up the 8-row cliff ----
+    m.e(25, 59, 'barrel:u:hold:7');
+    m.coinCol(25, 53, 5);
+    m.coins(28, 51, 6);
+    m.e(37, 47, 'gull');
 
     // ---- [C] the first falls: an aiming barrel sweeps right / up-right over the plunge river.
-    // Right crosses; up-right lands on the spray ledge with gem 1. Either way Jamie gets over. ----
-    river(m, 45, 57, 18);
-    m.e(49, 3, 'waterfall:15:4');
-    m.e(44, 15, 'barrel:r:aim:13:ur');
-    m.coins(46, 15, 11);
-    m.str(52, 9, '-----'); m.set(54, 8, '1'); m.set(55, 8, '+'); m.coins(52, 8, 2);
+    // Right crosses; up-right lands on the spray ledge with gem 1 (secret). ----
+    m.e(50, 0, 'waterfall:53:4');
+    m.e(45, 50, 'barrel:r:aim:13:ur');
+    m.coins(48, 50, 9);
+    m.str(52, 44, '-------'); m.set(54, 43, '1'); m.set(56, 43, '+'); m.coins(52, 43, 2);
+    m.e(64, 46, 'gull');
+    m.coins(60, 51, 3);
 
-    // ---- [D] a gull over the meadow, then a geyser up the second cliff ----
-    m.e(64, 9, 'gull');
-    m.coins(60, 13, 3);
-    m.fill(74, 9, 81, 19, '#');
-    m.e(72, 16, 'geyser:5:150:0');
-    m.coins(75, 8, 6);
-    m.e(78, 6, 'bee:h:2');
+    // ---- [D] a geyser up to the porch under the great cliff, CP1 and the Seed Pouch debut ----
+    m.e(68, 51, 'geyser:5:150:0');
+    m.coinCol(68, 45, 5);
+    m.set(71, 43, 'k');
+    m.str(73, 40, '?'); m.lucky(74, 40, 'seed'); m.str(75, 40, '?');
+    m.e(76, 43, 'signpost:B_PLANTS_A_BEANSTALK|HOLD_UP_TO_CLIMB_IT');
+    // safe first use: a plain 5-tile stalk up to a coin shelf on the cliff foot
+    m.str(78, 39, '---'); m.coins(78, 38, 3);
+    // forced use: the seed cave. A soil patch under the one hole in the slab; its 10-tile stalk
+    // grows up through the hole to T3 (rows 31-35). The cave is 8 rows tall and the hole's lips
+    // hang to row 36 (no jump gets a head into it), the hole is 7-8 tiles from the cave mouth and
+    // the back wall (no wall-kick reaches it), the lips stop anything sliding along the ceiling
+    // into it, and the great cliff closes T3 off up to the sky.
+    m.e(88, 43, 'soil');
+    m.fill(88, 32, 88, 35, '.'); m.set(87, 36, '#'); m.set(89, 36, '#'); // the hole, with a lip each side
+    m.coinCol(88, 35, 6);
+    m.e(100, 0, 'waterfall:32:3');
 
-    // ---- [E] CP1 and the Seed Pouch debut ----
-    m.set(84, 16, 'k');
-    m.str(87, 13, '?'); m.lucky(88, 13, 'seed'); m.str(89, 13, '?');
-    m.e(91, 16, 'signpost:B_PLANTS_A_BEANSTALK|HOLD_UP_TO_CLIMB_IT');
-    // secret only the seed opens: a soil patch in a trench under the overhang; its tall stalk
-    // climbs the chimney to the nook with gem 2 (a plain 5-tile stalk stops under the rock)
-    m.fill(95, 0, 100, 13, '#');
-    m.fill(97, 4, 97, 13, '.'); m.fill(98, 4, 99, 6, '.');
-    m.fill(96, 17, 98, 18, '.');
-    m.e(97, 18, 'soil');
-    m.set(99, 6, '2'); m.set(98, 6, '+');
-    // forced use: the third cliff is 7 tiles tall; plant at its foot and climb
-    m.fill(104, 10, 118, 19, '#');
-    m.coinCol(103, 9, 3);
-    m.coins(106, 9, 6);
+    // ---- [E] the vista: two puffseeds lift Jamie to a coin perch ----
+    m.e(101, 31, 'puffseed:6');
+    m.e(108, 31, 'puffseed:6:1.5');
+    m.str(103, 24, '----'); m.coins(103, 23, 4);
+    m.coinCol(101, 27, 3); m.coinCol(108, 27, 3);
 
-    // ---- [F] the log run: logs on the lip of the big falls tip over half a second after you land ----
-    river(m, 119, 132, 18);
-    m.e(125, 3, 'waterfall:15:3');
-    for (const x of [121, 125, 129]) { m.e(x, 10, 'plat:fall::2:::log'); m.coins(x, 8, 2); }
-    m.e(127, 6, 'bee:v:2');
-    m.fill(133, 10, 141, 19, '#');
-    m.coins(134, 9, 4);
+    // ---- [F] the basin and the fork (CP2) ----
+    m.set(114, 35, 'k');
+    // route A (open falls): a hold cannon, an aiming cannon (right: the ledge behind the Great
+    // Falls; up-right: the last cannon), then 10 tiles up past a bee to the crest lip
+    m.e(122, 14, 'waterfall:22:5');
+    m.e(117, 35, 'barrel:u:hold:8');
+    m.e(117, 27, 'barrel:u:aim:6:r');
+    m.e(121, 23, 'barrel:u:hold:10');
+    m.e(121, 18, 'bee:h:2');
+    m.str(122, 29, '------'); m.coins(123, 28, 4);
+    m.coinCol(121, 15, 3);
+    // route B (the back cave): carved into the crest, entered by a low tunnel from the basin
+    m.fill(128, 33, 131, 35, ',');                    // tunnel
+    m.fill(132, 16, 151, 35, ',');                    // the cave
+    m.fill(152, 33, 157, 35, ',');                    // the lift passage
+    m.fill(154, 23, 157, 32, ',');                    // the lift shaft
+    m.fill(158, 23, 160, 25, ',');                    // the grotto alcove
+    m.fill(129, 20, 135, 25, '#'); m.fill(130, 21, 134, 24, ','); m.set(133, 25, ','); // the soil pocket (open only below)
+    m.coins(128, 34, 3);
+    m.str(134, 32, '?'); m.lucky(135, 32, 'hardhat'); m.str(136, 32, '?');
+    // secret only the seed opens: a soil patch under the pocket's hole (gem 2)
+    m.e(133, 35, 'soil');
+    m.set(131, 24, '2'); m.set(132, 24, '+'); m.coinCol(133, 27, 5);
+    // the climb: ledges up to a vine that pokes out on the crest
+    m.str(140, 33, '------');
+    m.fill(146, 29, 151, 29, '#');
+    m.e(150, 30, 'cocomonk');
+    m.str(136, 26, '------'); m.coins(137, 25, 3);
+    m.str(145, 22, '------');
+    m.e(147, 16, 'fuzzpede');
+    m.str(137, 19, '-----');
+    m.col(140, 13, '||||||');
+    // the lift: pound it (Hard Hat) to ride up the shaft to the grotto door (secret, gem 3)
+    m.e(153, 35, 'signpost:STAND_ON_THE_LIFT|DOWN+B_IN_AIR_POUNDS');
+    m.e(155, 35, 'liftblock:9');
+    m.door(159, 25, { to: 'grotto', door: 0, secret: true });
+    m.coins(156, 24, 2);
 
-    // ---- [G] CP2, the Hard Hat and the lift block: pound it to ride up to gem 3 ----
-    m.set(143, 16, 'k');
-    m.str(145, 13, '?'); m.lucky(146, 13, 'hardhat'); m.str(147, 13, '?');
-    m.e(150, 16, 'signpost:STAND_ON_THE_LIFT|DOWN+B_IN_AIR_POUNDS');
-    m.e(153, 16, 'liftblock:8');
-    m.fill(154, 0, 160, 4, '#'); m.fill(160, 5, 160, 6, '#'); m.fill(155, 7, 159, 7, '#'); // a cave mouth in the cliff, open to the lift only
-    m.set(157, 6, '3'); m.set(156, 6, '+'); m.coins(158, 6, 2);
-    m.e(162, 9, 'owl');
+    // ---- [G] the crest: CP3, a clock block, an owl ----
+    m.door(148, 12, { hidden: true });               // where the grotto lets Jamie out
+    m.str(132, 9, '--'); m.e(133, 8, 'owl');
+    m.set(154, 12, 'k');
+    m.e(157, 9, 'clockblock:10');
+    m.coins(143, 12, 3);
 
-    // ---- [H] a cocomonk under the overhang ----
-    m.fill(166, 7, 172, 9, '#');
-    m.e(169, 10, 'cocomonk');
-    m.coins(164, 13, 3);
+    // ---- [H] SET PIECE: the Thunder Run - four cannons across the chasm under the brow ----
+    m.e(161, 12, 'barrel:r:hold:6');
+    m.e(167, 12, 'barrel:r:aim:9:u');                 // right: on; up-right: the brow ledge (1UP, secret)
+    m.str(171, 8, '-----'); m.placed(173, 7, '1up'); m.set(174, 7, '+');
+    m.e(176, 12, 'barrel:ur:hold:5');
+    m.e(182, 10, 'plat:fall::2:::log');               // a log on the falls' lip: it tips half a second after you land
+    m.e(185, 6, 'bee:v:2');
+    m.e(187, 8, 'barrel:r:hold:7');
+    m.e(165, 5, 'waterfall:10:3');
+    m.e(190, 5, 'waterfall:10:5');
+    m.coins(162, 12, 4); m.coins(168, 12, 7); m.coins(188, 8, 6);
 
-    // ---- [I] FINALE: the cannon salvo up the summit cliff to the bell ----
-    m.e(174, 16, 'barrel:u:auto:5');
-    m.e(174, 11, 'barrel:u:hold:4');
-    m.fill(177, 8, W - 1, 19, '#');
-    m.coins(179, 7, 5);
-    m.set(190, 7, 'E');
-    const main = m.room();
+    // ---- [I] the summit: a domino run, then the bell ----
+    for (let x = 200; x <= 208; x += 2) m.e(x, 6, 'domino:a');
+    m.e(210, 6, 'domino:a:1up');
+    m.coins(199, 9, 3);
+    m.set(217, 9, 'E');
+    const main = m.room({ bgRects: [[128, 16, 160, 35], [140, 13, 140, 15]] }); // the back cave's rock wall shows behind its ledges, coins and vine
+
+    // ---- bonus: the grotto behind the falls - a barrel-aim puzzle ----
+    // G1 (aim up / up-right / right): up -> G2 (aim right / down-right): right -> G4 (aim right /
+    // up-right): right -> the gem shelf and the way out. G1 up-right -> G3 -> the 1UP chest ledge.
+    const g = new R(34, 18, { theme: 'falls', indoor: true, bgwall: 'all', music: 'wilds' });
+    g.fill(0, 0, 33, 1, '#'); g.ground(0, 33, 15); g.fill(0, 0, 0, 17, '#'); g.fill(33, 0, 33, 17, '#');
+    g.e(21, 2, 'waterfall:13:4');
+    g.door(3, 14, { to: 'main', door: 1 });
+    g.e(6, 14, 'barrel:u:aim:8:r');
+    g.e(6, 6, 'barrel:r:aim:7:dr');
+    g.e(11, 9, 'barrel:r:hold:6');
+    g.fill(17, 11, 21, 11, 'X'); g.e(19, 10, 'chest:1up'); g.coins(17, 10, 2);
+    g.e(13, 6, 'barrel:r:aim:10:ur');
+    g.fill(25, 8, 32, 8, 'X'); g.set(27, 7, '3'); g.coins(25, 7, 2);
+    g.door(30, 7, { to: 'main', door: 0 });
+    g.coins(8, 6, 4); g.coins(15, 6, 6); g.coins(9, 14, 8);
+    const grotto = g.room();
 
     J.addLevel(14, {
-      name: 'Thunder Falls', short: '14 THUNDER FALLS', theme: 'falls', music: 'wilds', tagline: 'RIDE THE BARREL CANNONS!', secrets: 3, par: 200,
-      rooms: { main },
+      name: 'Thunder Falls', short: '14 THUNDER FALLS', theme: 'falls', music: 'wilds', tagline: 'RIDE THE BARREL CANNONS!', secrets: 4, par: 260,
+      rooms: { main, grotto },
     });
   })();
   // ============================================================
