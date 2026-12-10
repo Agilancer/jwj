@@ -95,6 +95,9 @@
       this.sprites = J.tiles.getSprites(this.theme);
       this.entities = [];
       this.pxW = this.w * TS; this.pxH = this.h * TS;
+      // open-sky rooms let the camera rise a little above row 0, so the top rows never hide under the HUD
+      let open = 0; for (let x = 0; x < this.w; x++) if (this.tiles[x] === T.EMPTY || this.tiles[x] === T.VINE || this.tiles[x] === T.ONEWAY) open++;
+      this.headroom = def.headroom !== undefined ? def.headroom : !def.indoor && !this.dark && open >= this.w * 0.8 ? 28 : 0;
     }
     idx(x, y) { return y * this.w + x; }
     tileAt(x, y) {
@@ -208,7 +211,7 @@
       this.y = this.clampY(level, level.lockY !== undefined ? level.lockY : this.groundY - J.view.h * this.fr);
     }
     clampX(level, x) { const W = level.room.pxW; if (W <= J.view.w) return Math.round((W - J.view.w) / 2); return J.clamp(x, 0, W - J.view.w); }
-    clampY(level, y) { return J.clamp(y, Math.min(0, level.room.pxH - J.view.h), Math.max(0, level.room.pxH - J.view.h)); }
+    clampY(level, y) { const r = level.room; return J.clamp(y, Math.min(-(r.headroom || 0), r.pxH - J.view.h), Math.max(0, r.pxH - J.view.h)); }
     update(level, p) {
       const vw = J.view.w, vh = J.view.h;
       // dual forward focus: flip look-ahead only after moving clearly in the new direction
@@ -730,8 +733,10 @@
     water: ['#1e5ab0', '#2e7ad0', '#5ab0f0', '#c8f0ff'], sea: ['#1a4a9a', '#2a74c8', '#52a8ec', '#d0f4ff'],
     lava: ['#8a1408', '#d0380e', '#ff7a1e', '#ffd860'], swamp: ['#1e3a22', '#2e5a2e', '#4a8a3a', '#a0d070'], acid: ['#2a6a12', '#4aa01e', '#8ad83a', '#e0ff8a'],
     choco: ['#3a1c10', '#5e3018', '#8a5028', '#f0dcb0'], poison: ['#2e1048', '#5a1e8a', '#9a4ad8', '#e8b0ff'], ink: ['#08060e', '#16102a', '#3a2a6a', '#8a6ae0'],
+    soda: ['#a02a6a', '#d04a90', '#ff8ac0', '#ffe0f0'], mercury: ['#3a3a58', '#6a6a8e', '#a8a8c8', '#f0f0ff'], plasma: ['#0a2a6a', '#1a5ac0', '#30d0f0', '#d0ffff'],
+    coolant: ['#0a4a5a', '#128a8a', '#28c0b8', '#c0fff0'], nebula: ['#3a0a5a', '#7a1ea0', '#c040d0', '#ffb0f0'], mirror: ['#2a1a6a', '#5a44c0', '#9a8af0', '#f4ecff'],
   };
-  const LIQ_GLOW = { lava: '#ff5a10', acid: '#6ad020', poison: '#8a30d0' };
+  const LIQ_GLOW = { lava: '#ff5a10', acid: '#6ad020', poison: '#8a30d0', plasma: '#30d0f0', nebula: '#c040d0', coolant: '#28c0b8' };
   J.LIQ = LIQ;
   // which liquid a room holds: the room's own, else the theme's wish, else the theme's default
   J.liquidOf = (room) => {
@@ -1146,6 +1151,31 @@
       }
     }
     // ----- drawing -----
+    // bottomless pits read as deadly: a dark band fades in over the last tiles of every open column
+    drawPitShade(ctx, room, cx, cy) {
+      if (!room.pits) {
+        room.pits = [];
+        const y = room.h - 1;
+        for (let x = 0; x < room.w; x++) {
+          if (room.tiles[y * room.w + x] !== T.EMPTY) continue;
+          const last = room.pits[room.pits.length - 1];
+          if (last && last[1] === x - 1) last[1] = x; else room.pits.push([x, x]);
+        }
+      }
+      const by = Math.min(room.pxH - cy, J.view.h); // the camera may stop a row short of the floor: fade to the visible edge
+      if (!room.pits.length || by < 0 || by - 64 > J.view.h) return;
+      for (const [x0, x1] of room.pits) {
+        const X = x0 * TS - cx, W = (x1 - x0 + 1) * TS;
+        if (X + W < 0 || X > J.view.w) continue;
+        ctx.fillStyle = '#06030c';
+        // an 8-step fade to near-black (pixel-art friendly)
+        for (let k = 0; k < 8; k++) {
+          const top = by - 64 + k * 8;
+          ctx.globalAlpha = 0.08 + k * 0.105; ctx.fillRect(X, top, W, 8);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
     draw(ctx) {
       const room = this.room, cam = this.cam;
       const cx = cam.ix, cy = cam.iy;
@@ -1160,6 +1190,7 @@
       ctx.drawImage(room.backCanvas, cx, cy, J.view.w, J.view.h, 0, 0, J.view.w, J.view.h);
       // entities behind terrain (vines, doors, decor)
       for (const e of room.entities) if (e.layer === 'back' && !e.dead) e.draw(ctx, cx, cy);
+      this.drawPitShade(ctx, room, cx, cy);
       ctx.drawImage(room.terrainCanvas, cx, cy, J.view.w, J.view.h, 0, 0, J.view.w, J.view.h);
       // dynamic tiles
       const x0 = Math.max(0, Math.floor(cx / TS)), x1 = Math.min(room.w - 1, Math.floor((cx + J.view.w) / TS));
