@@ -66,3 +66,15 @@ and `?scene=map`. `&power2=<ability>` fills the second slot, `&unlock=45` opens 
 and `&spawn=penguin,yeti,shade` (with `&gap=<tiles>`) drops those enemies just ahead of Jamie;
 `?arena=<boss kind>` (e.g. `velscour`) fights that boss in its arena room.
 `node tools/drive.js` plays the game headless with scripted keys and saves screenshots.
+
+## Engine flags
+
+Two opt-in room flags (details and sample rooms in `docs/roster/engine.md`):
+- `autoscroll: { speed, dir: 'right' | 'up', start, stop, hold }`: the screen moves on its own;
+  its trailing edge pushes Jamie and crushes him against walls. Demo: `?demo=autoscroll` (`&dir=up`).
+- `rise: { liquid, speed, from, to, delay, pauses: [[row, frames]] }`: the liquid climbs from row
+  `from` to row `to`; lava kills, water lets Jamie swim. Demo: `?demo=rise` (`&liquid=water`).
+
+`node tools/reach.js` also takes `--power a[,b]` (carry any one or two abilities in),
+`--all-powers` (which ability each missed gem/secret/door needs, plus the no-ability exit check)
+and `--no-pickups`; props are simulated, so most routes need no `reachHints`.
