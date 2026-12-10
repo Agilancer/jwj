@@ -180,4 +180,126 @@
       rooms: { main, hollow },
     });
   })();
+
+  // ============================================================
+  // LEVEL 12 - MURKMIRE SWAMP: in the murk everything that holds you sinks, so keep moving.
+  // Debuts: bogglob, shellback (the turtle ferry), the Surf Board (the board is the one thing that never sinks).
+  // ============================================================
+  (() => {
+    const W = 264;
+    const m = new R(W, 17, { ambient: ['fog', 'fireflies'] });
+    m.ground(0, W - 1);
+    // a bog: bottomless murk, brim-full so it reads from anywhere on screen
+    const bog = (x0, x1) => { m.pit(x0, x1); m.liquid(x0, x1, 14); };
+    // ---- bogs first (pit() clears whole columns) ----
+    m.fill(14, 14, 20, 15, '.');                  // [B] a dry ditch under the first logs
+    bog(31, 42);                                  // [C] the log raft
+    m.liquid(61, 64, 14); m.fill(61, 16, 64, 16, '#'); // [E] the bubble pool (it has a floor for the vent)
+    bog(88, 111);                                 // [G] the sinking lifts
+    bog(144, 149);                                // [I] falling planks
+    bog(156, 189);                                // [K] SET PIECE: the turtle ferry
+    bog(210, 213);                                // [M] the first surf (also a plain jump)
+    bog(216, 260);                                // [N] the Mirror Bog (surf only) and the tunnel under the goal
+
+    // ---- [A] calm start ----
+    m.set(4, 13, '@');
+    m.coins(7, 12, 3);
+
+    // ---- [B] INTRO: planks that drop half a second after you step on them, over a dry ditch (safe) ----
+    m.e(14, 14, 'plat:fall::2'); m.e(16, 14, 'plat:fall::2'); m.e(18, 14, 'plat:fall::3');
+    m.coins(14, 12, 7);
+
+    // ---- [C] the plank raft over the bog: keep walking; the gap in the coins hides a 1UP ----
+    for (let x = 31; x <= 41; x += 2) m.e(x, 14, 'plat:fall::2');
+    m.coins(31, 12, 5); m.coins(37, 12, 6);
+    m.hidden(36, 10, '1up');
+
+    // ---- [D] a Frost Mint and the bogglob, alone on flat ground ----
+    m.str(45, 10, '?'); m.lucky(46, 10, 'frost'); m.str(47, 10, '?');
+    m.e(55, 13, 'bogglob');
+
+    // ---- [E] the bubble pool: jump it, or ride a bubble up to the mossy shelf (gem 1) ----
+    m.e(62, 15, 'bubblespawner:110:10:0.9');
+    m.coinCol(62, 7, 4);                          // the coins climb with the bubbles
+    m.fill(65, 6, 69, 6, '#'); m.set(67, 5, '1'); m.set(69, 5, '+');
+
+    // ---- [F] rest, then CP1 ----
+    m.e(73, 13, 'frog');
+    m.e(78, 13, 'snap');
+    m.set(84, 13, 'k');
+
+    // ---- [G] DEVELOP: lifts that sink while you stand on them (too long and the bog takes you) ----
+    for (const [x, y] of [[90, 11], [95, 10], [100, 11], [105, 10], [110, 11]]) { m.e(x, y, 'lift:5:3'); m.coins(x - 1, y - 2, 3); }
+    m.str(99, 5, '--'); m.e(100, 4, 'owl');       // an owl on a snag swoops at the middle lift
+
+    // ---- [H] the mud mound: its soft face hides the bog-cellar door (secret, gem 2) ----
+    m.fill(118, 10, 123, 13, '#');
+    m.fill(119, 11, 122, 13, '.');
+    m.fill(118, 11, 118, 13, 'f');
+    m.door(121, 13, { to: 'cellar', door: 0, secret: true });
+    m.coins(114, 13, 3);                          // the coin line runs into the soft face
+    m.door(127, 13, { hidden: true });            // the cellar's way back out
+    // bogglobs again, now two of them, and a heart
+    m.e(132, 13, 'bogglob'); m.e(140, 13, 'bogglob');
+    m.lucky(136, 10, 'heart');
+
+    // ---- [I] falling planks over a short bog, then CP2 ----
+    m.e(144, 13, 'plat:fall::2'); m.e(147, 13, 'plat:fall::2');
+    m.coins(144, 11, 6);
+    m.set(153, 13, 'k');
+
+    // ---- [K] SET PIECE: the turtle ferry - three shellbacks in relay across the great bog ----
+    m.e(156, 14, 'shellback:9:1.4:0');
+    m.e(167, 14, 'shellback:9:1.4:3.1416');
+    m.e(178, 14, 'shellback:9:1.4:0');
+    m.coins(158, 12, 7); m.coins(169, 12, 7); m.coins(180, 12, 7);
+    m.str(171, 6, '--'); m.e(172, 5, 'owl');
+    m.str(182, 6, '--'); m.e(183, 5, 'owl');
+
+    // ---- [L] the far bank: a snapvine and the Surf Board block ----
+    m.e(196, 13, 'snap');
+    m.str(204, 10, '?'); m.lucky(205, 10, 'surf'); m.str(206, 10, '?');
+
+    // ---- [M] safe first surf: a small pool you could also jump ----
+    m.coins(210, 13, 4);
+
+    // ---- [N] TWIST: the Mirror Bog - only the board crosses it; hop the thorn clumps ----
+    for (const x of [223, 230, 237]) { m.fill(x, 14, x, 16, '#'); m.set(x, 13, '^'); arc(m, x - 1, 12, x + 1, 12, 2, 3); }
+    m.coins(218, 13, 3); m.coins(225, 13, 3); m.coins(232, 13, 3); m.coins(239, 13, 2);
+    // the goal bank: a bamboo step, then the mud slab with the bell
+    m.str(243, 11, '---');
+    m.fill(247, 8, 263, 10, '#');
+    m.set(258, 7, 'E');
+    // ---- [O] gem 3: the board also slips into the low tunnel under the slab (current-river spot) ----
+    m.coins(249, 13, 9);
+    m.fill(261, 11, 263, 16, '#'); m.set(260, 13, '3'); m.set(259, 13, '+');
+
+    const main = m.room({
+      // bubbles, lifts, turtles and the board are not simulated by tools/reach.js;
+      // each hint is backed by tools/replays/L12_*.txt
+      reachHints: [
+        [60, 13, 67, 5],    // bubble ride to the gem-1 shelf
+        [87, 13, 112, 13],  // sinking lifts
+        [155, 13, 190, 13], // the turtle ferry
+        [215, 13, 244, 10], // surf the Mirror Bog to the bamboo step (block at 205)
+        [215, 13, 260, 13], // ...and on into the tunnel (gem 3)
+      ],
+    });
+
+    // ---- bonus: the Bog Cellar - a P-switch turns the coins into stairs and the bricks into coins ----
+    const b = new R(30, 15, { theme: 'swamp', indoor: true, bgwall: 'all', music: 'wilds' });
+    b.fill(0, 0, 29, 1, '#'); b.ground(0, 29, 13); b.fill(0, 0, 0, 14, '#'); b.fill(29, 0, 29, 14, '#');
+    b.door(2, 12, { to: 'main', door: 0 });
+    b.e(5, 12, 'pswitch:8');
+    for (const [x, y] of [[8, 11], [10, 9], [12, 7], [14, 5]]) b.str(x, y, 'oo'); // coin stairs
+    b.fill(16, 5, 26, 5, '#'); b.fill(17, 2, 17, 4, 'b'); b.set(22, 4, '2'); b.coins(19, 4, 2); b.coins(24, 4, 2);
+    b.fill(18, 11, 23, 12, 'b');                  // brick heaps: a coin rush while the switch runs
+    b.door(26, 12, { to: 'main', door: 1 });
+    const cellar = b.room({ reachHints: [[5, 12, 22, 4]] });
+
+    J.addLevel(12, {
+      name: 'Murkmire Swamp', short: '12 MURKMIRE SWAMP', theme: 'swamp', music: 'wilds', tagline: 'KEEP MOVING IN THE MURK!', secrets: 4, par: 260,
+      rooms: { main, cellar },
+    });
+  })();
 })();
