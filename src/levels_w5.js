@@ -44,7 +44,7 @@
     // ---- B. INTRO: a note block right in front of the start (hold JUMP for the coin column), a
     //      gummy on open ground, then a hill only a held note bounce climbs (the lesson, forced once).
     m.e(32, 13, 'note'); m.coinCol(32, 6, 4);
-    m.e(39, 13, 'gummy:pnk');
+    m.e(39, 13, 'gummy:red'); // a living spring: stomp it to bounce, hold JUMP to go higher
     m.e(45, 13, 'note');
     m.set(45, 10, 'o'); m.set(45, 8, 'o'); m.set(46, 6, 'o'); m.set(47, 6, 'o');
     m.ground(46, 54, 8);
@@ -60,7 +60,7 @@
     m.fill(63, 6, 69, 6, '#');
     m.set(66, 5, '1'); m.set(64, 5, 'o'); m.set(65, 5, 'o'); m.set(67, 5, 'o'); m.set(68, 5, 'o');
     arc(m, 59, 11, 62, 5, 1, 4);
-    m.e(60, 13, 'gummy:yel'); m.e(69, 13, 'gummy:blu');
+    m.e(60, 13, 'gummy:red'); m.e(69, 13, 'gummy:pnk'); // low springs: they can't lift Jamie to the gem shelf
     m.ground(71, 71, 13);
     m.lucky(77, 10, 'bubble');
     pool(m, 81, 87);
@@ -178,25 +178,25 @@
     const m = new R(236);
     m.ground(0, 235);
     // ---- A. INTRO: a rubber ducky in a small pond (step on, it paddles you over; every ducky dock
-    //      has a strip of sticky fudge that slows Jamie so he steps on gently), a gummy,
-    //      and gem 1 on a fudge ledge: a hidden block under the coin arc is the step up.
+    //      has a strip of sticky fudge that slows Jamie so he steps on gently), and gem 1 on a fudge ledge: a hidden block under the coin arc is the step up.
     m.set(3, 13, '@');
     pool(m, 10, 16); m.e(11, 14, 'ducky'); m.e(6, 13, 'signpost:HOP_ON_THE_DUCKY|THEN_STAND_STILL!'); m.fill(8, 13, 9, 13, 's');
     m.coins(11, 12, 5);
-    m.e(27, 13, 'gummy:red');
     m.fill(24, 8, 26, 8, '#');
     m.set(25, 7, '1'); m.set(24, 7, 'o'); m.set(26, 7, 'o');
     m.hidden(22, 11); arc(m, 21, 9, 24, 6, 1, 4);
-    // ---- B. DONUTS: a donut bridge over a small pit (they sag, shake and drop if you dawdle),
-    //      a bee, then a staggered donut climb over a second pit. Bell 1.
+    // ---- B. DONUTS + TAFFY: a donut bridge over a small pit (they sag, shake and drop if you
+    //      dawdle); the taffy's safe debut as a bridge over a DRY candy dip (coins at the bottom; a
+    //      fall costs nothing, and the hands only snatch when Jamie comes close); then a staggered
+    //      donut climb over a second pit. Bell 1.
     pool(m, 30, 35);
     m.e(31, 13, 'donut:2'); m.e(34, 13, 'donut:1');
     m.coins(31, 12, 2); m.set(34, 12, 'o');
-    m.e(40, 10, 'bee:h:3');
-    pool(m, 44, 49);
-    m.e(45, 12, 'donut:2'); m.e(48, 11, 'donut:1');
-    m.coins(45, 11, 2); m.set(48, 10, 'o');
-    m.set(51, 13, 'k');
+    m.fill(39, 14, 42, 15, '.'); m.coins(39, 15, 4); m.e(40, 13, 'taffy');
+    pool(m, 45, 50);
+    m.e(46, 12, 'donut:2'); m.e(49, 11, 'donut:1');
+    m.coins(46, 11, 2); m.set(49, 10, 'o');
+    m.set(52, 13, 'k');
     // ---- C. THE FORK: two power blocks and a sign. Up the wafer steps = the HIGH road (donut
     //      bridges, hook blocks for the grapple); straight on under the wafer = the LOW road
     //      (ducky ferries along the river; the surf board skims it).
@@ -217,15 +217,16 @@
     pool(m, 119, 137); m.e(120, 14, 'ducky'); m.fill(117, 13, 118, 13, 's');
     m.coins(123, 12, 10);
     // ---- D-HIGH: the wafer road (stand on row 7), gaps over the river bridged by donuts; a hook
-    //      block over each gap for the grapple. Gem 2 rides a lone donut in the last gap.
+    //      block over each gap for the grapple; the middle gap is a taffy bridge (its develop beat:
+    //      this time a fall is into the river). Gem 2 rides a lone donut in the last gap.
     m.fill(65, 8, 79, 9, '#');
     m.e(81, 8, 'donut:2'); m.e(84, 8, 'donut:1'); m.set(83, 4, 'X');
     m.coins(81, 7, 2); m.set(84, 7, 'o');
     m.fill(86, 8, 101, 9, '#');
-    m.e(93, 7, 'gummy:grn');
+    m.e(93, 7, 'gummy:grn:edge'); // a living spring that keeps to the wafer
     m.coins(88, 7, 3);
-    m.e(103, 7, 'donut:2'); m.e(107, 7, 'donut:2'); m.set(105, 3, 'X');
-    m.coins(103, 6, 2); m.coins(107, 6, 2);
+    m.e(105, 7, 'taffy'); m.set(105, 3, 'X');          // the taffy bridge over the river
+    m.coins(104, 6, 3);
     m.fill(110, 8, 124, 9, '#');
     m.e(117, 4, 'bee:h:3');
     m.e(127, 8, 'donut:1'); m.e(130, 8, 'donut:1'); m.set(128, 4, 'X');
@@ -254,14 +255,12 @@
     m.fill(197, 14, 198, 16, '#'); m.set(197, 13, '+'); m.e(198, 13, 'chest:1up');
     m.coins(192, 13, 5);
     // ---- G. CONCLUDE: off the bank (gem 3 sits in a pocket inside it: the coins at its foot run
-    //      into a soft wall), a blue gummy guarding the last dock (stomp it from the bank top),
-    //      a last ducky pond, a hidden 1UP, and the goal.
+    //      into a soft wall), a last ducky pond (the dock is kept clear), a hidden 1UP, the goal.
     m.ground(201, 205, 10);
     m.fill(202, 11, 204, 13, '.'); m.fill(205, 11, 205, 13, 'f');
     m.set(203, 13, '3'); m.set(202, 13, 'o'); m.set(204, 13, 'o');
     m.coins(206, 13, 3);
 
-    m.e(209, 13, 'gummy:blu');
     pool(m, 214, 220); m.e(215, 14, 'ducky'); m.fill(212, 13, 213, 13, 's');
     m.set(223, 10, 'o'); m.hidden(224, 10, '1up'); m.set(225, 10, 'o');
     m.set(232, 13, 'E');
@@ -271,7 +270,7 @@
         [22, 13, 24, 7],      // hidden block step up to the gem-1 ledge        (L22_gem1)
         [9, 13, 17, 13],      // ducky across the pond                          (L22_pond)
         [29, 13, 36, 13],     // donut bridge                                   (L22_donuts)
-        [43, 13, 50, 13],     // staggered donuts                               (L22_donuts)
+        [44, 13, 51, 13],     // staggered donuts                               (L22_donuts)
         [79, 7, 86, 7],       // high road: donuts over gap 1                   (L22_high)
         [101, 7, 110, 7],     // high road: donuts over gap 2                   (L22_high)
         [124, 7, 127, 7],     // high road: the gem-2 donut...                  (L22_high)
