@@ -648,4 +648,105 @@
       rooms: { main, moon: mo.room(), flood: fl.room({ reachHints: [[31, 7, 33, 5]] }), rush: ru.room() },
     });
   })();
+
+  // ============================================================
+  // LEVEL 40 - THRONE OF VELSCOUR (final level)
+  // Idea: the final exam. Storm the Demon Lord's keep through four halls, each one of the world's
+  // hazards turned up (fire bars, pendulum axes over lava, a laser corridor, then all of them at
+  // once), with his elite guard between them. Then the long red-carpet hall: a rest, hearts and a
+  // choice of weapons, a last bell, and the throne room door.
+  // ============================================================
+  (() => {
+    const m = new R(212, 17, { indoor: true, bgwall: 'windows', ambient: 'embers', music: 'dominion' });
+    m.ground(0, 211);
+    m.fill(0, 0, 211, 1, 'X'); m.fill(0, 0, 0, 16, 'X'); m.fill(211, 0, 211, 16, 'X');
+    // -- GATEHOUSE. A Shadow Cloak in a lucky block. Behind Jamie, through a pane of glass, a little
+    //    reliquary: only Blink (World 8's own trick) crosses it.
+    m.fill(1, 2, 4, 10, 'X');
+    m.e(4, 13, 'glasswall:3:1');
+    m.set(2, 13, '+'); m.e(3, 13, 'chest:1up');
+    m.set(6, 13, '@');
+    m.set(5, 10, 'T');
+    m.set(8, 10, 'b'); m.lucky(9, 10, 'cloak'); m.set(10, 10, 'b');
+    m.coins(11, 12, 3);
+    // a guard cell with a laser grid for a door (Shadow Cloak only): the cloak's first use, right
+    // after the block. Its roof is the step on.
+    m.fill(15, 10, 22, 13, 'X'); m.fill(15, 11, 21, 13, '.'); m.e(15, 13, 'lasergrid:3');
+    m.set(18, 13, '+'); m.e(20, 13, 'chest:coins30'); m.coins(16, 12, 2);
+    m.coins(16, 9, 6);
+    // the Hauntmail's debut, alone on open floor
+    m.e(29, 13, 'mail');
+    m.set(25, 10, 'T'); m.set(33, 10, 'T');
+    // -- HALL OF FIRE BARS: a bar on the floor to hop, one hanging to run under, one more on the floor
+    m.e(40, 13, 'firebar:5:1.8:0');
+    m.e(47, 9, 'firebar:6:-1.6:90');
+    m.e(54, 13, 'firebar:5:2.0:180');
+    m.coins(43, 12, 2); m.coins(50, 12, 2);
+    m.e(58, 13, 'rattle');
+    // -- THE AXE BRIDGE: stone piers over lava, pendulum axes sweeping the piers. Gem 1 hangs over
+    //    the last gap: a bridge block on the fourth pier unrolls planks out to it.
+    lava(m, 63, 95);
+    for (const [x0, x1] of [[66, 68], [72, 74], [78, 80], [84, 86], [91, 93]]) m.fill(x0, 14, x1, 16, 'X');
+    m.e(70, 2, 'pendulum:10:45:1:0'); m.e(82, 2, 'pendulum:10:45:1:120');
+    m.e(85, 10, 'bridgeblock:r:7');
+    m.fill(89, 7, 91, 7, '-'); m.set(90, 6, '1'); m.coins(87, 7, 2);
+    m.coins(64, 11, 2); m.coins(70, 11, 2); m.coins(76, 11, 2); m.coins(82, 11, 2);
+    m.set(99, 13, 'k');
+    // -- THE GUARD HALL: the elite at once. A disco block makes them dance for five seconds.
+    m.e(102, 10, 'discoblock:5');
+    m.e(108, 13, 'dknight'); m.e(115, 13, 'mail');
+    m.fill(110, 9, 116, 9, '-'); m.e(114, 8, 'mage');
+    m.set(105, 10, 'T'); m.set(119, 10, 'T');
+    // the treasury: a coin trail runs into the foot of the dais; its face is false
+    m.coins(119, 13, 4);
+    // -- THE LASER GALLERY (twist): a low corridor on the dais, beams dropping from the ceiling in
+    //    turn. A clock block before it slows them down.
+    m.e(121, 10, 'clockblock:8');
+    m.fill(124, 10, 150, 13, 'X'); m.fill(124, 11, 124, 13, 'f'); m.fill(125, 11, 126, 13, '.');
+    m.door(126, 13, { to: 'treasury', door: 0, secret: true, hidden: true });
+    m.fill(127, 2, 148, 6, 'X');
+    for (const [x, ph] of [[130, 0], [134, 50], [138, 100], [142, 0], [146, 50]]) m.e(x, 7, `laser:d:3:60:90:${ph}`);
+    m.coins(131, 9, 15);
+    m.set(152, 13, 'k');
+    // -- SET PIECE, the Dominion's gauntlet: everything at once. Fire bars spin over the gaps of a
+    //    lava hall, an axe swings over the first pier, gem 2 waits inside the bars' reach, a soul
+    //    gate at the far end.
+    lava(m, 155, 176);
+    for (const [x0, x1, y] of [[158, 160, 14], [165, 167, 12], [172, 173, 14]]) m.fill(x0, y, x1, 16, 'X');
+    m.e(159, 2, 'pendulum:10:45:1:60');
+    m.e(164, 6, 'firebar:7:1.8:0'); m.e(168, 6, 'firebar:7:-1.8:90');
+    m.set(166, 9, '2');
+    m.e(180, 10, 'soul');
+    // -- THE RED-CARPET HALL (rest beat): a heart block, three weapons for two hands (all of them
+    //    hurt Velscour), the last bell and the throne room door.
+    m.e(185, 10, 'heartblock');
+    m.lucky(189, 10, 'hammer'); m.set(190, 10, 'b'); m.lucky(191, 10, 'boomerang'); m.set(192, 10, 'b'); m.lucky(193, 10, 'bomb');
+    for (const x of [183, 188, 196, 201]) m.set(x, 10, 'T');
+    m.set(197, 13, 'k');
+    m.door(200, 13, { to: 'throne', door: 0 });
+    // gem 3: the carpet runs on past the door into a wall; its foot is false
+    m.coins(202, 13, 2);
+    m.fill(204, 2, 210, 13, 'X'); m.fill(204, 11, 204, 13, 'f'); m.fill(205, 11, 209, 13, '.');
+    m.set(206, 13, '+'); m.set(208, 13, '3'); m.coins(205, 12, 4);
+    // the bridge block is the one thing here reach.js does not ride: L40_bridge_gem proves the hint
+    const main = m.room({ reachHints: [[85, 13, 90, 6]] });
+    // bonus: the Demon's treasury, a gilded vault of coin bricks: bonk your way up the shelves
+    const t = new R(30, 17, { theme: 'throne', indoor: true, bgwall: 'all', ambient: 'sparkle', music: 'dominion' });
+    t.ground(0, 29); t.fill(0, 0, 29, 1, 'X'); t.fill(0, 0, 0, 16, 'X'); t.fill(29, 0, 29, 16, 'X');
+    t.door(3, 13, { to: 'main', door: 0 });
+    t.fill(7, 10, 12, 10, 'c'); t.fill(14, 7, 19, 7, 'c'); t.fill(21, 4, 26, 4, 'c');
+    t.coins(7, 13, 6); t.coins(14, 9, 6); t.coins(21, 6, 6);
+    t.fill(22, 10, 27, 10, '-'); t.e(24, 9, 'chest:1up'); t.e(26, 13, 'chest:coins30');
+    t.set(9, 6, 'T'); t.set(17, 3, 'T');
+    const tempArena = () => {
+      const a = new R(30, 16, { theme: 'throne', music: 'boss', bossGoal: [26, 13] });
+      a.fill(0, 0, 29, 1, 'X'); a.ground(0, 29, 14); a.fill(0, 0, 0, 15, 'X'); a.fill(29, 0, 29, 15, 'X');
+      a.door(2, 13, {}); a.e(22, 13, 'boss:velscour');
+      return a.room();
+    };
+    J.addLevel(40, {
+      name: 'Throne of Velscour', short: '40 THRONE OF VELSCOUR', theme: 'throne', music: 'dominion', tagline: 'THE DEMON LORD AWAITS', secrets: 4, par: 320, boss: true,
+      rooms: { main, treasury: t.room(), throne: J.BOSS_ARENAS.velscour ? J.BOSS_ARENAS.velscour() : tempArena() },
+    });
+  })();
 })();
