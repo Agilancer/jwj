@@ -239,7 +239,7 @@
   // =====================================================================================
   S.jungle = () => {
     const sky = grad(['#2b7a8c', '#4fa59c', '#93cfa6', '#d6eeb6', '#f4f9d2'], [0, 0.3, 0.55, 0.8, 1]);
-    halo(sky, 230, 200, 0, 120, '#f6f8cc', 0.85);
+    glow(sky, 230, 200, 124, '#f6f8cc', 0.8, 4);
     // far: table mountains in haze, one long waterfall
     const far = mk(), rf = ridge(301, 1, [1, 2, 3, 5]), jag = ridge(302, 3, [9, 14, 23]);
     const tf = (x) => { const v = cl((rf(x) + 0.05) / 0.22), s = v * v * (3 - 2 * v); return 236 - (16 + s * 78 + jag(x) * (0.5 + s) + rf(x) * 14); };
@@ -292,9 +292,9 @@
   S.swamp = () => {
     const sky = grad(['#0e1424', '#162632', '#2a4642', '#55704c', '#8a9658'], [0, 0.32, 0.6, 0.86, 1]);
     stars(sky, 70, 51, 60, 170, ['#c8d8b0', '#6a8a7a', '#48645c']);
-    halo(sky, 236, 150, 18, 78, '#5a7a50', 0.55); halo(sky, 236, 150, 18, 40, '#9ab070', 0.6);
+    glow(sky, 236, 150, 84, '#8ea86a', 0.55, 4);
     orb(sky, 236, 150, 21, ['#b4c47c', '#dce8a4', '#f2f6c8'], 7);
-    for (let i = 0; i < 5; i++) { const y = 138 + i * 9 + (i % 2) * 3, x0 = 176 + ((i * 53) % 60); dfill(sky, x0, y, x0 + 90 + i * 12, y + 2, '#2a4642', (x) => 0.8 * Math.sin(PI * (x - x0) / (90 + i * 12))); }
+    for (let i = 0; i < 4; i++) { const y = 142 + i * 10 + (i % 2) * 3, x0 = 168 + ((i * 53) % 60); streak(sky, x0, y, 80 + i * 16, 2 + (i % 2), '#22383a', '#3c5a50', '#182a2e'); }
     // far: drowned treeline in haze, still water
     const far = mk(), r1 = J.rng(52), ff = ridge(311, 10, [2, 3, 7]);
     for (let i = 0; i < 22; i++) { const x = i * 29 + r1() * 16; mtree(x, 246, 14 + r1() * 12, -PI / 2 + (r1() - 0.5) * 0.3, 1.6, 2, r1, 0.4); }
@@ -313,7 +313,7 @@
     }
     shade(mid, ['#101e26', '#182c32', '#2c4844', '#44644e'], { rim: 2, sh: 2, keep: true });
     // moss hanging from whatever is overhead
-    for (let x = 0; x < W; x += 2) { if (J.hash(x >> 2, 3, 9) > 0.42) continue; let y = 60; while (y < 200 && !M[y * W + x]) y++; if (y >= 200) continue; while (y < 230 && M[y * W + x]) y++; const len = 6 + J.hash(x, 1, 4) * 26; for (let k = 0; k < len; k++) if (bay(x, y + k) < 1 - k / len * 0.8) pt(mid, x, y + k, k < 2 ? '#2c4844' : '#1e3a38'); }
+    for (let x = 0; x < W; x += 2) { if (J.hash(x >> 2, 3, 9) > 0.42) continue; let y = 60; while (y < 200 && !M[y * W + x]) y++; if (y >= 200) continue; while (y < 230 && M[y * W + x]) y++; const len = 4 + J.hash(x, 1, 4) * 22 * (0.5 + 0.5 * Math.sin(x / 7)); for (let k = 0; k < len; k++) pt(mid, x, y + k, k < 2 ? '#2c4844' : k > len - 2 ? '#2a4440' : '#1e3a38'); }
     mclear();
     for (let i = 0; i < 9; i++) { const x = (i * 71 + 40) % W, y = 150 + ((i * 47) % 80); lamp(mid, x, y, 1, '#f6ffc0', '#d4f080', '#6e9448', 6); }
     for (let y = 262; y < H; y++) for (let x = 0; x < W; x++) pt(mid, x, y, bay(x, y) < (y - 262) / 40 ? '#0e1c22' : '#14262c');
@@ -336,7 +336,7 @@
     const top = mk(), r4 = J.rng(55);
     for (let i = 0; i < 8; i++) mtree(i * 80 + r4() * 40, 4, 26 + r4() * 20, PI / 2 + (r4() - 0.5) * 1.4, 4, 2, r4, 0.6);
     mrect(0, 0, W, 14); shade(top, ['#060e14', '#0b171c', '#16282a'], { rim: 2, sh: 0, keep: true });
-    for (let x = 0; x < W; x++) { if (J.hash(x >> 1, 8, 2) > 0.6) continue; let y = 10; while (y < 90 && M[y * W + x]) y++; const len = 5 + J.hash(x >> 1, 2, 6) * 34; for (let k = 0; k < len; k++) if (bay(x, y + k) < 1.1 - k / len) pt(top, x, y + k, '#0e1e20'); }
+    for (let x = 0; x < W; x++) { if (J.hash(x >> 1, 8, 2) > 0.6) continue; let y = 10; while (y < 90 && M[y * W + x]) y++; const len = 4 + J.hash(x, 2, 6) * 30 * (0.45 + 0.55 * Math.abs(Math.sin(x / 9))); for (let k = 0; k < len; k++) pt(top, x, y + k, k > len - 2 ? '#16282a' : '#0e1e20'); }
     mclear();
     return { sky, layers: [{ B: far, f: 0.07, yf: 0.06 }, { B: mid, f: 0.22, yf: 0.18 }, { B: near, f: 0.44, yf: 0.3, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'fireflies' };
   };
@@ -472,8 +472,8 @@
 
   S.canopy = () => {
     const sky = grad(['#a8487a', '#dc6452', '#f29a4e', '#fbca6c', '#fff0b0'], [0, 0.25, 0.5, 0.76, 1]);
-    for (let i = 0; i < 7; i++) { const y = 96 + i * 17 + (i % 2) * 5, x0 = (i * 211) % W, w = 120 + (i * 37) % 90; dfill(sky, x0, y, x0 + w, y + 2 + (i % 2), i % 3 ? '#f8b870' : '#e87e5c', (x) => 0.85 * Math.sin(PI * (x - x0) / w)); }
-    halo(sky, 215, 224, 22, 120, '#ffe7a0', 0.85); halo(sky, 215, 224, 22, 58, '#fff6d0', 0.8);
+    glow(sky, 215, 224, 126, '#fff2c0', 0.8, 4);
+    for (let i = 0; i < 7; i++) { const y = 96 + i * 17 + (i % 2) * 5, x0 = (i * 211) % W, w = 120 + (i * 37) % 90; streak(sky, x0, y, w, 2 + (i % 2), i % 3 ? '#f4ac6c' : '#e2785c', i % 3 ? '#fcc888' : '#f09468', i % 3 ? '#e0905c' : '#c8604e'); }
     orb(sky, 215, 224, 23, ['#ffe9a0', '#fff6cc', '#ffffee']);
     const leafy = (B, rnd, n, y0, y1, pal, rim) => { for (let i = 0; i < n; i++) mclump(i * (W / n) + rnd() * 20, y0 + rnd() * (y1 - y0), 24, 12, 8, 6, 13, rnd); shade(B, pal, { rim: rim || 3 }); };
     // far: colossal trunks melting into the glow
@@ -566,9 +566,9 @@
   S.pumpkin = () => {
     const sky = grad(['#141034', '#2c1c4e', '#5c2c56', '#a8483e', '#e8843a'], [0, 0.3, 0.58, 0.82, 1]);
     stars(sky, 90, 91, 50, 190, ['#ffe8c0', '#a888b8', '#6c5890']);
-    halo(sky, 150, 172, 34, 100, '#b85a44', 0.6); halo(sky, 150, 172, 34, 58, '#e89a50', 0.6);
+    glow(sky, 150, 172, 104, '#e89a50', 0.6, 4);
     orb(sky, 150, 172, 36, ['#e8964a', '#f8c468', '#ffe8a0'], 5);
-    for (let i = 0; i < 6; i++) { const y = 150 + i * 10 + (i % 2) * 4, x0 = 60 + ((i * 67) % 110), w = 110 + i * 14; dfill(sky, x0, y, x0 + w, y + 2, i % 2 ? '#5c2c56' : '#7c3650', (x) => 0.85 * Math.sin(PI * (x - x0) / w)); }
+    for (let i = 0; i < 5; i++) { const y = 152 + i * 11 + (i % 2) * 4, x0 = 50 + ((i * 67) % 110), w = 100 + i * 18; streak(sky, x0, y, w, 2 + (i % 2), i % 2 ? '#4c2450' : '#6a2e4c', i % 2 ? '#6a3a5a' : '#8a4a52', '#3a1c44'); }
     for (const [bx, by] of [[196, 150], [214, 162], [108, 138]]) { rect(sky, bx - 3, by, 7, 1, '#2c1c4e'); pt(sky, bx - 4, by + 1, '#2c1c4e'); pt(sky, bx + 4, by + 1, '#2c1c4e'); pt(sky, bx, by - 1, '#2c1c4e'); pt(sky, bx - 2, by + 1, '#2c1c4e'); pt(sky, bx + 2, by + 1, '#2c1c4e'); }
     // far: hills, bare trees, a barn and a windmill against the glow
     const far = mk(), r1 = J.rng(92), hf = ridge(341, 22, [1, 2, 3, 5]), fy = (x) => 244 - hf(x) - 8;
@@ -617,7 +617,7 @@
   S.graveyard = () => {
     const sky = grad(['#0c1024', '#182040', '#2c3c5c', '#52647c', '#7c8c98'], [0, 0.3, 0.58, 0.84, 1]);
     stars(sky, 60, 101, 50, 170, ['#e0e8ff', '#8090b8', '#56648c']);
-    halo(sky, 250, 130, 12, 70, '#3c5070', 0.6); halo(sky, 250, 130, 12, 30, '#8098b8', 0.6);
+    glow(sky, 250, 130, 74, '#8aa0c0', 0.5, 4);
     orb(sky, 250, 130, 14, ['#a8b8d0', '#dfe8f4', '#ffffff'], 3);
     const rcl = J.rng(102);
     for (let i = 0; i < 7; i++) { const x = i * 92 + rcl() * 40, y = 120 + rcl() * 50; mclump(x, y, 40, 5, 12, 4, 9, rcl); }
@@ -899,6 +899,666 @@
       }
       disc(top, cx, 46, 2, gp[2]); for (let k = 0; k < 6; k++) pt(top, cx, 76 + k, k % 2 ? '#fff0d0' : gp[1]);
     }
+    tint(far, '#2a0a16', 0.36); tint(mid, '#2a0a16', 0.24); tint(top, '#2a0a16', 0.14);
+    for (let i = 0; i < 10; i++) for (let t = 0; t < 3; t++) { const y = 128 + t * 54 - 14; disc(far, i * 64, y, 2, '#ffc860'); disc(far, i * 64, y, 1, '#fff6c8'); }
     return { sky, layers: [{ B: far, f: 0.08, yf: 0.06 }, { B: mid, f: 0.22, yf: 0.16 }, { B: near, f: 0.46, yf: 0.3, off: 34 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'sparkle' };
   };
+
+  // =====================================================================================
+  // WORLD 5: SUGARSPIRE
+  // =====================================================================================
+  // mask a vertical run in column x
+  function mvert(x, y0, y1) { x = wx(R(x)); y0 = Math.max(0, R(y0)); y1 = Math.min(H - 1, R(y1)); for (let y = y0; y <= y1; y++) M[y * W + x] = mv; if (y0 < my0) my0 = y0; if (y1 > my1) my1 = y1; }
+  // gumdrop dome: rounded cap, faintly flared sides
+  function mgum(cx, base, w, h) { for (let y = R(base - h); y <= base; y++) { const u = (y - (base - h)) / h, v = Math.min(1, u / 0.55), hw = (w / 2) * (0.84 + 0.16 * u) * Math.sqrt(Math.max(0, 1 - (1 - v) * (1 - v))); mrow(y, cx - hw, cx + hw); } }
+  // per-column profile of a row of rounded domes (candy hills); returns a Float32Array of tops
+  function domes(base, list) {
+    const T = new Float32Array(W).fill(H + 10);
+    for (const [cx, w, h] of list) for (let k = -w; k <= w; k++) { const u = k / w, x = wx(R(cx + k)), t = base - h * Math.pow(Math.max(0, 1 - u * u), 0.62); if (t < T[x]) T[x] = t; }
+    return T;
+  }
+  // ordered-dither quantiser with narrow transition bands (flat tones, dithered seams only)
+  const qd = (t, x, y) => { const i = Math.floor(t), f = t - i; return i + (f > 0.72 ? 1 : f < 0.28 ? 0 : bay(x, y) < (f - 0.28) / 0.44 ? 1 : 0); };
+  // painter's row of rounded hills / gumdrops, back to front. Every pixel is lit as a dome
+  // (light from the upper left) and quantised to four tones; a dome standing in front of
+  // another gets a dark outline where they meet. list: [cx, halfWidth, height, pal?]
+  // pal = [outline, dark, mid, light, highlight]; o: exp (shape), haze/h0/h1/hm, bottom, top (Float32Array out)
+  function hills(B, base, list, pal0, o = {}) {
+    const ex = o.exp || 0.62, hz = o.haze ? C(o.haze) : 0, h0 = o.h0 || 0, h1 = o.h1 || H, hm = o.hm || 0, bot = o.bottom || H;
+    const T = o.top || new Float32Array(W).fill(H + 10), sp = o.sparkle || 0;
+    for (const [cx, w, h, pp] of list) {
+      const P = (pp || pal0).map(C), n = Math.ceil(w), tk = new Float32Array(2 * n + 3).fill(1e9), X0 = R(cx);
+      for (let k = -n; k <= n; k++) { const u = k / w; if (u * u < 1) tk[k + n + 1] = R(base - h * Math.pow(1 - u * u, ex)); }
+      for (let k = -n; k <= n; k++) {
+        const top = tk[k + n + 1]; if (top > 1e8) continue;
+        const X = wx(X0 + k), u = k / w, eL = tk[k + n], eR = tk[k + n + 2];
+        if (top < T[X]) T[X] = top;
+        for (let y = Math.max(0, top); y < bot; y++) {
+          const i = y * W + X, ny = cl((base - y) / h) * 0.9, nz = Math.sqrt(Math.max(0, 1 - u * u - ny * ny));
+          const L = -0.6 * u + 0.45 * ny + 0.66 * nz;
+          let idx = 1 + Math.min(3, qd(cl((L + 0.12) / 0.95) * 3, X, y));
+          let c = P[idx];
+          if (sp && idx >= 3 && J.hash(X, y, sp) < 0.045) c = P[4];
+          if (y === top || y < eL || y < eR) {
+            const oi = y === top ? (y > 0 ? i - W : -1) : y < eL ? y * W + wx(X - 1) : y * W + wx(X + 1);
+            c = oi >= 0 && B.d[oi] ? P[0] : u < 0.3 ? P[4] : P[2];
+          }
+          if (hz && bay(X, y) < cl((y - h0) / (h1 - h0)) * hm) c = hz;
+          B.d[i] = c;
+        }
+      }
+    }
+    return T;
+  }
+  // soft glow as a few flat rings blended toward hex (seams dithered narrowly), over painted pixels
+  function glow(B, cx, cy, r, hex, a, steps, ex) {
+    const [gr, gg, gb] = J.hex(hex); steps = steps || 3; ex = ex || 1.4;
+    for (let y = Math.max(0, R(cy - r)); y <= Math.min(H - 1, R(cy + r)); y++) for (let x = R(cx - r); x <= R(cx + r); x++) {
+      const d = Math.hypot(x - cx, y - cy); if (d >= r) continue;
+      const lv = Math.min(steps, qd(Math.pow(1 - d / r, ex) * steps, x, y)); if (lv <= 0) continue;
+      const i = y * W + wx(x), v = B.d[i]; if (!v) continue;
+      const t = a * lv / steps, r0 = v & 255, g0 = (v >> 8) & 255, b0 = (v >> 16) & 255;
+      B.d[i] = ((255 << 24) | (R(b0 + (gb - b0) * t) << 16) | (R(g0 + (gg - g0) * t) << 8) | R(r0 + (gr - r0) * t)) >>> 0;
+    }
+  }
+  // solid lens-shaped cloud streak with a lit top edge and a shaded underside
+  function streak(B, x0, y, w, th, hex, top, under) {
+    for (let k = 0; k <= w; k++) {
+      const u = k / w, ht = th * Math.pow(Math.sin(PI * u), 0.7), a = R(y - ht * 0.6), b = R(y + ht * 0.4);
+      for (let yy = a; yy <= b; yy++) pt(B, x0 + k, yy, yy === a && top ? top : yy === b && under && b > a ? under : hex);
+    }
+  }
+  // icing hanging below a profile: depth array (thin cap + rounded drips)
+  function icing(seed, T, cap, every, len, minTop) {
+    const r = J.rng(seed), D = new Float32Array(W);
+    for (let x = 0; x < W; x++) D[x] = T[x] < (minTop || H) ? cap : 0;
+    for (let x = r() * every; x < W + every; x += every * (0.55 + r() * 0.9)) {
+      const w = 1.6 + r() * 2.4, L = cap + 2 + r() * len, X = R(x);
+      if (T[wx(X)] >= (minTop || H)) continue;
+      for (let k = -Math.ceil(w); k <= w; k++) { const u = k / w; if (u * u <= 1) { const i = wx(X + k); D[i] = Math.max(D[i], L * Math.sqrt(1 - u * u) + (1 - Math.abs(u)) * 1.5); } }
+    }
+    return D;
+  }
+  // swirl lollipop on a stick. pal = [outline, a, b, aDark, bDark, shine]
+  function lolly(B, x, base, h, r, pal) {
+    rect(B, x - 1, base - h, 2, h, '#f4ece8'); rect(B, x, base - h, 1, h, '#c8b8c0');
+    const cy = base - h - r + 2;
+    for (let y = -r - 1; y <= r + 1; y++) for (let k = -r - 1; k <= r + 1; k++) {
+      const d = Math.hypot(k, y); if (d > r + 0.4) continue;
+      const a = Math.atan2(y, k), s = ((a / (2 * PI) + d / (r * 0.62)) % 1 + 1) % 1, g = (k + y) / (r + 0.01), X = x + k, Y = cy + y;
+      let c = s < 0.5 ? pal[1] : pal[2];
+      if (g > 0.55 && (g > 0.85 || bay(X, Y) < 0.5)) c = s < 0.5 ? pal[3] : pal[4];
+      if (d > r - 0.9) c = pal[0];
+      else if (g < -0.7 && d > r * 0.45 && d < r - 1.2 && bay(X, Y) < 0.6) c = pal[5];
+      pt(B, X, Y, c);
+    }
+  }
+  // striped candy cane with its hook curling right. cols = [redDark, red, redLight, whiteDark, white, whiteLight]
+  function cane(B, x0, base, h, w, R0, cols, flip) {
+    const hy = base - h + R0, hx = x0 + w / 2 + R0 * (flip ? -1 : 1), stemTop = hy;
+    for (let y = R(base - h - w / 2 - 1); y <= base; y++) for (let x = R(x0 - (flip ? 2 * R0 + w : 0)) - 1; x <= R(x0 + w + (flip ? 0 : 2 * R0)) + 1; x++) {
+      let s = -1, u = 0, lit = false;
+      if (x >= x0 && x < x0 + w && y >= stemTop) { s = (base - y) + (x - x0) * 0.9; u = (x - x0 + 0.5) / w; lit = true; }
+      else if (y < stemTop + 0.5) {
+        const dx = x - hx, dy = y - hy, d = Math.hypot(dx, dy);
+        if (Math.abs(d - R0) <= w / 2) { const th = Math.atan2(-dy, flip ? -dx : dx); if (th >= -0.35) { s = h - R0 + (PI - th) * R0 + (d - R0) * 0.9; u = (R0 + w / 2 - d) / w; lit = th > PI / 2; if (!lit) u = 1 - u; } }
+      }
+      if (s < 0) continue;
+      const red = (s % 8) < 4, b = bay(x, y) < 0.5;
+      let c = red ? cols[1] : cols[4];
+      if (u < 0.22 || (u < 0.35 && b)) c = red ? cols[2] : cols[5];
+      else if (u > 0.78 || (u > 0.64 && b)) c = red ? cols[0] : cols[3];
+      pt(B, x, y, c);
+    }
+  }
+  // sprinkles: little two-pixel rods on painted pixels inside [y0, y1)
+  function sprinkle(B, n, seed, y0, y1, cols) { const r = J.rng(seed); for (let i = 0; i < n; i++) { const x = R(r() * W), y = R(y0 + r() * (y1 - y0)), c = cols[(r() * cols.length) | 0], i0 = y * W + wx(x); if (!B.d[i0] || !B.d[i0 + W] || !B.d[y * W + wx(x + 1)]) continue; if (r() < 0.5) { pt(B, x, y, c); pt(B, x + 1, y, c); } else { pt(B, x, y, c); pt(B, x, y + 1, c); } } }
+  // tower of the far candy castle with a swirl-striped cone roof
+  function spire(B, cx, base, w, h, rh, pal, stripe) {
+    pillar(B, cx, base - h, base, w, [pal[0], pal[1], pal[2]]);
+    for (let k = 0; k < rh; k++) { const hw = (w / 2 + 2) * (k / rh), y = base - h - rh + k; for (let j = -R(hw); j <= R(hw); j++) { const X = cx + j, st = ((j + k * 0.7 + 100) % 6) < 3; let c = st ? stripe : pal[1]; if (j < -hw * 0.45) c = st ? pal[3] : pal[2]; else if (j > hw * 0.5) c = pal[0]; pt(B, X, y, c); } }
+    rect(B, cx - w / 2 - 2, base - h, w + 4, 2, pal[0]);
+    pt(B, cx, base - h - rh - 1, pal[3]); pt(B, cx, base - h - rh - 2, pal[3]); rect(B, cx + 1, base - h - rh - 2, 3, 2, stripe);
+    if (h > 16) { rect(B, cx - 1, base - h + 6, 2, 3, '#fff6dc'); }
+  }
+
+  S.gumdrop = () => {
+    const sky = grad(['#6c98e4', '#94b4f2', '#c0c0f2', '#ecc8e6', '#ffdce6', '#fff2ea'], [0, 0.22, 0.46, 0.68, 0.86, 1]);
+    glow(sky, 150, 176, 92, '#fff4f4', 0.85, 4);
+    orb(sky, 150, 176, 18, ['#ffe6ec', '#fff4f4', '#ffffff']);
+    // cotton-candy clouds drifting across
+    const clouds = mk(), rc = J.rng(401);
+    const pinkC = ['#e4a6d0', '#f4c4e0', '#ffe6f2'], blueC = ['#aab8ee', '#c8d4fa', '#eef0ff'];
+    for (let i = 0; i < 7; i++) K.cloud(clouds, 30 + i * 92 + rc() * 30, 64 + rc() * 86, 44 + rc() * 40, i % 2 ? pinkC : blueC);
+    // far: rounded candy mountains with icing caps, and the Sugarspire on the skyline
+    const far = mk(), rf = J.rng(402);
+    { // the castle (drawn first so the mountains stand in front of its base)
+      const cx = 400, b = 222, pal = ['#b09ad8', '#c2b0e4', '#d4c6f0', '#ecdcf8'], st = '#e8b6d6';
+      for (let k = 0; k < 7; k++) { const x = cx - 54 + k * 18, hh = 52 + ((k * 37) % 4) * 8 - Math.abs(k - 3) * 6; rect(far, x - 9, b - hh + 18, 18, hh, pal[1]); rect(far, x - 9, b - hh + 18, 18, 1, pal[2]); for (let j = 0; j < 18; j += 4) rect(far, x - 9 + j, b - hh + 15, 2, 3, pal[1]); }
+      for (const [x, h, w, rh] of [[cx - 62, 70, 10, 22], [cx - 34, 92, 12, 28], [cx, 128, 16, 40], [cx + 30, 100, 12, 30], [cx + 58, 76, 10, 22], [cx - 14, 84, 8, 20], [cx + 16, 88, 8, 22]]) spire(far, x, b, w, h, rh, pal, st);
+      for (let k = 0; k < 7; k++) { const x = cx - 54 + k * 18; rect(far, x - 2, b - 30 + (k % 2) * 4, 4, 6, '#a48ccc'); rect(far, x - 2, b - 30 + (k % 2) * 4, 4, 2, '#fff2dc'); }
+    }
+    const fd = []; for (let i = 0; i < 9; i++) fd.push([i * 71 + rf() * 30, 40 + rf() * 34, 46 + rf() * 58]);
+    fd.sort((a, b) => b[2] - a[2]);
+    const FT = hills(far, 250, fd, ['#9a88cc', '#a898d8', '#b6a8e2', '#c6baec', '#d6ccf4'], { exp: 0.8, haze: '#e4d4f2', h0: 196, h1: 266, hm: 0.85 });
+    { const D = icing(403, FT, 4, 9, 11, 222); for (let x = 0; x < W; x++) if (D[x] > 0) mvert(x, FT[x], FT[x] + D[x] * Math.min(1, (222 - FT[x]) / 14)); shade(far, ['#d8c8ee', '#ece0f6', '#faf4fc', '#ffffff'], { rim: 2, sh: 1 }); }
+    // mid-back: pink candy hills with lollipop trees
+    const hb = mk(), rb = J.rng(404);
+    const bd = []; for (let i = 0; i < 10; i++) bd.push([i * 64 + rb() * 24, 36 + rb() * 26, 22 + rb() * 30]);
+    const BT = hills(hb, 272, bd, ['#c48ab2', '#d29cbe', '#dfb0cc', '#eac4da', '#f6dcea'], { haze: '#f2d6e6', h0: 236, h1: 300, hm: 0.6 });
+    const lpA = [['#b07aa8', '#f6dcea', '#e2a0c2', '#dcc0d4', '#c890b0', '#ffffff'], ['#8aa0c8', '#e4eefa', '#a6c2ec', '#c4d0e0', '#90a8d0', '#ffffff'], ['#a8a07a', '#faf4d8', '#e8d090', '#dcd4b8', '#c8b478', '#ffffff']];
+    for (let i = 0; i < 8; i++) { const x = (i * 83 + 29) % W, t = BT[x]; if (t > 258) continue; lolly(hb, x, R(t) + 3, 14 + (i * 7) % 8, 6, lpA[i % 3]); }
+    // mid-front: mint hills, gumdrops and lollipop trees
+    const mid = mk(), r2 = J.rng(406);
+    const md = []; for (let i = 0; i < 8; i++) md.push([i * 80 + r2() * 30, 46 + r2() * 30, 18 + r2() * 24]);
+    const gp = [['#8a4a70', '#c4709a', '#da8cae', '#eeaac2', '#ffd6e0'], ['#4a7a4a', '#7aac5c', '#96c472', '#b4da90', '#dcf4b8'], ['#8a6a3a', '#d4a24e', '#e6bc64', '#f4d488', '#fff2c4'], ['#4e4686', '#7a6cbc', '#9284d0', '#ac9ee2', '#d8d0f6']];
+    const MT = new Float32Array(W).fill(H + 10);
+    const gums = []; for (let i = 0; i < 7; i++) { const x = (i * 97 + 34) % W, w = 9 + (i % 3) * 3; gums.push([x, w, w * 1.5, gp[i % 4]]); }
+    hills(mid, 288, md, ['#4e9488', '#64ac9c', '#78bead', '#90d0bc', '#ace2cc'], { haze: '#bce4d6', h0: 266, h1: 320, hm: 0.5, top: MT });
+    for (const g of gums) { const t = MT[wx(R(g[0]))]; if (t < 276) hills(mid, R(t) + 5, [g], null, { exp: 0.32, sparkle: 11, bottom: R(t) + 6 }); }
+    const lpB = [['#9a4c78', '#fbe6ee', '#e8709a', '#d8c0cc', '#c45a84', '#ffffff'], ['#3e7a8a', '#f2fafc', '#58b4c8', '#c4d8dc', '#4896a8', '#ffffff']];
+    for (let i = 0; i < 7; i++) { const x = (i * 89 + 70) % W, t = MT[x]; if (t > 272) continue; lolly(mid, x, R(t) + 3, 22 + (i * 5) % 10, 8 + (i % 2), lpB[i % 2]); }
+    sprinkle(mid, 160, 407, 250, 320, ['#fff4f8', '#f4a8c4', '#f8e08a', '#a8c8f4']);
+    // near: big sugared gumdrops, candy canes and lollipops on an icing bank
+    const near = mk(), r3 = J.rng(408);
+    const nd = []; for (let i = 0; i < 12; i++) nd.push([i * 54 + r3() * 20, 30 + r3() * 20, 6 + r3() * 10]);
+    const NT = domes(300, nd);
+    const caneC = ['#9a2c48', '#c8465e', '#e8788a', '#c8b4c0', '#f2e8ee', '#ffffff'];
+    for (let i = 0; i < 3; i++) { const x = i * 213 + 150 + r3() * 30; cane(near, R(x), R(NT[wx(R(x))]) + 4, 64 + r3() * 24, 6, 9, caneC, i === 1); }
+    for (let i = 0; i < 3; i++) { const x = i * 213 + 60 + r3() * 40, X = wx(R(x)); lolly(near, R(x), R(NT[X]) + 4, 42 + r3() * 14, 13, ['#7a3a64', '#fbe8f0', '#d0507e', '#d8c4d0', '#a8406a', '#ffffff']); }
+    const big = [['#6e2c4c', '#a84c72', '#c4628a', '#dc84a2', '#f6bcd0'], ['#3a5c30', '#5e8c42', '#78a854', '#98c46e', '#cce8aa'], ['#7a4c24', '#be863a', '#d8a24c', '#ecc06a', '#fae2a8'], ['#3a3274', '#5e52a4', '#7668bc', '#9284d2', '#c8c0f0'], ['#22507a', '#3e7caa', '#5496c4', '#74b2dc', '#b4dcf6']];
+    const gl = []; for (let i = 0; i < 9; i++) { const x = i * 71 + 20 + r3() * 26, w = 12 + r3() * 9; gl.push([x, w, w * 1.55, big[i % 5]]); }
+    for (const g of gl) hills(near, R(NT[wx(R(g[0]))]) + 9, [g], null, { exp: 0.32, sparkle: 13, bottom: R(NT[wx(R(g[0]))]) + 10 });
+    mcol((x) => NT[x]);
+    shade(near, ['#c0809e', '#d498b4', '#e6b4ca', '#f6d2e2'], { rim: 3 });
+    { const D = icing(409, NT, 3, 7, 8); for (let x = 0; x < W; x++) mvert(x, NT[x], NT[x] + D[x]); shade(near, ['#e8cad8', '#f6e4ee', '#fff6fa', '#ffffff'], { rim: 2, sh: 1 }); }
+    sprinkle(near, 260, 410, 280, 320, ['#fff6fa', '#e86890', '#f6d060', '#78b8e8', '#88d088']);
+    return { sky, layers: [{ B: clouds, f: 0.04, yf: 0.03, drift: 4 }, { B: far, f: 0.08, yf: 0.06 }, { B: hb, f: 0.16, yf: 0.12 }, { B: mid, f: 0.26, yf: 0.2 }, { B: near, f: 0.46, yf: 0.32, off: 30 }], particles: 'sprinkles' };
+  };
+
+  // poured stream (waterfall of chocolate, etc.): vertical streaks, dark edges. cols = [edge, dark, mid, light, shine]
+  function stream(B, x0, w, y0, y1, cols, seed) {
+    for (let k = 0; k < w; k++) {
+      const x = R(x0 + k), e = Math.min(k, w - 1 - k);
+      for (let y = R(y0); y < y1; y++) {
+        const h = J.hash(x, (y - x * 5) >> 3, seed), g = k / w;
+        let c = e < 1 ? cols[0] : g < 0.3 ? (h < 0.3 ? cols[2] : cols[3]) : g > 0.72 ? (h < 0.5 ? cols[1] : cols[2]) : h < 0.18 ? cols[1] : h > 0.86 ? cols[4] : h > 0.55 ? cols[3] : cols[2];
+        if (y - y0 < 3 && e >= 1) c = cols[3];
+        pt(B, x, y, c);
+      }
+    }
+  }
+  // tilted wafer roll with a spiral stripe. o = [outline, dark, mid, light, stripeDark, stripe]
+  function roll(B, x0, y0, ang, len, w, o) {
+    const ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
+    for (let t = 0; t <= len; t += 0.5) for (let s = -w / 2 - 1; s <= w / 2 + 1; s += 0.5) {
+      const X = R(x0 + ca * t + nx * s), Y = R(y0 + sa * t + ny * s), u = (s + w / 2) / w;
+      let c;
+      if (u < 0 || u > 1 || t < 0.6 || t > len - 0.6) c = o[0];
+      else { const st = ((t + u * w * 0.9) % 7) < 3; c = st ? (u > 0.7 ? o[4] : o[5]) : u < 0.25 ? o[3] : u > 0.72 ? o[1] : o[2]; }
+      pt(B, X, Y, c);
+    }
+  }
+  // dark chocolate bar chunk with raised squares. p = [outline, dark, mid, light, shine]
+  function bar(B, x, y, cw, ch, nx, ny, p) {
+    const w = nx * cw + 2, h = ny * ch + 2;
+    rect(B, x, y, w, h, p[0]);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const sx = x + 1 + i * cw, sy = y + 1 + j * ch;
+      rect(B, sx, sy, cw, ch, p[1]); rect(B, sx + 1, sy + 1, cw - 2, ch - 2, p[2]);
+      rect(B, sx + 1, sy + 1, cw - 2, 1, p[3]); rect(B, sx + 1, sy + 1, 1, ch - 2, p[3]); pt(B, sx + 1, sy + 1, p[4]);
+      rect(B, sx + 2, sy + ch - 2, cw - 3, 1, p[1]);
+    }
+  }
+
+  // glossy sheet fall that pours over a lip and parts into strands lower down; streaked
+  // body, lit left edges, shaded right edges. cols = [dark, mid, light, shine, lip]
+  function sheet(B, x0, w, y0, y1, cols, seed) {
+    const r = J.rng(seed), n = Math.max(2, R(w / 13)), gaps = [];
+    for (let i = 1; i < n; i++) gaps.push(i / n + (r() - 0.5) * 0.12);
+    const inside = (k, v) => { if (k < 0 || k >= w) return false; const u = k / w; for (const g of gaps) if (Math.abs(u - g) * w < v * 3.2 - 0.9) return false; return true; };
+    for (let y = R(y0); y < y1; y++) {
+      const m = y - y0, v = m / (y1 - y0);
+      for (let k = 0; k < w; k++) {
+        if (!inside(k, v)) continue;
+        const X = R(x0 + k), hs = J.hash(X, (y - X * 4) >> 3, seed);
+        let c = hs < 0.22 ? cols[0] : hs > 0.84 ? cols[2] : cols[1];
+        if (hs > 0.97) c = cols[3];
+        if (!inside(k - 1, v) || !inside(k - 2, v)) c = cols[2];
+        else if (!inside(k + 1, v) || (!inside(k + 2, v) && bay(X, y) < 0.5)) c = cols[0];
+        if (m < 2) c = cols[4]; else if (m < 4 && bay(X, y) < 0.5) c = cols[2];
+        pt(B, X, y, c);
+      }
+    }
+  }
+
+  S.choco = () => {
+    const sky = grad(['#56263e', '#8a3a48', '#bc5c4a', '#e08a4e', '#f2b466', '#fcd894'], [0, 0.2, 0.42, 0.64, 0.82, 1]);
+    glow(sky, 210, 206, 110, '#ffe2a0', 0.8, 4);
+    orb(sky, 210, 206, 22, ['#ffcc74', '#ffe2a0', '#fff6d6']);
+    for (const [x, y, w, t, c, tc, uc] of [[60, 120, 150, 3, '#a84c4c', '#c8644e', '#8a3a46'], [300, 104, 190, 4, '#9e4848', '#be5e4e', '#80344a'], [470, 140, 120, 3, '#c0644c', '#d87c50', '#a04c4a'], [120, 168, 130, 3, '#d27a4e', '#ea9a58', '#b8644c'], [380, 178, 170, 4, '#d8844e', '#f0a65c', '#c06c4c'], [560, 196, 90, 2, '#e6984f', '#f6b862', '#cc7a4c'], [10, 196, 70, 2, '#e29250', '#f4b460', '#c8764c']]) streak(sky, x, y, w, t, c, tc, uc);
+    // far: truffle mountains drizzled with white chocolate, with thin chocolate falls
+    const far = mk(), rf = J.rng(421);
+    const fd = []; for (let i = 0; i < 9; i++) fd.push([i * 71 + rf() * 30, 38 + rf() * 30, 40 + rf() * 52]);
+    fd.sort((a, b) => b[2] - a[2]);
+    const FT = hills(far, 248, fd, ['#6e3432', '#7e3e38', '#904a3e', '#a45846', '#b8684e'], { exp: 0.85, haze: '#dc9264', h0: 192, h1: 262, hm: 0.85, bottom: 274 });
+    { const D = icing(422, FT, 3, 10, 10, 214); for (let x = 0; x < W; x++) if (D[x] > 0) mvert(x, FT[x], FT[x] + D[x] * Math.min(1, (214 - FT[x]) / 12)); shade(far, ['#d8a888', '#e6bc9a', '#f2d2b0', '#faE2c4'.toLowerCase()], { rim: 2, sh: 1, haze: '#dc9264', h0: 190, h1: 262, hm: 0.6 }); }
+    for (const fx of [118, 352, 520]) { let bx = fx; for (let x = fx - 20; x < fx + 20; x++) if (FT[wx(x)] > FT[wx(bx)]) bx = x; stream(far, bx - 2, 5, FT[wx(bx)] + 2, 250, ['#7a3e36', '#8a4a3c', '#9a5442', '#b06a4e', '#c8845e'], 5); }
+    // mid: stacked wafer cliffs glazed with chocolate; the great chocolate falls pour off them
+    const mid = mk(), r2 = J.rng(423);
+    const wf = ['#8a5638', '#a06842', '#b27a4e', '#c48c5a'], cr = ['#c4a07e', '#d8b894'];
+    const slab = (x0, y0, w, h) => {
+      x0 = R(x0); w = R(w);
+      for (let y = y0; y < y0 + h; y++) for (let k = 0; k < w; k++) {
+        const x = x0 + k, u = k / w, m = y - y0;
+        let c = wf[1];
+        if (m === 0) c = wf[3]; else if (m === h - 1) c = wf[0];
+        else if ((k + 3) % 6 === 0 || m % 5 === 2) c = wf[0];
+        else if ((k + 2) % 6 === 0 || m % 5 === 3) c = wf[2];
+        if (u < 0.07 && m > 0) c = wf[3]; else if (u > 0.8 && (u > 0.9 || bay(x, y) < 0.5)) c = c === wf[3] || c === wf[2] ? wf[1] : wf[0];
+        if (k === 0 || k === w - 1) c = '#6a3e28';
+        pt(mid, x, y, c);
+      }
+    };
+    const cliffs = [[8, 72, 198], [98, 44, 216], [168, 100, 176], [298, 60, 206], [390, 112, 186], [534, 66, 210], [606, 30, 226]];
+    for (const [x0, w, top] of cliffs) {
+      let y = top, sx = x0, sw = w, first = true;
+      while (y < 272) {
+        const sh = 9 + (r2() * 4 | 0);
+        if (!first) { sx = x0 + (r2() - 0.5) * 7; sw = w + (r2() - 0.4) * 9; }
+        slab(sx, y, sw, sh); y += sh; first = false;
+        rect(mid, sx + 1, y, sw - 2, 3, cr[1]); rect(mid, sx + 1, y + 2, sw - 2, 1, cr[0]); rect(mid, sx + sw * 0.8, y, sw * 0.2 - 1, 3, cr[0]); y += 3;
+      }
+      const T = new Float32Array(W).fill(H + 10); for (let k = 0; k < w; k++) T[wx(x0 + k)] = top - 3;
+      const D = icing(424 + x0, T, 5, 7, 12, H); for (let k = -1; k <= w; k++) { const x = wx(x0 + k); mvert(x, top - 3, top - 3 + (k < 0 || k === w ? 3 : D[x])); }
+      mell(x0 + w * 0.32, top - 3, 6, 2.5); mell(x0 + w * 0.72, top - 3, 4, 2);
+      shade(mid, ['#3a1812', '#4c2216', '#64301e', '#86482c'], { rim: 2, sh: 2 });
+    }
+    fog(mid, 226, 270, '#b8744e', 0, 0.5, true);
+    const fcol = ['#4e2618', '#64321e', '#82462c', '#c48858', '#a8683e'];
+    const falls = [[188, 58, 176], [416, 54, 186], [22, 28, 198]];
+    for (const [fx, fw, ft] of falls) {
+      sheet(mid, fx, fw, ft - 2, 272, fcol, fx);
+      mclump(fx + fw / 2, 269, fw * 0.6 + 8, 5, 14, 3, 8, r2);
+    }
+    shade(mid, ['#8a4c30', '#ac6a44', '#cc8c5c', '#ecb47e'], { rim: 2, sh: 2 });
+    // the chocolate river
+    for (let y = 270; y < H; y++) { const t = (y - 270) / 50; for (let x = 0; x < W; x++) pt(mid, x, y, ['#7a4028', '#64321e', '#542a1a', '#46221a'][Math.min(3, qd(t * 3.2, x, y))]); }
+    for (let i = 0; i < 220; i++) { const x = r2() * W, y = 272 + 2 * ((r2() * 24) | 0), len = 3 + r2() * 9; rect(mid, x, y, len, 1, y < 284 ? '#9a5a36' : '#6e3822'); if (y < 284) pt(mid, x + len, y, '#7a4028'); }
+    for (const [fx, fw] of falls) for (let k = -8; k < fw + 8; k++) { pt(mid, fx + k, 270, '#c48a5c'); if (bay(fx + k, 271) < 0.6) pt(mid, fx + k, 271, '#a0603c'); }
+    mist(mid, 266, 7, '#b8784e', 0.45, 428);
+    // near: a bank of chocolate chunks, wafer rolls and chips
+    const near = mk(), r3 = J.rng(425), nf = ridge(426, 6, [2, 3, 5]), ny = (x) => 298 - nf(x);
+    for (let i = 0; i < 5; i++) { const x = i * 128 + 20 + r3() * 50; roll(near, x, ny(x) + 6, -PI / 2 + (r3() - 0.5) * 0.9, 50 + r3() * 30, 9, ['#3a1c12', '#9a6438', '#c08650', '#e0b07a', '#4a2416', '#6a3420']); }
+    const bp = ['#1e0c08', '#3a1a12', '#4e241a', '#6a3424', '#8a4a34'];
+    for (let i = 0; i < 6; i++) { const x = i * 107 + 60 + r3() * 40, nxs = 2 + (r3() * 3 | 0), nys = 2 + (i % 2); bar(near, R(x), R(ny(x)) - nys * 9 + 4, 10, 9, nxs, nys, bp); }
+    mcol(ny); shade(near, ['#24100a', '#341810', '#4a2416', '#643222'], { rim: 2 });
+    { const T = new Float32Array(W); for (let x = 0; x < W; x++) T[x] = ny(x); const D = icing(427, T, 3, 8, 7); for (let x = 0; x < W; x++) mvert(x, T[x], T[x] + D[x]); shade(near, ['#4a2418', '#5e2e1e', '#764028', '#94583a'], { rim: 2, sh: 1 }); }
+    for (let i = 0; i < 20; i++) { const x = (i * 33 + 7) % W, y = R(ny(x)) + 6 + (i % 3) * 5, s = 2 + (i % 2); for (let k = 0; k <= s * 2; k++) { const hw = R((k / (s * 2)) * s); rect(near, x - hw, y - s * 2 + k, hw * 2 + 1, 1, k < 2 ? '#4a2416' : '#2a120c'); } pt(near, x - 1, y - s, '#643222'); }
+    return { sky, layers: [{ B: far, f: 0.07, yf: 0.05 }, { B: mid, f: 0.2, yf: 0.16 }, { B: near, f: 0.44, yf: 0.32, off: 30 }], particles: 'sugar' };
+  };
+
+  // 5x5 glyphs for toy blocks
+  const GLYPH = {
+    A: ['.###.', '#...#', '#####', '#...#', '#...#'], B: ['####.', '#...#', '####.', '#...#', '####.'], C: ['.####', '#....', '#....', '#....', '.####'],
+    J: ['..###', '...#.', '...#.', '#..#.', '.##..'], W: ['#...#', '#...#', '#.#.#', '##.##', '#...#'], 1: ['..#..', '.##..', '..#..', '..#..', '.###.'],
+    2: ['####.', '....#', '.###.', '#....', '#####'], 3: ['####.', '....#', '.###.', '....#', '####.'], '*': ['..#..', '#####', '.###.', '.#.#.', '#...#'],
+  };
+  function glyph(B, ch, x, y, s, hex) { const g = GLYPH[ch]; for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (g[j][i] === '#') rect(B, x + i * s, y + j * s, s, s, hex); }
+  // wooden letter block in oblique view; (x, y) = top-left of the front face, s = face size.
+  // p = [outline, dark, mid, light, top, letter, letterShade]
+  function block(B, x, y, s, p, ch) {
+    x = R(x); y = R(y); const d = R(s * 0.32);
+    for (let j = 0; j < d; j++) { rect(B, x + d - j, y - d + j, s, 1, p[4]); pt(B, x + d - j + s, y - d + j, p[2]); for (let k = 0; k <= j; k++) pt(B, x + s + k, y - j + j - k + j - j, p[1]); }
+    for (let k = 0; k < d; k++) for (let j = 0; j < s; j++) pt(B, x + s + k, y + j - k, k === d - 1 ? p[0] : p[1]);
+    rect(B, x, y, s, s, p[2]); rect(B, x + 2, y + 2, s - 4, s - 4, p[2]);
+    rect(B, x + 1, y + 1, s - 2, 1, p[3]); rect(B, x + 1, y + 1, 1, s - 2, p[3]); rect(B, x + 1, y + s - 2, s - 2, 1, p[1]); rect(B, x + s - 2, y + 1, 1, s - 2, p[1]);
+    rect(B, x + 3, y + 3, s - 6, 1, p[1]); rect(B, x + 3, y + 3, 1, s - 6, p[1]); rect(B, x + 3, y + s - 4, s - 6, 1, p[3]); rect(B, x + s - 4, y + 3, 1, s - 6, p[3]);
+    for (let k = 0; k <= s + d; k++) { pt(B, x + k, y - (k > s ? k - s : 0) - (k <= s ? 0 : 0), k <= s ? p[0] : p[0]); }
+    rect(B, x, y, 1, s, p[0]); rect(B, x, y + s - 1, s, 1, p[0]); line(B, x, y, x + d, y - d, p[0]); line(B, x + d, y - d, x + s + d, y - d, p[0]); line(B, x + s + d, y - d, x + s + d, y + s - d, p[0]); line(B, x + s, y + s - 1, x + s + d, y + s - d - 1, p[0]); line(B, x + s, y, x + s + d, y - d, p[0]); rect(B, x + s, y, 1, s, p[0]);
+    if (ch) { const gs = Math.max(1, R((s - 8) / 7)), gx = x + R((s - gs * 5) / 2), gy = y + R((s - gs * 5) / 2); glyph(B, ch, gx + 1, gy + 1, gs, p[6]); glyph(B, ch, gx, gy, gs, p[5]); }
+  }
+  // five-point star, filled. pal = [outline, body, light]
+  function star5(B, cx, cy, r, pal) {
+    const pts = []; for (let i = 0; i < 10; i++) { const a = -PI / 2 + i * PI / 5, rr = i % 2 ? r * 0.45 : r; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+    mpoly(pts); shade(B, [pal[0], pal[1], pal[2]], { rim: 1, sh: 1 });
+  }
+
+  S.toybox = () => {
+    // the playroom wall: striped wallpaper with little stars, a rail, beadboard, skirting, floorboards
+    const sky = mk(), wp = ['#8aa2da', '#96aee2', '#a2baea'], pl = [266, 270, 276, 284, 294, 306, 320], PLJ = [], PLE = [];
+    for (let y = 0; y < H; y++) { PLJ[y] = pl.findIndex((v) => y < v); PLE[y] = pl.includes(y + 1) ? 2 : pl.includes(y) || y === 264 ? 1 : 0; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c;
+      if (y < 204) {
+        const sx = x % 32, lt = cl(0.25 + y / 220), shade0 = bay(x, y) < lt;
+        c = sx < 16 ? (shade0 ? wp[2] : wp[1]) : (shade0 ? wp[1] : wp[0]);
+        if (sx === 0 || sx === 15) c = wp[0];
+        const my = (y + (((x / 32) | 0) % 2) * 20) % 40, mx = sx - 8;
+        if (sx < 16 && ((Math.abs(mx) + Math.abs(my - 20) * 0.8 < 3.2 && (mx === 0 || my === 20)) || (Math.abs(mx) <= 1 && Math.abs(my - 20) <= 1))) c = '#c4d2f4';
+      } else if (y < 210) c = y === 204 ? '#fff6ec' : y < 207 ? '#ecdccc' : y === 209 ? '#9a8a8c' : '#c8b4a8';
+      else if (y < 254) { c = x % 8 === 0 ? '#c4b098' : x % 8 === 1 ? '#f2e6d4' : '#e4d4be'; if (y === 210) c = '#a8968c'; else if (y > 248) c = '#cdb9a2'; }
+      else if (y < 264) c = y === 254 ? '#fffaf0' : y < 258 ? '#f0e4d6' : y < 263 ? '#d8c8b6' : '#8a6a5a';
+      else { const j = PLJ[y]; c = j % 2 ? '#a8744c' : '#b4805a'; if (PLE[y] === 2) c = '#7c5034'; else if (PLE[y] === 1) c = '#c8966a'; if (((x + j * 53) % (90 + j * 20)) === 0) c = '#7c5034'; }
+      pt(sky, x, y, c);
+    }
+    for (let x = 0; x < W; x++) if (bay(x, 264) < 0.5) pt(sky, x, 264, '#6a4a3a');
+    // far: window on the night, bookshelf, crayon drawings, a clock, a dresser and its lamp
+    const far = mk();
+    { // the window
+      const x0 = 46, y0 = 76, w = 92, h = 108;
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) pt(far, x, y, bay(x, y) < (y - y0) / h * 1.3 ? '#34407c' : '#222a5a');
+      stars(far, 26, 441, y0 + 4, y0 + h - 30, ['#fff6d8', '#a8b0e0', '#6a74b0']);
+      orb(far, x0 + 64, y0 + 26, 9, ['#c8c8e0', '#f0f0fa', '#ffffff']); disc(far, x0 + 68, y0 + 23, 8, '#262e60');
+      for (let i = 0; i < 3; i++) streak(far, x0 + 6 + i * 28, y0 + 70 + i * 9, 34, 3, '#3e4a86', '#56629e', '#2c3670');
+      for (let x = x0; x < x0 + w; x++) { const t = 92 + Math.sin(x / 9) * 3 + Math.sin(x / 4) * 1.5; for (let y = R(y0 + t); y < y0 + h; y++) pt(far, x, y, y < y0 + t + 1 ? '#3a3a6a' : '#1c1e40'); }
+      rect(far, x0 - 4, y0 - 4, w + 8, 4, '#f4ece4'); rect(far, x0 - 4, y0 + h, w + 8, 4, '#f4ece4'); rect(far, x0 - 4, y0, 4, h, '#e8dcd2'); rect(far, x0 + w, y0, 4, h, '#d4c4bc'); rect(far, x0 + w / 2 - 2, y0, 4, h, '#e8dcd2'); rect(far, x0, y0 + h / 2 - 2, w, 4, '#e8dcd2');
+      rect(far, x0 - 8, y0 + h + 4, w + 16, 4, '#fff8f0'); rect(far, x0 - 8, y0 + h + 7, w + 16, 1, '#b8a8a0');
+      for (const s of [-1, 1]) for (let y = y0 - 8; y < y0 + h + 4; y++) { const u = (y - y0 + 8) / (h + 12), pinch = 1 - 0.55 * Math.exp(-Math.pow((u - 0.62) / 0.12, 2)), ww = R(22 * pinch); for (let k = 0; k < ww; k++) { const X = s < 0 ? x0 - 10 + k : x0 + w + 10 - k, ck = ((X >> 2) + (y >> 2)) % 2; let c = ck ? '#e8a8b8' : '#f6e0e4'; if (k === 0) c = '#c88898'; else if (k > ww - 3) c = ck ? '#d0909e' : '#e0c4ca'; pt(far, X, y, c); } }
+      rect(far, x0 - 20, y0 - 12, w + 40, 4, '#c8a078'); rect(far, x0 - 20, y0 - 12, w + 40, 1, '#e8c498'); disc(far, x0 - 21, y0 - 10, 3, '#e8c498'); disc(far, x0 + w + 20, y0 - 10, 3, '#e8c498');
+    }
+    { // crayon drawings taped to the wall
+      const dr = (x, y, k) => { rect(far, x, y, 30, 24, '#fcf8ee'); rect(far, x + 29, y + 1, 1, 23, '#d8d0c4'); rect(far, x + 1, y + 23, 29, 1, '#d8d0c4'); rect(far, x + 12, y - 2, 6, 3, '#e8e0b8');
+        if (k === 0) { disc(far, x + 7, y + 7, 3, '#f8c040'); for (let a = 0; a < 8; a++) pt(far, x + 7 + R(Math.cos(a * 0.785) * 5), y + 7 + R(Math.sin(a * 0.785) * 5), '#f0a030'); for (let j = 0; j < 6; j++) rect(far, x + 17 - j, y + 9 + j, 2 + j * 2, 1, '#e05050'); rect(far, x + 13, y + 15, 9, 6, '#f0d8a0'); rect(far, x + 16, y + 17, 3, 4, '#a06040'); rect(far, x + 1, y + 21, 28, 2, '#60b060'); }
+        else { for (let k2 = 0; k2 < 3; k2++) line(far, x + 4 + k2 * 8, y + 18, x + 4 + k2 * 8 + 3, y + 6, ['#5070d0', '#d05080', '#50a050'][k2]); disc(far, x + 22, y + 8, 3, '#f8c040'); rect(far, x + 3, y + 19, 24, 1, '#6080e0'); } };
+      dr(180, 96, 0); dr(214, 110, 1);
+    }
+    { // bookshelf with books, a bear and a rocket
+      const x0 = 276, top = 130, w = 78, b = 262;
+      rect(far, x0, top, w, b - top, '#7a5040'); rect(far, x0, top, 3, b - top, '#9a6a50'); rect(far, x0 + w - 3, top, 3, b - top, '#5a3a30'); rect(far, x0 - 3, top - 4, w + 6, 4, '#a87658'); rect(far, x0 - 3, top - 4, w + 6, 1, '#c89070');
+      const sy = [top + 4, top + 46, top + 88];
+      for (const yy of sy) { rect(far, x0 + 3, yy, w - 6, 38, '#4a2e2a'); rect(far, x0 + 3, yy + 38, w - 6, 4, '#9a6a50'); rect(far, x0 + 3, yy + 38, w - 6, 1, '#b88060'); }
+      const bc = ['#c06060', '#5a80c0', '#e0b050', '#60a070', '#a070c0', '#e08050'];
+      let bx = x0 + 5; let i = 0; while (bx < x0 + w - 8) { const bw = 4 + (i * 3) % 4, bh = 24 + (i * 7) % 12, c = bc[i % 6]; rect(far, bx, sy[1] + 38 - bh, bw, bh, c); rect(far, bx, sy[1] + 38 - bh, 1, bh, J.mixHex(c, '#ffffff', 0.3)); rect(far, bx, sy[1] + 38 - bh + 4, bw, 2, J.mixHex(c, '#000000', 0.25)); bx += bw + 1; i++; }
+      bx = x0 + 5; while (bx < x0 + 40) { const bw = 5, bh = 28 + (i * 5) % 8, c = bc[i % 6]; rect(far, bx, sy[2] + 38 - bh, bw, bh, c); rect(far, bx, sy[2] + 38 - bh, 1, bh, J.mixHex(c, '#ffffff', 0.3)); bx += bw + 1; i++; }
+      { const cx = x0 + 56, by = sy[2] + 38; disc(far, cx, by - 10, 8, '#b07a4a'); disc(far, cx, by - 22, 6, '#b07a4a'); disc(far, cx - 5, by - 27, 2, '#b07a4a'); disc(far, cx + 5, by - 27, 2, '#b07a4a'); disc(far, cx, by - 20, 2, '#e0b888'); pt(far, cx - 2, by - 23, '#2a1a1a'); pt(far, cx + 2, by - 23, '#2a1a1a'); disc(far, cx, by - 9, 4, '#d8a070'); rect(far, cx - 6, by - 16, 12, 2, '#c84848'); }
+      { const cx = x0 + 20, by = sy[0] + 38; rect(far, cx - 4, by - 26, 8, 22, '#e8e8f0'); rect(far, cx - 4, by - 26, 2, 22, '#ffffff'); rect(far, cx + 2, by - 26, 2, 22, '#b8b8c8'); for (let k = 0; k < 6; k++) rect(far, cx - 4 + k * 0.7, by - 32 + k, 8 - k * 1.4, 1, '#d04848'); disc(far, cx, by - 18, 2, '#5aa0e0'); rect(far, cx - 7, by - 8, 3, 6, '#d04848'); rect(far, cx + 4, by - 8, 3, 6, '#d04848'); }
+      { const cx = x0 + 52, by = sy[0] + 38; disc(far, cx, by - 9, 9, '#5a9ad8'); for (let k = -8; k <= 8; k++) pt(far, cx + k, by - 9 + R(Math.sin(k / 3) * 2), '#f6f0e0'); disc(far, cx - 3, by - 13, 2, '#a8d0f8'); }
+    }
+    { // wall clock
+      const cx = 420, cy = 104; disc(far, cx, cy, 15, '#c87850'); disc(far, cx, cy, 13, '#fbf4e8'); for (let a = 0; a < 12; a++) pt(far, cx + R(Math.cos(a * PI / 6) * 10), cy + R(Math.sin(a * PI / 6) * 10), '#8a6a5a'); line(far, cx, cy, cx, cy - 8, '#4a3a3a'); line(far, cx, cy, cx + 6, cy + 2, '#4a3a3a'); pt(far, cx, cy, '#c84848'); pt(far, cx - 9, cy - 9, '#e8a078');
+    }
+    { // dresser and lamp
+      const x0 = 490, top = 196, w = 104, b = 262;
+      glow(sky, x0 + 70, 150, 70, '#fff0c0', 0.5, 3);
+      rect(far, x0, top, w, b - top, '#d89a6a'); rect(far, x0, top, w, 2, '#f0b888'); rect(far, x0 + w - 3, top, 3, b - top, '#a86e4a'); rect(far, x0 - 3, top - 4, w + 6, 4, '#e8aa78'); rect(far, x0 - 3, top - 4, w + 6, 1, '#fcc898');
+      for (let j = 0; j < 3; j++) { const yy = top + 6 + j * 19; rect(far, x0 + 6, yy, w - 12, 16, '#c88a5c'); rect(far, x0 + 6, yy, w - 12, 1, '#e8aa78'); rect(far, x0 + 6, yy + 15, w - 12, 1, '#a06844'); disc(far, x0 + w / 2, yy + 8, 2, '#f8e0a0'); }
+      rect(far, x0 + 4, b - 2, 6, 2, '#8a5a3c'); rect(far, x0 + w - 10, b - 2, 6, 2, '#8a5a3c');
+      const lx = x0 + 70; rect(far, lx - 6, top - 6, 12, 2, '#5aa0a0'); rect(far, lx - 1, top - 30, 2, 24, '#5aa0a0'); for (let k = 0; k < 16; k++) rect(far, lx - 8 - k * 0.4, top - 50 + k, 16 + k * 0.8, 1, k < 2 ? '#fff4c8' : '#ffe09a'); rect(far, lx - 14, top - 35, 28, 1, '#e8b870');
+      for (let i = 0; i < 2; i++) { const bx = x0 + 14 + i * 9; block(far, bx, top - 13, 9, ['#6a4a4a', '#a85a5a', '#c87070', '#e89898', '#f0b0b0', '#fff0e0', '#a85a5a'], null); }
+    }
+    // pennant garland
+    { const pts = rope(far, 150, 52, 470, 52, 26, '#8a6a6a', 16); pts.forEach(([X, Y], i) => { const c = ['#e88a8a', '#f0d070', '#8ac8e8', '#a8d890'][i % 4]; for (let k = 0; k < 9; k++) rect(far, X - 5 + k * 0.5, Y + 1 + k, 10 - k, 1, c); pt(far, X - 5, Y + 1, '#ffffff'); }); }
+    // mid: towers of giant letter blocks, a stacking-ring toy and the train track
+    const mid = mk();
+    const bp = { r: ['#5a2a3a', '#a04a50', '#c4646a', '#dc8a86', '#e8a49e', '#fff2e2', '#7a3440'], y: ['#6a4a2a', '#c8963c', '#e4b454', '#f2cc7a', '#f8dc98', '#fff8e8', '#9a6a28'], b: ['#2a3a6a', '#4a6aa8', '#6488c4', '#88a8dc', '#a8c2ec', '#f4f8ff', '#344e88'], g: ['#2a5a3a', '#4a8a56', '#62a46a', '#86c084', '#a4d6a0', '#f4fff0', '#386a42'] };
+    const towers = [[30, [['r', 'A'], ['y', 'B'], ['b', 'C']]], [200, [['g', 'J'], ['r', 'W']]], [344, [['b', '1'], ['y', '2'], ['g', '3'], ['r', '*']]], [520, [['y', 'C'], ['b', 'A']]]];
+    for (const [x, list] of towers) list.forEach(([k, ch], i) => block(mid, x + ((i * 5) % 7) - 3, 254 - i * 34, 32, bp[k], ch));
+    block(mid, 82, 254, 32, bp.g, 'J'); block(mid, 560, 254, 32, bp.r, '1'); block(mid, 600, 262, 24, bp.b, null);
+    { // stacking rings
+      const cx = 140, b = 286; for (let i = 0; i < 6; i++) { const rw = 22 - i * 3, y = b - 8 - i * 7, c = ['#c4646a', '#e4a454', '#e4d460', '#7ab86a', '#6488c4', '#9a7ac4'][i]; for (let k = -rw; k <= rw; k++) { const u = k / rw, hh = R(4 * Math.sqrt(1 - u * u)); for (let j = -hh; j <= hh; j++) pt(mid, cx + k, y + j, u < -0.5 ? J.mixHex(c, '#ffffff', 0.25) : u > 0.55 ? J.mixHex(c, '#000000', 0.25) : c); } }
+      rect(mid, cx - 2, b - 56, 4, 14, '#e8c890'); disc(mid, cx, b - 58, 4, '#e88a6a'); disc(mid, cx - 1, b - 59, 1, '#ffc0a0');
+    }
+    // the wooden track
+    for (let x = 0; x < W; x++) { rect(mid, x, 282, 1, 6, '#c8965e'); pt(mid, x, 282, '#e8b880'); pt(mid, x, 284, '#9a6a40'); pt(mid, x, 285, '#a87648'); pt(mid, x, 287, '#7a5030'); if (x % 64 === 0) rect(mid, x, 283, 1, 4, '#7a5030'); }
+    // the train (own layer so it can drift along the track)
+    const train = mk();
+    { const ty = 282, x0 = 40;
+      const wheel = (cx, r, c) => { disc(train, cx, ty - r + 1, r, '#2a2a3a'); disc(train, cx, ty - r + 1, r - 1, c); pt(train, cx, ty - r + 1, '#2a2a3a'); pt(train, cx - 1, ty - r, J.mixHex(c, '#ffffff', 0.4)); };
+      // engine faces right
+      const ex = x0 + 110;
+      rect(train, ex, ty - 30, 22, 22, '#c84a4a'); rect(train, ex, ty - 30, 22, 2, '#e87070'); rect(train, ex + 4, ty - 26, 10, 8, '#ffe8b0'); rect(train, ex + 4, ty - 26, 10, 1, '#c8a070'); rect(train, ex - 2, ty - 34, 26, 4, '#5a5a8a'); rect(train, ex - 2, ty - 34, 26, 1, '#8a8ab8');
+      for (let k = 0; k < 26; k++) { const hw = 7; for (let j = -hw; j <= hw; j++) pt(train, ex + 22 + k, ty - 16 + j, j < -4 ? '#6a8ad0' : j > 4 ? '#344e88' : '#4a6aa8'); } for (let k = 0; k < 26; k += 6) rect(train, ex + 22 + k, ty - 23, 2, 15, '#e4b454');
+      rect(train, ex + 36, ty - 32, 6, 10, '#3a3a5a'); rect(train, ex + 34, ty - 34, 10, 3, '#5a5a8a'); disc(train, ex + 28, ty - 25, 2, '#e4b454');
+      for (let k = 0; k < 6; k++) rect(train, ex + 48 + k, ty - 9 + k * 0.5 - 2, 2, 8 - k, '#c84a4a');
+      wheel(ex + 8, 6, '#e4b454'); wheel(ex + 28, 5, '#e4b454'); wheel(ex + 42, 5, '#e4b454'); rect(train, ex + 8, ty - 6, 34, 1, '#9a9ab8');
+      // carriages
+      const car = (cx, c, c2) => { rect(train, cx, ty - 24, 34, 16, c); rect(train, cx, ty - 24, 34, 2, J.mixHex(c, '#ffffff', 0.35)); rect(train, cx, ty - 10, 34, 2, J.mixHex(c, '#000000', 0.25)); for (let k = 0; k < 3; k++) { rect(train, cx + 4 + k * 10, ty - 20, 6, 6, '#fff2cc'); rect(train, cx + 4 + k * 10, ty - 20, 6, 1, '#d8b888'); } rect(train, cx - 2, ty - 28, 38, 4, c2); rect(train, cx - 2, ty - 28, 38, 1, J.mixHex(c2, '#ffffff', 0.3)); wheel(cx + 8, 5, '#c8c8d8'); wheel(cx + 26, 5, '#c8c8d8'); rect(train, cx + 34, ty - 12, 4, 2, '#5a5a6a'); };
+      car(x0, '#62a46a', '#386a42'); car(x0 + 38, '#e4b454', '#9a6a28'); car(x0 + 76 - 2, '#6488c4', '#344e88');
+    }
+    // near: floor toys in the foreground
+    const near = mk();
+    for (let y = 296; y < H; y++) for (let x = 0; x < W; x++) pt(near, x, y, ['#8a5a3c', '#7a4c32', '#6a4028'][Math.min(2, qd((y - 296) / 24 * 2, x, y))]);
+    for (let x = 0; x < W; x++) { pt(near, x, 296, '#a8744c'); if ((x % 120) === 0) rect(near, x, 296, 1, 24, '#5a3622'); }
+    { // beach ball
+      const cx = 92, cy = 284, r = 14; for (let y = -r; y <= r; y++) for (let k = -r; k <= r; k++) { const d = Math.hypot(k, y); if (d > r) continue; const a = Math.atan2(y, k * 1.6), sg = ((a + PI) / (2 * PI) * 6 | 0) % 3, g = (k + y) / r; let c = ['#c85a5a', '#f2ead8', '#4a7ac0'][sg]; if (g > 0.5) c = J.mixHex(c, '#2a1a2a', 0.35); else if (g < -0.6) c = J.mixHex(c, '#ffffff', 0.3); if (d > r - 1) c = '#3a2a3a'; pt(near, cx + k, cy + y, c); } disc(near, cx - 5, cy - 6, 2, '#ffffff'); }
+    { // spinning top
+      const cx = 250, b = 296; for (let k = 0; k < 16; k++) { const hw = R(k < 10 ? 2 + k * 1.3 : 15 - (k - 10) * 2.4); rect(near, cx - hw, b - k - 4, hw * 2 + 1, 1, k % 4 < 2 ? '#d8a040' : '#5a8ac0'); pt(near, cx - hw, b - k - 4, '#2a2030'); pt(near, cx + hw, b - k - 4, '#2a2030'); } rect(near, cx - 1, b - 26, 2, 6, '#8a6a4a'); pt(near, cx, b - 3, '#2a2030'); }
+    { // crayons
+      const cr = ['#d04848', '#3a7ad0', '#e8b830', '#48a050']; cr.forEach((c, i) => { const x = 380 + i * 4, y = 292 - i * 2; rect(near, x, y, 26, 4, c); rect(near, x, y, 26, 1, J.mixHex(c, '#ffffff', 0.35)); rect(near, x + 5, y, 12, 4, J.mixHex(c, '#000000', 0.2)); for (let k = 0; k < 4; k++) rect(near, x + 26 + k, y + k * 0.5, 1, 4 - k, c); });
+    }
+    block(near, 470, 268, 26, bp.r, 'B'); block(near, 506, 276, 20, bp.y, null);
+    { // toy soldier
+      const cx = 600, b = 296; rect(near, cx - 4, b - 14, 3, 14, '#2a2a4a'); rect(near, cx + 1, b - 14, 3, 14, '#2a2a4a'); rect(near, cx - 5, b - 30, 10, 16, '#c84848'); rect(near, cx - 5, b - 30, 2, 16, '#e87070'); rect(near, cx - 5, b - 22, 10, 2, '#f0e0c0'); disc(near, cx, b - 34, 4, '#f0c8a0'); rect(near, cx - 4, b - 48, 8, 12, '#2a2a3a'); rect(near, cx - 4, b - 48, 2, 12, '#4a4a5a'); pt(near, cx - 1, b - 34, '#2a1a1a'); pt(near, cx + 2, b - 34, '#2a1a1a'); rect(near, cx + 6, b - 40, 2, 26, '#8a8a9a');
+    }
+    // top: a mobile of stars, a moon, a cloud and a little plane
+    const top = mk(), rt = J.rng(445);
+    rect(top, 0, 0, W, 8, '#5a6aa8'); rect(top, 0, 7, W, 1, '#3a4a80');
+    for (let i = 0; i < 4; i++) {
+      const cx = i * 160 + 80, bar0 = 26 + (i % 2) * 6;
+      rect(top, cx, 8, 1, bar0 - 8, '#3a4a80'); rect(top, cx - 40, bar0, 80, 2, '#c8a078'); rect(top, cx - 40, bar0, 80, 1, '#e8c498');
+      for (let k = 0; k < 3; k++) {
+        const hx = cx - 34 + k * 34, len = 14 + R(rt() * 26), y = bar0 + 2 + len;
+        rect(top, hx, bar0 + 2, 1, len, '#3a4a80');
+        const kind = (i + k) % 4;
+        if (kind === 0) star5(top, hx, y + 7, 8, ['#a87030', '#e8b848', '#fce090']);
+        else if (kind === 1) { mdisc(hx, y + 8, 8); cut(() => mdisc(hx + 4, y + 5, 7)); shade(top, ['#a89058', '#e8d498', '#fff4c8'], { rim: 1, sh: 1 }); }
+        else if (kind === 2) { mclump(hx, y + 6, 9, 3, 6, 3, 5, rt); shade(top, ['#8a9ac8', '#dce4f6', '#ffffff'], { rim: 1, sh: 1 }); }
+        else { rect(top, hx - 9, y + 4, 18, 5, '#d85a5a'); rect(top, hx - 9, y + 4, 18, 1, '#f08a8a'); rect(top, hx - 2, y + 1, 4, 12, '#4a7ac0'); rect(top, hx - 2, y + 1, 1, 12, '#7aa8e0'); rect(top, hx + 9, y + 3, 2, 7, '#e8b848'); rect(top, hx - 11, y + 2, 3, 4, '#d85a5a'); }
+      }
+    }
+    tint(far, '#a4b4e2', 0.2); tint(mid, '#a8b4de', 0.24); tint(train, '#a8b4de', 0.24); tint(near, '#4a3242', 0.22); tint(top, '#4a5a98', 0.38);
+    return { sky, layers: [{ B: far, f: 0.08, yf: 0.06 }, { B: mid, f: 0.22, yf: 0.16 }, { B: train, f: 0.22, yf: 0.16, drift: -14 }, { B: near, f: 0.46, yf: 0.32, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'dust' };
+  };
+
+  // firework burst frozen mid-bloom: drooping rays of dots, bright near the tip. cols = [glow, tail, body, tip]
+  function burst(B, cx, cy, r, n, cols, seed) {
+    const rr = J.rng(seed);
+    glow(B, cx, cy, r * 1.5, cols[0], 0.35, 3);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * PI * 2 + rr() * 0.2, L = r * (0.8 + rr() * 0.25);
+      for (let t = 0.25; t <= 1; t += 0.06) {
+        const x = cx + Math.cos(a) * L * t, y = cy + Math.sin(a) * L * t + t * t * r * 0.28;
+        if (t < 0.55 && ((t * 50) | 0) % 2) continue;
+        pt(B, x, y, t > 0.9 ? cols[3] : t > 0.6 ? cols[2] : cols[1]);
+      }
+    }
+    pt(B, cx, cy, cols[3]);
+  }
+  // string of light bulbs on a sagging wire; returns nothing. cols cycle through bulbs
+  function bulbs(B, x0, y0, x1, y1, sag, wire, cols, step) {
+    const pts = rope(B, x0, y0, x1, y1, sag, wire, step || 8);
+    pts.forEach(([X, Y], i) => { const c = cols[i % cols.length]; pt(B, X, Y + 1, c); pt(B, X, Y + 2, c); pt(B, X + 1, Y + 1, J.mixHex(c, '#ffffff', 0.5)); });
+  }
+  // pointed striped tent. pal = [outline, stripeA dark, stripeA, stripeB dark, stripeB, trim]
+  function tent(B, cx, base, w, h, rh, pal, door) {
+    const x0 = R(cx - w / 2);
+    for (let y = base - h; y < base; y++) for (let k = 0; k < w; k++) { const st = (((k + 2) / 8) | 0) % 2, u = k / w; let c = st ? pal[2] : pal[4]; if (u > 0.68) c = st ? pal[1] : pal[3]; if (k === 0 || k === w - 1) c = pal[0]; pt(B, x0 + k, y, c); }
+    for (let k = 0; k < rh; k++) { const hw = (w / 2 + 3) * (k / rh), y = base - h - rh + k; for (let j = -R(hw); j <= R(hw); j++) { const u = j / (hw + 0.01), st = ((((u + 1) * 4) | 0) % 2); let c = st ? pal[2] : pal[4]; if (u > 0.35) c = st ? pal[1] : pal[3]; if (Math.abs(j) === R(hw)) c = pal[0]; pt(B, cx + j, y, c); } }
+    for (let k = -R(w / 2 + 3); k <= R(w / 2 + 3); k++) { const sc = R(Math.abs(Math.sin(k / 3)) * 2); rect(B, cx + k, base - h, 1, 2 + sc, pal[5]); pt(B, cx + k, base - h + 2 + sc, pal[0]); }
+    rect(B, cx, base - h - rh - 8, 1, 8, pal[0]); for (let k = 0; k < 4; k++) rect(B, cx + 1, base - h - rh - 8 + k * 0.5, 6 - k * 1.5, 1, pal[5]);
+    if (door) { for (let y = 0; y < h * 0.62; y++) { const hw = R(Math.min(w * 0.16, (y + 2) * 0.4)); rect(B, cx - hw, base - R(h * 0.62) + y, hw * 2 + 1, 1, y < 2 ? door[1] : door[0]); } }
+  }
+
+  S.carnival = () => {
+    const sky = grad(['#16123a', '#261c52', '#4a2a68', '#843e76', '#c45e72', '#ec9070', '#fcc488'], [0, 0.18, 0.36, 0.54, 0.7, 0.86, 1]);
+    stars(sky, 90, 451, 0, 150, ['#fff4e0', '#a898d0', '#6a5a98']);
+    burst(sky, 116, 146, 28, 22, ['#f8a8d0', '#a8406a', '#f070a8', '#ffe0f0'], 1);
+    burst(sky, 336, 122, 36, 26, ['#ffe6a0', '#a86a30', '#f8c050', '#fff8d8'], 2);
+    burst(sky, 540, 158, 22, 18, ['#a8f0ff', '#3a7aa0', '#70d0f0', '#e8ffff'], 3);
+    burst(sky, 236, 176, 14, 14, ['#c8f8b0', '#4a8a50', '#90e070', '#f0fff0'], 4);
+    for (const [x, y, w] of [[40, 196, 110], [300, 210, 150], [500, 186, 90]]) streak(sky, x, y, w, 3, '#b45a74', '#d07a7e', '#94486c');
+    // far: low hills, a roller coaster and distant tents, all in the dusk haze
+    const far = mk(), hf = ridge(452, 8, [2, 3, 5]);
+    const ct = (x) => 196 + 34 * Math.cos((x / W) * PI * 4) + 14 * Math.sin((x / W) * PI * 6 + 1) + (Math.abs(((x + 40) % 320) - 160) < 30 ? -18 * Math.cos(((((x + 40) % 320) - 160) / 30) * PI / 2) : 0);
+    for (let x = 0; x < W; x++) { const y = ct(x); mrow(R(y), x, x + 1); mrow(R(y) + 1, x, x); if (x % 10 === 0) mline(x, y, x, 262, 0.6); if (x % 20 === 0) { mline(x, y + 3, x + 10, Math.max(y, ct(x + 10)) + 24, 0.5); mline(x + 10, ct(x + 10) + 3, x, Math.max(y, ct(x)) + 24, 0.5); } }
+    for (let i = 0; i < 5; i++) { const x = 40 + i * 130, b = 258; mpoly([[x - 16, b], [x + 16, b], [x + 16, b - 10], [x, b - 24], [x - 16, b - 10]]); mrect(x, b - 30, 1, 6); }
+    mcol((x) => 254 - hf(x));
+    shade(far, ['#3c2c5c', '#46325e', '#563a6a', '#6c4676'], { rim: 1, sh: 0, haze: '#7c4a72', h0: 190, h1: 270, hm: 0.55 });
+    for (let x = 4; x < W; x += 9) { const y = R(ct(x)) - 1; pt(far, x, y, (x / 9 | 0) % 2 ? '#ffd88a' : '#ff9ab8'); }
+    for (let i = 0; i < 40; i++) { const x = (i * 53) % W, y = 252 - hf(x) + 2 + (i % 4); pt(far, x, y, i % 3 ? '#ffd88a' : '#f8a8c8'); }
+    // the ferris wheel
+    const wheel = mk(), cx = 210, cy = 172, Rw = 72;
+    { const st = ['#2c2048', '#3e2c5c', '#56407a', '#7a5c9a'];
+      for (const s of [-1, 1]) { mline(cx, cy, cx + s * 40, 276, 3, 4); mline(cx + s * 16, cy + 40, cx + s * 26, cy + 40, 1.2); }
+      mline(cx - 26, cy + 66, cx + 26, cy + 66, 1.4);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; mline(cx, cy, cx + Math.cos(a) * Rw, cy + Math.sin(a) * Rw, 1.1, 0.7); }
+      for (let a = 0; a < PI * 2; a += 0.004) { mrow(R(cy + Math.sin(a) * Rw), cx + Math.cos(a) * Rw - 1, cx + Math.cos(a) * Rw + 1); mrow(R(cy + Math.sin(a) * (Rw - 7)), cx + Math.cos(a) * (Rw - 7), cx + Math.cos(a) * (Rw - 7)); }
+      for (let i = 0; i < 32; i++) { const a0 = (i / 32) * PI * 2, a1 = ((i + 1) / 32) * PI * 2; mline(cx + Math.cos(a0) * Rw, cy + Math.sin(a0) * Rw, cx + Math.cos(a1) * (Rw - 7), cy + Math.sin(a1) * (Rw - 7), 0.5); }
+      mdisc(cx, cy, 9);
+      shade(wheel, st, { rim: 1, sh: 1 });
+      disc(wheel, cx, cy, 6, '#8a6aa8'); disc(wheel, cx - 1, cy - 1, 3, '#c8a8e0'); pt(wheel, cx, cy, '#ffe8b0');
+      const gc = [['#c85a6a', '#e88a8a'], ['#e0a050', '#f8c878'], ['#5a8ac8', '#88b8e8'], ['#6aa870', '#98d098']];
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * PI * 2 + PI / 16, px0 = R(cx + Math.cos(a) * Rw), py0 = R(cy + Math.sin(a) * Rw), c = gc[i % 4];
+        rect(wheel, px0, py0, 1, 4, '#2c2048');
+        const gx = px0 - 5, gy = py0 + 4;
+        rect(wheel, gx, gy, 11, 9, c[0]); rect(wheel, gx, gy, 11, 1, c[1]); rect(wheel, gx + 2, gy + 2, 7, 3, '#ffe6a8'); rect(wheel, gx + 2, gy + 2, 7, 1, '#ffd080'); rect(wheel, gx - 1, gy - 1, 13, 1, '#2c2048'); rect(wheel, gx, gy + 9, 11, 1, '#2c2048'); rect(wheel, gx + 10, gy, 1, 9, J.mixHex(c[0], '#000000', 0.3));
+      }
+      for (let i = 0; i < 64; i++) { const a = (i / 64) * PI * 2, X = R(cx + Math.cos(a) * (Rw + 1)), Y = R(cy + Math.sin(a) * (Rw + 1)); pt(wheel, X, Y, i % 2 ? '#ffe0a0' : '#ffa0c0'); }
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; for (let t = 0.3; t < 0.95; t += 0.16) pt(wheel, cx + Math.cos(a) * Rw * t, cy + Math.sin(a) * Rw * t, '#ffe8b8'); }
+      // ticket booth at the foot
+      rect(wheel, cx - 16, 252, 32, 24, '#4a2e5a'); rect(wheel, cx - 16, 252, 3, 24, '#5e3c6e'); rect(wheel, cx - 9, 258, 18, 8, '#ffd890'); rect(wheel, cx - 9, 258, 18, 1, '#e8a860'); for (let k = -18; k < 18; k++) rect(wheel, cx + k, 248, 1, 4 + (Math.abs(Math.sin(k / 3)) * 2 | 0), ((k + 40) >> 2) % 2 ? '#c85a6a' : '#e8d0c0');
+    }
+    // a helter-skelter in the distance on the wheel layer
+    { const hx = 470, b = 270, hh = 120; for (let y = b - hh; y < b; y++) { const hw = 8 + (y - (b - hh)) * 0.06; for (let k = -R(hw); k <= R(hw); k++) pt(wheel, hx + k, y, k < -hw * 0.4 ? '#a87a9a' : k > hw * 0.4 ? '#6a4a72' : '#8a6488'); } for (let k = 0; k < 18; k++) { const hw = 13 * k / 18; for (let j = -R(hw); j <= R(hw); j++) pt(wheel, hx + j, b - hh - 18 + k, ((j + 40) >> 2) % 2 ? '#c46a7a' : '#e8c8b8'); } rect(wheel, hx, b - hh - 26, 1, 8, '#3e2c5c'); rect(wheel, hx + 1, b - hh - 26, 5, 3, '#f0a0b8');
+      for (let t = 0; t < 7 * PI; t += 0.02) { const y = b - 6 - t * (hh - 10) / (7 * PI), hw = 8 + (y - (b - hh)) * 0.06 + 5, X = hx + Math.cos(t) * hw; if (Math.sin(t) > -0.2) { pt(wheel, X, y, '#e8d0a8'); pt(wheel, X, y + 1, '#b08870'); pt(wheel, X, y + 2, '#b08870'); } } }
+    // mid: striped tents with lit doorways, a carousel, lamp posts with string lights
+    const mid = mk();
+    const tp = [['#2c1630', '#7a3446', '#9a4656', '#b49090', '#d4b0a6', '#e8c070'], ['#1e1a38', '#2e4a6a', '#3e6286', '#a8a4b4', '#cac4cc', '#e8c070']];
+    const door = ['#ffd890', '#fff0c0'];
+    tent(mid, 60, 276, 56, 30, 34, tp[0], door); tent(mid, 330, 278, 70, 34, 40, tp[1], door); tent(mid, 410, 274, 40, 24, 26, tp[0], door); tent(mid, 600, 276, 48, 28, 30, tp[1], door);
+    { // carousel
+      const ccx = 180, b = 278, cw = 96;
+      for (let y = 0; y < 10; y++) rect(mid, ccx - cw / 2, b - 10 + y, cw, 1, y < 2 ? '#e8c070' : y < 4 ? '#b08850' : '#6a4a4a');
+      for (let k = 0; k < 9; k++) { const x = ccx - cw / 2 + 6 + k * 10.5; rect(mid, x, b - 56, 2, 46, '#e8d0a0'); rect(mid, x, b - 56, 1, 46, '#fff0c8'); if (k % 2 === 0) { const hy = b - 36 + (k % 4) * 3; rect(mid, x - 5, hy, 12, 6, '#f4ece0'); rect(mid, x - 5, hy + 5, 12, 1, '#b8a8a8'); rect(mid, x + 6, hy - 5, 4, 6, '#f4ece0'); rect(mid, x - 4, hy + 6, 1, 5, '#c8b8b0'); rect(mid, x + 5, hy + 6, 1, 5, '#c8b8b0'); rect(mid, x - 6, hy, 1, 3, '#c85a6a'); } }
+      rect(mid, ccx - cw / 2 - 4, b - 62, cw + 8, 7, '#e8c070'); rect(mid, ccx - cw / 2 - 4, b - 62, cw + 8, 1, '#fff0b0'); for (let x = ccx - cw / 2 - 4; x < ccx + cw / 2 + 4; x += 6) pt(mid, x + 2, b - 59, '#fff8d8');
+      for (let k = 0; k < 26; k++) { const hw = (cw / 2 + 6) * (k / 26), y = b - 88 + k; for (let j = -R(hw); j <= R(hw); j++) { const u = j / (hw + 0.01), st = (((u + 1) * 6) | 0) % 2; pt(mid, ccx + j, y, st ? (u > 0.3 ? '#7a3446' : '#a84a5a') : (u > 0.3 ? '#b49090' : '#e0c4b4')); } }
+      for (let k = -cw / 2 - 6; k <= cw / 2 + 6; k++) { const sc = R(Math.abs(Math.sin(k / 4)) * 3); rect(mid, ccx + k, b - 62 - 1, 1, 1, '#c89848'); for (let j = 0; j < sc; j++) pt(mid, ccx + k, b - 55 + j, '#a84a5a'); }
+      disc(mid, ccx, b - 90, 3, '#e8c070'); rect(mid, ccx, b - 102, 1, 10, '#2c1630'); rect(mid, ccx + 1, b - 102, 6, 3, '#f0a0b8');
+    }
+    const posts = [0, 120, 250, 380, 500];
+    for (const x of posts) { rect(mid, x, 222, 2, 56, '#2c2040'); rect(mid, x - 3, 220, 8, 2, '#3e2c5c'); lamp(mid, x + 1, 216, 2, '#fff6d0', '#ffd890', '#8a5a6a', 10); }
+    for (let i = 0; i < posts.length; i++) { const a = posts[i], b = i + 1 < posts.length ? posts[i + 1] : W; bulbs(mid, a + 1, 222, b + 1, 222, 14, '#2c2040', ['#ffe08a', '#ff9ab8', '#a8e8ff', '#c8f0a0'], 7); }
+    for (let x = 0; x < W; x++) { for (let y = 276; y < H; y++) pt(mid, x, y, bay(x, y) < (y - 276) / 40 ? '#2a1a34' : '#3a2440'); if (bay(x, 276) < 0.7) pt(mid, x, 276, '#5a3a5a'); }
+    // near: food stalls under scalloped awnings and a balloon seller
+    const near = mk(), nb = 300;
+    for (let y = nb; y < H; y++) for (let x = 0; x < W; x++) pt(near, x, y, '#1a1024');
+    const stall = (x, w, c1, c2) => {
+      rect(near, x, nb - 40, w, 40, '#24162e'); rect(near, x, nb - 40, 2, 40, '#342040'); rect(near, x + 4, nb - 30, w - 8, 12, '#e8a860'); rect(near, x + 4, nb - 30, w - 8, 1, '#ffd890'); rect(near, x + 4, nb - 19, w - 8, 2, '#a86a48');
+      for (let k = 0; k < 6; k++) { rect(near, x + 8 + k * ((w - 16) / 6), nb - 26, 3, 4, ['#f0e0c0', '#c86a50', '#f8d070'][k % 3]); }
+      for (let y = 0; y < 12; y++) for (let k = -3; k < w + 3; k++) { const st = (((k + 30) / 6) | 0) % 2; pt(near, x + k, nb - 54 + y, y < 1 ? '#1a1024' : st ? c1 : c2); }
+      for (let k = -3; k < w + 3; k++) { const ph = ((k + 30) % 6) / 6, d = R(Math.sin(ph * PI) * 3); for (let j = 0; j < d; j++) pt(near, x + k, nb - 42 + j, (((k + 30) / 6) | 0) % 2 ? c1 : c2); }
+      rect(near, x - 2, nb - 56, w + 4, 2, '#1a1024');
+    };
+    stall(40, 64, '#8a3446', '#c8a898'); stall(300, 72, '#2e4a6a', '#b8b4c0'); stall(520, 56, '#7a5a2a', '#d0bc98');
+    { // balloon seller
+      const bx = 200; rect(near, bx - 3, nb - 30, 6, 30, '#1e1428'); disc(near, bx, nb - 34, 4, '#1e1428');
+      const bc = [['#a83a50', '#d86078'], ['#c88a30', '#f0b850'], ['#3a6aa0', '#5a90d0'], ['#4a8a50', '#70b878'], ['#7a4a9a', '#a070c8']];
+      for (let i = 0; i < 7; i++) { const a = -PI / 2 + (i - 3) * 0.32, L = 44 + (i % 3) * 8, ex = bx + 4 + Math.cos(a) * L * 0.6, ey = nb - 34 + Math.sin(a) * L; line(near, bx + 4, nb - 30, ex, ey + 7, '#c8b8c8'); const c = bc[i % 5]; mell(ex, ey, 6, 7.5); shade(near, ['#1e1428', c[0], c[1], J.mixHex(c[1], '#ffffff', 0.4)], { rim: 2, sh: 1 }); pt(near, R(ex) - 2, R(ey) - 3, '#ffffff'); pt(near, ex, ey + 8, c[0]); }
+    }
+    // top: bunting and string lights
+    const top = mk();
+    for (let i = 0; i < 4; i++) { const pts = rope(top, i * 160, 14, i * 160 + 160, 14, 18, '#2a1a34', 12); pts.forEach(([X, Y], k) => { const c = ['#c8506a', '#e8b850', '#4a8ac8', '#6ab070'][(k + i) % 4]; for (let j = 0; j < 10; j++) rect(top, X - 5 + j * 0.5, Y + 1 + j, 10 - j, 1, j === 0 ? J.mixHex(c, '#ffffff', 0.3) : c); }); }
+    for (let i = 0; i < 4; i++) bulbs(top, i * 160 + 80, 6, i * 160 + 240, 6, 30, '#2a1a34', ['#ffe08a', '#ffb0c8', '#b0f0ff'], 9);
+    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: wheel, f: 0.12, yf: 0.1 }, { B: mid, f: 0.24, yf: 0.18 }, { B: near, f: 0.46, yf: 0.32, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'fireworks' };
+  };
+
+  // blend every painted pixel toward hex by a (atmospheric tint of a whole layer, no dithering)
+  function tint(B, hex, a, y0, y1) {
+    const [tr, tg, tb] = J.hex(hex);
+    for (let i = (y0 || 0) * W, n = (y1 || H) * W; i < n; i++) { const v = B.d[i]; if (!v) continue; const r0 = v & 255, g0 = (v >> 8) & 255, b0 = (v >> 16) & 255; B.d[i] = ((255 << 24) | (R(b0 + (tb - b0) * a) << 16) | (R(g0 + (tg - g0) * a) << 8) | R(r0 + (tr - r0) * a)) >>> 0; }
+  }
+  // spotlight cone from (x0, y0) to (x1, y1), half-widths w0 -> w1, brightening what it falls on
+  function beam(B, x0, y0, x1, y1, w0, w1, hex, a) {
+    const [gr, gg, gb] = J.hex(hex);
+    for (let y = Math.max(0, R(y0)); y <= Math.min(H - 1, R(y1)); y++) {
+      const v = (y - y0) / (y1 - y0), cx = x0 + (x1 - x0) * v, hw = w0 + (w1 - w0) * v;
+      for (let x = R(cx - hw); x <= R(cx + hw); x++) {
+        const e = 1 - Math.abs(x - cx) / hw, lv = Math.min(2, qd(e * 3.2, x, y)); if (lv <= 0) continue;
+        const i = y * W + wx(x), p = B.d[i]; if (!p) continue;
+        const t = a * lv / 2 * (1 - v * 0.35), r0 = p & 255, g0 = (p >> 8) & 255, b0 = (p >> 16) & 255;
+        B.d[i] = ((255 << 24) | (R(b0 + (gb - b0) * t) << 16) | (R(g0 + (gg - g0) * t) << 8) | R(r0 + (gr - r0) * t)) >>> 0;
+      }
+    }
+  }
+
+  S.bigtop = () => {
+    // the canvas: panels radiating from two king-pole peaks per repeat, dark at the crown
+    const sky = mk(), far = mk();
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const px0 = x < 320 ? 160 : 480, dx = x - px0, dy = y + 70, a = Math.atan2(dx, dy), st = ((((a / PI) * 22) | 0) + 40) % 2;
+      const sag = Math.abs(((a / PI) * 22 % 1 + 1) % 1 - 0.5);
+      const lt = cl((y - 10) / 210) + (sag < 0.08 ? -0.15 : 0);
+      const lv = Math.max(0, Math.min(3, qd(lt * 3, x, y)));
+      let c = st ? ['#240a16', '#3a1020', '#521828', '#6a2030'][lv] : ['#2a1a22', '#46303a', '#64484c', '#7e5e5a'][lv];
+      if (Math.abs(x - 320) < 1 || x === 0) c = '#1a0810';
+      const i = y * W + x; far.d[i] = C(c); sky.d[i] = lv < 2 ? far.d[i] : C(st ? '#3a1020' : '#46303a');
+    }
+    // grandstand: tiers of benches packed with a silhouetted crowd, rim-lit from the rigging
+    const rc = J.rng(461);
+    const person = (x, y, r, col, rim) => {
+      disc(far, x, y, r, col); rect(far, x - r - 2, y + r - 1, r * 2 + 5, 9, col); rect(far, x - r - 1, y + r - 2, r * 2 + 3, 1, col);
+      for (let a = -2.7; a < -1.1; a += 0.25) pt(far, x + Math.cos(a) * r, y + Math.sin(a) * r, rim);
+      pt(far, x - r - 1, y + r - 1, rim);
+    };
+    for (let row = 0; row < 7; row++) {
+      const by = 194 + row * 13, f = row / 6, r = R(2 + f * 2), gap = 7 + f * 5;
+      const col = J.mixHex('#2c1824', '#0e040a', f), rim = J.mixHex('#7a5a64', '#6a4450', f), bench = J.mixHex('#6a4442', '#4a2a2a', f);
+      rect(far, 0, by, W, 13, J.mixHex('#4e3240', '#2e1822', f)); rect(far, 0, by + 10, W, 1, J.mixHex(bench, '#8a6040', 0.4)); rect(far, 0, by + 11, W, 2, bench);
+      for (let x = rc() * gap; x < W; x += gap * (0.8 + rc() * 0.5)) {
+        if (((x + 40) % 160) < 14) continue; // aisles
+        const hx = R(x), hy = by + 2 + (rc() < 0.25 ? -1 : 0);
+        person(hx, hy, r, col, rim);
+        const k = rc();
+        if (k < 0.08) { rect(far, hx - r, hy - r - 3, r * 2 + 1, 3, col); rect(far, hx - r - 1, hy - r, r * 2 + 3, 1, col); }
+        else if (k < 0.16) { line(far, hx - r - 1, hy + 2, hx - r - 3, hy - 6, col); line(far, hx + r + 1, hy + 2, hx + r + 3, hy - 6, col); }
+        else if (k < 0.2 && row > 3) { rect(far, hx + r, hy + 3, 3, 4, '#c8b8a0'); rect(far, hx + r, hy + 3, 3, 1, '#ffe8a0'); pt(far, hx + r + 1, hy + 5, '#a84040'); }
+        else if (k < 0.25) pt(far, hx + r + 1, hy + 4, rc() < 0.5 ? '#ffe08a' : '#a8e8ff');
+      }
+    }
+    for (let x = 0; x < W; x++) { const a = ((x + 40) % 160); if (a < 12) for (let y = 194; y < 285; y++) pt(far, x, y, (y >> 2) % 2 ? '#2e1a20' : '#3a2228'); }
+    rect(far, 0, 284, W, 3, '#8a6a3a'); rect(far, 0, 284, W, 1, '#c8a050'); for (let x = 0; x < W; x += 10) rect(far, x, 276, 2, 8, '#6a4a2a');
+    rect(far, 0, 276, W, 2, '#a88040');
+    for (let y = 287; y < H; y++) for (let x = 0; x < W; x++) pt(far, x, y, bay(x, y) < (y - 287) / 40 ? '#2a1018' : '#381820');
+    beam(far, 120, 0, 60, 300, 6, 46, '#fff0c8', 0.32); beam(far, 300, 0, 380, 300, 6, 52, '#fff0c8', 0.3); beam(far, 520, 0, 470, 300, 5, 40, '#ffd8e8', 0.28);
+    // mid: king poles, rigging, trapezes, a tightrope and a rope ladder
+    const mid = mk(), pole = (x) => {
+      for (let y = 0; y < 286; y++) for (let k = -3; k <= 3; k++) { const st = ((y + k * 1.5 + 200) % 14) < 7; let c = st ? '#94363e' : '#b8a898'; if (k <= -2) c = st ? '#b04a52' : '#d4c6b4'; else if (k >= 2) c = st ? '#62222c' : '#86786e'; if (Math.abs(k) === 3) c = '#2a1018'; pt(mid, x + k, y, c); }
+      rect(mid, x - 6, 280, 13, 6, '#6a4a3a'); rect(mid, x - 6, 280, 13, 1, '#a88060');
+    };
+    const poles = [150, 470];
+    for (const x of poles) {
+      for (const s of [-1, 1]) for (let k = 0; k < 4; k++) line(mid, x, 10 + k * 18, x + s * (90 + k * 40), -10, '#3a2028');
+      pole(x);
+      rect(mid, x - 14, 120, 29, 4, '#8a6a4a'); rect(mid, x - 14, 120, 29, 1, '#c8a070'); rect(mid, x - 14, 124, 29, 1, '#4a2a22'); line(mid, x - 12, 124, x - 3, 140, '#4a2a22'); line(mid, x + 12, 124, x + 3, 140, '#4a2a22');
+    }
+    rope(mid, poles[0] + 14, 121, poles[1] - 14, 121, 6, '#c8b8a0');
+    rope(mid, poles[1] + 14, 121, poles[0] + W - 14, 121, 6, '#c8b8a0');
+    const trap = (x, y0, len, w) => { line(mid, x - w / 2, y0, x - w / 2 + 1, y0 + len, '#c8b8a0'); line(mid, x + w / 2, y0, x + w / 2 - 1, y0 + len, '#c8b8a0'); rect(mid, x - w / 2, y0 + len, w + 1, 2, '#c8a050'); rect(mid, x - w / 2, y0 + len, w + 1, 1, '#f0d080'); };
+    trap(236, 0, 132, 14); trap(292, 0, 158, 14); trap(560, 0, 146, 16); trap(40, 0, 124, 12);
+    { const x = 380; for (let y = 0; y < 170; y++) { pt(mid, x, y + Math.sin(y / 40) * 2, '#a89880'); pt(mid, x + 8, y + Math.sin(y / 40) * 2, '#a89880'); if (y % 9 === 0) line(mid, x, y, x + 8, y, '#c8b8a0'); } }
+    // near: the ring curb with gold stars, a pedestal and the front row
+    const near = mk();
+    for (let x = 0; x < W; x++) {
+      const t = 274 + R(Math.sin((x / W) * PI * 2) * 3);
+      for (let y = t; y < t + 12; y++) { const m = y - t; pt(near, x, y, m < 2 ? '#e8c060' : m < 3 ? '#a87a3a' : m > 10 ? '#5a1622' : ((x % 32) < 16 ? '#a8303c' : '#8a2432')); }
+      if (x % 32 === 8) { const sy = t + 7; for (let k = -2; k <= 2; k++) { pt(near, x + k, sy, '#f0d070'); pt(near, x, sy + k, '#f0d070'); } pt(near, x, sy, '#fff8d0'); }
+      for (let y = t + 12; y < H; y++) pt(near, x, y, bay(x, y) < (y - t - 12) / 20 ? '#140810' : '#1e0c16');
+    }
+    { const x = 260, b = 276; for (let k = 0; k < 20; k++) { const hw = 13 - Math.abs(k - 10) * 0.3; rect(near, x - hw, b - 22 + k, hw * 2, 1, k < 3 ? '#f0d070' : k > 16 ? '#c8a050' : (k % 6 < 3 ? '#3a5aa8' : '#c84a5a')); } for (let k = -2; k <= 2; k++) { pt(near, x + k, b - 12, '#ffffff'); pt(near, x, b - 12 + k, '#ffffff'); } }
+    for (let i = 0; i < 46; i++) { const x = i * 14 + ((i * 7) % 5), hy = 300 + ((i * 13) % 5), col = i % 3 ? '#0c040a' : '#12060e'; disc(near, x, hy, 5, col); rect(near, x - 8, hy + 3, 17, 20, col); if (i % 9 === 4) { rect(near, x + 5, hy - 12, 2, 10, col); disc(near, x + 6, hy - 13, 2, col); } }
+    // top: scalloped valance and hanging bulbs
+    const top = mk();
+    for (let x = 0; x < W; x++) {
+      const bx = x % 40, dip = R(Math.sin((bx / 40) * PI) * 9), st = (x % 20) < 10;
+      for (let y = 0; y < 16 + dip; y++) pt(top, x, y, y < 3 ? '#1a0810' : st ? (y > 10 + dip ? '#7a2030' : '#a02c3a') : (y > 10 + dip ? '#a89080' : '#d0c0aa'));
+      rect(top, x, 16 + dip, 1, 2, '#c89a48'); pt(top, x, 18 + dip, x % 2 ? '#8a6a30' : '#e8c060');
+    }
+    for (let i = 0; i < 16; i++) { const x = i * 40 + 20, y = 25 + 9; rect(top, x, y, 1, 4, '#3a2028'); lamp(top, x, y + 6, 1, '#fffae0', '#ffd890', '#8a5a40', 5); }
+    return { sky, layers: [{ B: far, f: 0.06, yf: 0.05 }, { B: mid, f: 0.2, yf: 0.16 }, { B: near, f: 0.44, yf: 0.32, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'confetti' };
+  };
+
+  // direct-draw painters other background files may reuse (all take a kit buffer first)
+  J.bg.kit2 = { grad, halo, glow, streak, tint, beam, mist, fog, orb, rope, pillar, column, blade, frond, lolly, cane, block, tent, bulbs, burst, sheet, hills, icing, qd };
 })();
