@@ -13,8 +13,12 @@
   const solidAt = (room, x, y) => SOLID.has(tileAt(room, x, y));
   const wetAt = (room, x, y) => { const t = tileAt(room, x, y); return t === T.LIQUID || t === T.LIQUIDTOP; };
   const hard = (k) => k === 'star' || k === 'mega';
+  // heavy hits from the new abilities break through shields, crowns and shyness (light ones don't)
+  const HEAVY = new Set(['bomb', 'hammer', 'drill', 'stone', 'thunder']);
+  const tough = (k) => hard(k) || HEAVY.has(k);
   const clink = (e) => { J.audio.play('bump'); e.level.particles.burst(e.cx, e.cy, 4, { color: ['#ffffff', '#ffd060'], speed: 1.5, life: 10, size: 1 }); return 'block'; };
   const sil = (e) => (e.flash > 0 && e.flash % 4 < 2 ? '#ffffff' : undefined);
+  const pcy = (p) => p.y + p.h / 2;           // the player has cx but no cy getter
 
   // =====================================================================================
   //                                WORLD 3: WHISPERING WILDS
@@ -35,10 +39,10 @@
     think() {
       const p = this.p, L = this.level; this.mt++;
       if (this.free === undefined) this.free = !wetAt(L.room, this.cx, this.cy);   // placed in open air: a flying fish
-      const dx = p.cx - this.cx, dy = p.cy - this.cy;
+      const dx = p.cx - this.cx, dy = pcy(p) - this.cy;
       if (this.mode === 0) {
         if (Math.abs(this.x + this.dir * 0.6 - this.hx) > this.range || !this.swim(this.dir * 0.6, Math.sin(this.t * 0.06) * 0.25)) this.dir *= -1;
-        if (this.mt > 70 && playerAlive(p) && Math.abs(dx) < 104 && Math.abs(dy) < 60 && (this.free || wetAt(L.room, p.cx, p.cy) || Math.abs(dy) < 24)) { this.mode = 1; this.mt = 0; this.facePlayer(); J.audio.play('tick'); }
+        if (this.mt > 70 && playerAlive(p) && Math.abs(dx) < 104 && Math.abs(dy) < 60 && (this.free || wetAt(L.room, p.cx, pcy(p)) || Math.abs(dy) < 24)) { this.mode = 1; this.mt = 0; this.facePlayer(); J.audio.play('tick'); }
       } else if (this.mode === 1) {            // wind-up: 0.55 s of gnashing and bubbles
         this.facePlayer();
         if (this.mt % 5 === 0) L.particles.add({ x: this.cx + this.dir * 8, y: this.cy, vx: this.dir * 0.4, vy: -0.7, life: 22, color: J.pick(['#ffffff', '#c8f0ff']), size: 2, fade: true });
@@ -56,6 +60,7 @@
       }
     }
     frameName() {
+      if (this.dying) return 'ec_chomp_tired';
       if (this.mode === 1) return this.mt < 14 || this.mt % 8 < 4 ? 'ec_chomp_tell1' : 'ec_chomp_tell2';
       if (this.mode === 2) return this.mt % 8 < 4 ? 'ec_chomp_bite1' : 'ec_chomp_bite2';
       if (this.mode === 3) return 'ec_chomp_tired';
@@ -72,74 +77,114 @@
     }
   }
 
-  // Voltel: electric eel on a sine path. Every few seconds it charges up; while lit the whole body shocks.
+  // Voltel: electric eel that laps a racetrack lane at constant speed (so its body always trails out
+  // properly). Every few seconds it charges up; while lit the whole body shocks and yo-yos fizzle on it.
   class Voltel extends Enemy {
     constructor(l, x, y, o) {
       super(l, x, y, { kind: 'voltel', w: 14, h: 10, frames: ['ec_volt_head'], gravity: false, score: 400 });
       const n = nums(o);
-      this.ox = this.x; this.oy = this.y - 3; this.vert = o.args.includes('v'); this.range = (n[0] || 5) * TS; this.ph = n[1] || 0;
-      this.N = 32; this.tx = new Float32Array(this.N).fill(this.cx); this.ty = new Float32Array(this.N).fill(this.oy + 5); this.hi = 0;
+      this.vert = o.args.includes('v'); this.L = Math.max(1, n[0] || 5) * TS; this.r = 9; this.sp = 0.85;
+      this.P = 2 * this.L + 2 * Math.PI * this.r;
+      this.ph = ((n[1] || 0) % 1) * this.P; this.cyc = Math.round((n[1] || 0) * 320);
+      this.mx = x + 8; this.my = y + 8;                      // lane centre
+      this.s = this.ph; this.place();
     }
-    seg(k, out) { const i = (this.hi - k + this.N * 2) % this.N; out.x = this.tx[i]; out.y = this.ty[i]; return out; }
+    // position along the lane at arc length s (top straight -> right U-turn -> bottom straight -> left U-turn)
+    at(s, out) {
+      const L = this.L, r = this.r, P = this.P; s = ((s % P) + P) % P;
+      let u, w, du;
+      if (s < L) { u = s - L / 2; w = -r; du = 1; }
+      else if (s < L + Math.PI * r) { const th = (s - L) / r; u = L / 2 + Math.sin(th) * r; w = -Math.cos(th) * r; du = Math.cos(th); }
+      else if (s < 2 * L + Math.PI * r) { u = L / 2 - (s - L - Math.PI * r); w = r; du = -1; }
+      else { const th = (s - 2 * L - Math.PI * r) / r; u = -L / 2 - Math.sin(th) * r; w = Math.cos(th) * r; du = -Math.cos(th); }
+      if (this.vert) { out.x = this.mx + w; out.y = this.my + u; out.d = w < 0 ? -1 : 1; }
+      else { out.x = this.mx + u; out.y = this.my + w; out.d = du > 0.05 ? 1 : du < -0.05 ? -1 : (w < 0 ? 1 : -1); }
+      return out;
+    }
+    place() { const q = this.at(this.s, Voltel.tmp); this.x = q.x - this.w / 2; this.y = q.y - this.h / 2; if (this.vert) this.facePlayer(); else this.dir = q.d; }
     think() {
-      const L = this.level, p = this.p, a = this.t * 0.016 + this.ph;
-      if (this.vert) { this.y = this.oy + Math.sin(a) * this.range * 0.5; this.x = this.ox + Math.sin(this.t * 0.07) * 6; this.facePlayer(); }
-      else { this.x = this.ox + Math.sin(a) * this.range * 0.5; this.y = this.oy + Math.sin(this.t * 0.07) * 5; this.dir = Math.cos(a) >= 0 ? 1 : -1; }
-      this.hi = (this.hi + 1) % this.N; this.tx[this.hi] = this.cx; this.ty[this.hi] = this.cy;
-      const c = (this.t + Math.round(this.ph * 40)) % 320;
+      const L = this.level, p = this.p;
+      this.s += this.sp; this.place();
+      const c = (this.t + this.cyc) % 320;
       this.tell = c >= 176 && c < 214; this.hot = c >= 214 && c < 290;
       this.spiky = this.hot; this.stompable = !this.hot; this.light = this.hot ? 54 : this.tell ? 28 : 0;
       if (!this.onScreen()) return;
       if (c === 176 || c === 190 || c === 202) J.audio.play('tick');
       if (c === 214) J.audio.play('shield');
-      if (this.tell && c % 6 === 0) L.particles.add({ x: this.cx + J.rr(-8, 8), y: this.cy + J.rr(-8, 8), life: 8, color: '#fff6a0', size: 1 });
+      const s = Voltel.tmp;
+      if (this.tell && c % 5 === 0) { this.at(this.s - 6 - ((c * 7) % 30), s); L.particles.add({ x: s.x + J.rr(-5, 5), y: s.y + J.rr(-5, 5), life: 8, color: J.pick(['#fff6a0', '#ffffff']), size: 1 }); }
       if (this.hot) {
-        const s = Voltel.tmp;
-        if (c % 3 === 0) { this.seg(1 + ((Math.random() * 5) | 0) * 5, s); L.particles.add({ x: s.x + J.rr(-6, 6), y: s.y + J.rr(-6, 6), vx: J.rr(-0.5, 0.5), vy: J.rr(-0.5, 0.5), life: 10, color: J.pick(['#ffffff', '#fff6a0', '#8ee0ff']), size: J.pick([1, 2]) }); }
-        if (playerAlive(p)) for (let k = 5; k <= 25; k += 5) { this.seg(k, s); if (Math.abs(p.cx - s.x) < p.w / 2 + 4 && Math.abs(p.cy - s.y) < p.h / 2 + 4) { p.hurt(this); break; } }
+        if (c % 3 === 0) { this.at(this.s - J.rr(4, 34), s); L.particles.add({ x: s.x + J.rr(-6, 6), y: s.y + J.rr(-6, 6), vx: J.rr(-0.5, 0.5), vy: J.rr(-0.5, 0.5), life: 10, color: J.pick(['#ffffff', '#fff6a0', '#8ee0ff']), size: J.pick([1, 2]) }); }
+        if (playerAlive(p)) for (const d of Voltel.SEG) { this.at(this.s - d[0], s); if (Math.abs(p.cx - s.x) < p.w / 2 + d[2] && Math.abs(pcy(p) - s.y) < p.h / 2 + d[2]) { p.hurt(this); break; } }
       }
     }
+    hit(k, src) {
+      if (this.hot && k === 'yoyo') { J.audio.play('bump'); this.level.particles.burst(this.cx, this.cy, 5, { color: ['#ffffff', '#fff6a0', '#8ee0ff'], speed: 1.6, life: 10, size: 1 }); return 'block'; }
+      return super.hit(k, src);
+    }
     draw(ctx, cx, cy) {
-      const z = this.hot || (this.tell && this.t % 6 < 3) ? 'z' : '', flip = this.dir < 0, s = Voltel.tmp;
       if (this.dying) return this.drawFrame(ctx, cx, cy, 'ec_volt_dizzy');
-      const parts = [[26, 'ec_volt_tail'], [21, 'ec_volt_seg3'], [16, 'ec_volt_seg2'], [11, 'ec_volt_seg'], [6, 'ec_volt_seg']];
-      for (const [k, name] of parts) {
-        this.seg(k, s);
-        let f = flip; if (k === 26) { const q = this.seg(21, Voltel.tmp2); f = q.x < s.x; }
-        A.draw(ctx, name + z, Math.round(s.x - cx), Math.round(s.y - cy), { flip: f, sil: sil(this) });
+      const z = this.hot || (this.tell && this.t % 6 < 3) ? 'z' : '', s = Voltel.tmp, sl = sil(this);
+      for (let pass = 0; pass < 2; pass++) for (let i = Voltel.SEG.length - 1; i >= 0; i--) {
+        const [d, name] = Voltel.SEG[i], bob = Math.round(Math.sin(this.t * 0.2 - i * 0.9) * 1.2);
+        if (pass && name === 'ec_volt_tail') continue;
+        this.at(this.s - d, s);
+        A.draw(ctx, name + z + (pass ? 'f' : ''), Math.round(s.x - cx), Math.round(s.y - cy) + (this.vert ? 0 : bob), { flip: s.d < 0, sil: sl });
       }
-      const head = this.hot ? (this.t % 10 < 5 ? 'ec_volt_bite' : 'ec_volt_head') : 'ec_volt_head';
-      A.draw(ctx, head + z, Math.round(this.cx - cx), Math.round(this.cy - cy), { flip, sil: sil(this) });
-      if (this.hot) for (let k = 3; k <= 24; k += 7) { this.seg(k, s); if ((this.t + k) % 6 < 3) A.draw(ctx, (this.t + k) % 12 < 6 ? 'ec_spark1' : 'ec_spark2', Math.round(s.x - cx + ((this.t * 7 + k * 3) % 9) - 4), Math.round(s.y - cy + ((this.t * 5 + k) % 9) - 4), {}); }
+      const head = this.hot ? (this.t % 10 < 5 ? 'ec_volt_bite' : 'ec_volt_head') : this.tell ? 'ec_volt_bite' : 'ec_volt_head';
+      A.draw(ctx, head + z, Math.round(this.cx - cx), Math.round(this.cy - cy), { flip: this.dir < 0, sil: sl });
+      if (this.hot) for (let k = 0; k < 4; k++) { if ((this.t + k * 3) % 6 >= 3) continue; this.at(this.s - 6 - k * 8, s); A.draw(ctx, (this.t + k) % 12 < 6 ? 'ec_spark1' : 'ec_spark2', Math.round(s.x - cx + ((this.t * 7 + k * 5) % 9) - 4), Math.round(s.y - cy + ((this.t * 5 + k * 3) % 9) - 4), {}); }
     }
     frameName() { return 'ec_volt_head'; }
   }
-  Voltel.tmp = { x: 0, y: 0 }; Voltel.tmp2 = { x: 0, y: 0 };
+  // body pieces: [distance behind the head along the lane, sprite, hit radius]
+  Voltel.SEG = [[7, 'ec_volt_seg', 4], [11.5, 'ec_volt_seg', 4], [16, 'ec_volt_seg2', 3], [20.5, 'ec_volt_seg2', 3], [25, 'ec_volt_seg3', 2], [29, 'ec_volt_seg3', 2], [33, 'ec_volt_tail', 2]];
+  Voltel.tmp = { x: 0, y: 0, d: 1 };
 
-  // Shellback: friendly turtle ferry. A moving platform that floats on any liquid (or swims a route in swim rooms).
+  // Shellback: friendly turtle ferry. A moving platform that floats on any liquid surface (placed one row
+  // above the surface it snaps down onto it), or with 'v' swims a vertical route in swim rooms.
   class Shellback extends Enemy {
     constructor(l, x, y, o) {
       super(l, x, y, { kind: 'shellback', w: 22, h: 10, frames: F4('ec_shell'), animRate: 9, gravity: false, harmful: false, stompable: false, score: 0 });
       const n = nums(o);
-      this.y = y - 3; this.ox = this.x; this.oy = this.y; this.vert = o.args.includes('v'); this.range = (n[0] || 5) * TS; this.sp = (n[1] || 1) * 0.012; this.ph = n[2] || 0;
-      this.platform = true; this.alwaysAwake = true; this.dx = 0; this.dy = 0; this.sink = 0; this.dir = 1; this.blink = 0;
+      this.y = y - 3; this.ox = this.x; this.oy = this.y; this.snapped = false; this.vert = o.args.includes('v'); this.range = (n[0] || 5) * TS; this.sp = (n[1] || 1) * 0.012; this.ph = n[2] || 0;
+      this.platform = true; this.alwaysAwake = true; this.dx = 0; this.dy = 0; this.sink = 0; this.dir = 1; this.blink = 0; this.wl = null;
     }
     think() {
-      const p = this.p, L = this.level, px = this.x, py = this.y, a = this.t * this.sp + this.ph, k = 0.5 - 0.5 * Math.cos(a);
+      const p = this.p, L = this.level;
+      if (!this.snapped) {                     // (the room isn't known in the constructor) placed above a surface: drop onto it
+        this.snapped = true;
+        for (let k = 0, ty = Math.floor((this.oy + 3) / TS); k < 3; k++) { const t = tileAt(L.room, this.cx, (ty + k) * TS); if (t === T.LIQUIDTOP) { this.oy = this.y = (ty + k) * TS - 3; break; } if (t !== T.EMPTY) break; }
+      }
+      const px = this.x, py = this.y, a = this.t * this.sp + this.ph, k = 0.5 - 0.5 * Math.cos(a);
       let by = this.oy;
       if (this.vert) by = this.oy - k * this.range; else { this.x = this.ox + k * this.range; this.dir = Math.sin(a) >= 0 ? 1 : -1; }
       const riding = p.onGround && p.ground === this;
-      this.sink += ((riding ? 2 : 0) - this.sink) * 0.2; this.riding = riding;
+      if (riding && !this.riding) { this.sink = 4; J.audio.play('land'); }        // a little dip as Jamie lands
+      this.sink += ((riding ? 2 : 0) - this.sink) * 0.15; this.riding = riding;
       this.y = by + Math.sin(this.t * 0.05) + this.sink;
       this.dx = this.x - px; this.dy = this.y - py;
       if (riding) p.y = this.y - p.h;
       if (this.blink > 0) this.blink--;
-      if (this.t % 9 === 0 && this.onScreen() && !this.vert) L.particles.add({ x: this.cx - this.dir * 13, y: this.y + 6, vx: -this.dir * 0.4, vy: -0.2, life: 18, color: J.pick(['#ffffff', '#c8f0ff']), size: 1, fade: true });
+      // waterline: the surface tile under the shell, if any (drawn half-submerged)
+      this.wl = null;
+      for (let r = Math.floor(this.y / TS); r <= Math.floor((this.y + 18) / TS); r++) if (tileAt(L.room, this.cx, r * TS) === T.LIQUIDTOP) { this.wl = r * TS + 3; break; }
+      if (this.wl !== null && this.onScreen() && this.t % 7 === 0 && Math.abs(this.dx) > 0.05) L.particles.add({ x: this.cx - this.dir * 13, y: this.wl, vx: -this.dir * 0.5, vy: -0.25, life: 16, color: J.pick(['#ffffff', '#c8f0ff']), size: 1, fade: true });
+      if (this.vert && this.onScreen() && this.t % 20 === 0) L.particles.add({ x: this.cx + 10, y: this.y + 4, vy: -0.6, life: 40, color: '#c8f0ff', size: 1, fade: true });
     }
     contact() {}
     hit(k) { void k; this.blink = 24; return 'block'; }
     frameName() { if (this.riding) return Math.floor(this.t / 14) % 2 ? 'ec_shell_ride1' : 'ec_shell_ride2'; if (this.blink > 0 || this.t % 150 < 8) return 'ec_shell_blink'; return super.frameName(); }
-    draw(ctx, cx, cy) { A.draw(ctx, this.frameName(), Math.round(this.cx - cx), Math.round(this.y + 17 - cy), { flip: this.dir < 0 }); }
+    draw(ctx, cx, cy) {
+      const n = this.frameName(), X = Math.round(this.cx - cx), Y = Math.round(this.y + 17 - cy), o = { flip: this.dir < 0 };
+      if (this.wl === null) { A.draw(ctx, n, X, Y, o); return; }
+      const W = Math.round(this.wl - cy);
+      ctx.save(); ctx.globalAlpha = 0.45; A.draw(ctx, n, X, Y, o); ctx.restore();                         // submerged part, seen through the water
+      ctx.save(); ctx.beginPath(); ctx.rect(X - 20, Y - 24, 40, W - (Y - 24)); ctx.clip(); A.draw(ctx, n, X, Y, o); ctx.restore();
+      ctx.fillStyle = '#ffffff';                                                                           // ripple hugging the shell
+      const sh = Math.floor(this.t / 6) % 3;
+      ctx.fillRect(X - 13 - sh, W, 3, 1); ctx.fillRect(X + 10 + sh, W, 3, 1); ctx.globalAlpha = 0.6; ctx.fillRect(X - 9, W + 1, 2, 1); ctx.fillRect(X + 7, W + 1, 2, 1); ctx.globalAlpha = 1;
+    }
   }
 
   // Cocomonk: swings on a vine under a ceiling and lobs stompable coconuts.
@@ -204,7 +249,7 @@
   class Bogglob extends Hopper {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'bogglob', w: 22, h: 16, frames: F4('ec_glob'), animRate: 9, score: 200 }); this.wait = 50 + (x % 40); this.land = 0; void o; }
     think() { this.hop(-4.6, 1.0, 92); }
-    frameName() { if (!this.onGround) return this.vy < 1 ? 'ec_glob_air' : 'ec_glob3'; if (this.land > 0 || this.wait < 14) return 'ec_glob_squat'; return super.frameName(); }
+    frameName() { if (this.dying) return 'ec_glob_hurt'; if (!this.onGround) return this.vy < 1 ? 'ec_glob_air' : 'ec_glob3'; if (this.land > 0 || this.wait < 14) return 'ec_glob_squat'; return super.frameName(); }
     hit(kind, src) {
       if (this.dying || this.dead) return 'pass';
       if (kind === 'ice' || kind === 'bump' || kind === 'shell' || hard(kind)) return super.hit(kind, src);
@@ -250,8 +295,9 @@
       else this.walk();
     }
     frameName() {
+      if (this.dying) return 'ec_fuzz_dizzy';
       if (this.mode === 1) return 'ec_fuzz_tell';
-      if (this.mode === 2) return this.t % 8 < 4 ? 'ec_fuzz_ball1' : 'ec_fuzz_ball2';
+      if (this.mode === 2) return 'ec_fuzz_ball' + (1 + Math.floor(this.t / 3) % 4);
       if (this.mode === 4) return 'ec_fuzz_dizzy';
       return super.frameName();
     }
@@ -349,9 +395,10 @@
       if (this.onScreen()) J.audio.play('fire');
       this.level.particles.burst(this.cx, this.y - 2, 10, { color: ['#ffd23a', '#ff8a2a', '#e8343c'], speed: 2, angle: -Math.PI / 2, spread: 1.6, life: 20, size: 2, fade: true });
     }
-    hit(kind, src) { if (this.spiky && !hard(kind)) return clink(this); return super.hit(kind, src); }
+    hit(kind, src) { if (this.spiky && !tough(kind)) return clink(this); return super.hit(kind, src); }
     onHurt() { this.mode = 4; this.mt = 0; this.level.shake(2, 6); }
     frameName() {
+      if (this.dying) return 'ec_tiki_hurt';
       if (this.mode === 1) return 'ec_tiki_tell';
       if (this.mode === 2) return 'ec_tiki_air';
       if (this.mode === 3) return Math.floor(this.t / 10) % 2 ? 'ec_tiki_dizzy1' : 'ec_tiki_dizzy2';
@@ -374,7 +421,7 @@
   class Shygeist extends Enemy {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'shygeist', w: 16, h: 17, frames: F4('ec_shy'), animRate: 7, gravity: false, score: 400 }); this.shy = false; this.un = 0; this.a = 1; void o; }
     think() {
-      const p = this.p, dx = p.cx - this.cx, dy = p.cy - this.cy, d = Math.hypot(dx, dy) || 1;
+      const p = this.p, dx = p.cx - this.cx, dy = pcy(p) - this.cy, d = Math.hypot(dx, dy) || 1;
       this.looked = playerAlive(p) && Math.abs(dx) > 4 && J.sign(-dx) === p.facing;
       if (this.looked) { if (!this.shy && this.onScreen()) J.audio.play('move'); this.shy = true; this.un = 16; } else if (this.un > 0) this.un--; else this.shy = false;
       this.stompable = !this.shy;
@@ -384,8 +431,8 @@
       this.x += this.vx; this.y += this.vy + Math.sin(this.t * 0.08) * 0.25;
       this.a += ((this.shy ? 0.62 : 1) - this.a) * 0.2;
     }
-    hit(k, s) { if (this.shy && !hard(k)) return 'pass'; return super.hit(k, s); }
-    frameName() { if (!this.shy) return super.frameName(); if (!this.looked) return 'ec_shy_peek'; return Math.floor(this.t / 14) % 2 ? 'ec_shy_hide1' : 'ec_shy_hide2'; }
+    hit(k, s) { if (this.shy && !tough(k)) return 'pass'; return super.hit(k, s); }
+    frameName() { if (this.dying) return 'ec_shy_hurt'; if (!this.shy) return super.frameName(); if (!this.looked) return 'ec_shy_peek'; return Math.floor(this.t / 14) % 2 ? 'ec_shy_hide1' : 'ec_shy_hide2'; }
     draw(ctx, cx, cy) {
       if (this.dying) return super.draw(ctx, cx, cy);
       ctx.globalAlpha = this.a; this.drawFrame(ctx, cx, cy, this.frameName(), { oy: 3, ox: this.shy && this.looked ? (this.t % 6 < 3 ? 0 : 1) : 0 }); ctx.globalAlpha = 1;
@@ -415,10 +462,10 @@
       // a little startled hop when Jamie gets close in front of it
       const p = this.p;
       if (this.hopT > 0) this.hopT--;
-      if (this.onGround && this.hopT === 0 && Math.abs(p.cx - this.cx) < 44 && Math.abs(p.cy - this.cy) < 30 && J.sign(p.cx - this.cx) === this.dir) { this.vy = -3.2; this.hopT = 120; this.onGround = false; }
+      if (this.onGround && this.hopT === 0 && Math.abs(p.cx - this.cx) < 44 && Math.abs(pcy(p) - this.cy) < 30 && J.sign(p.cx - this.cx) === this.dir) { this.vy = -3.2; this.hopT = 120; this.onGround = false; }
       this.walk();
     }
-    frameName() { return this.onGround ? super.frameName() : 'ec_jack_tell'; }
+    frameName() { return this.dying ? 'ec_jack_hurt' : this.onGround ? super.frameName() : 'ec_jack_tell'; }
     onDie(kind) { if (kind === 'ice') return; const L = this.level; L.add(new WitchFlame(L, this.cx, this.y + this.h)); if (this.onScreen()) J.audio.play('fire'); }
   }
 
@@ -448,8 +495,8 @@
       this.h = Math.max(1, this.rise); this.y = this.groundY - this.h; this.harmful = this.rise > 6;
     }
     contact() { if (this.rise > 6) super.contact(); }
-    hit(k, s) { if (this.rise < 6 && k !== 'pound' && !hard(k)) return 'pass'; return super.hit(k, s); }
-    frameName() { if (this.mode === 4) return 'ec_grab_fist'; if (this.mode === 3 && this.mt > 50) return 'ec_grab_curl'; return super.frameName(); }
+    hit(k, s) { if (this.rise < 6 && k !== 'pound' && !tough(k)) return 'pass'; return super.hit(k, s); }
+    frameName() { if (this.dying) return 'ec_grab_curl'; if (this.mode === 4) return 'ec_grab_fist'; if (this.mode === 3 && this.mt > 50) return 'ec_grab_curl'; return super.frameName(); }
     draw(ctx, cx, cy) {
       if (this.dying) return super.draw(ctx, cx, cy);
       const X = Math.round(this.cx - cx), Y = Math.round(this.groundY - cy);
@@ -480,7 +527,7 @@
         if (this.mt % 6 === 0) L.particles.add({ type: 'sprite', sprite: 'spark1', x: this.cx + this.dir * 11 + J.rr(-4, 4), y: this.y - 6 + J.rr(-4, 4), life: 12, fade: true });
         if (this.mt === 17) J.audio.play('tick');
         if (this.mt >= 33) {
-          const a0 = Math.atan2(p.cy - (this.y + 6), dx);
+          const a0 = Math.atan2(pcy(p) - (this.y + 6), dx);
           for (const da of [-0.32, 0, 0.32]) L.add(new EShot(L, this.cx + this.dir * 10, this.y + 4, Math.cos(a0 + da) * 2, Math.sin(a0 + da) * 2, { w: 6, h: 8, frames: ['ec_card1', 'ec_card2', 'ec_card3', 'ec_card2'], ghost: true, life: 150, trail: ['#ffffff', '#d6a8ff'] }));
           J.audio.play('yoyo'); this.mode = 3; this.mt = 0;
         }
@@ -532,7 +579,7 @@
       this.h -= 13; this.y += 13; this.speed += 0.25; J.audio.play('break');
     }
     think() { this.walk(); if (this.hp === 1 && this.onGround && this.t % 36 === 0) { this.vy = -2.8; this.onGround = false; } }
-    frameName() { return this.frames[Math.floor(this.t / this.animRate) % 4]; }
+    frameName() { return this.dying ? 'ec_skull_hurt' : this.frames[Math.floor(this.t / this.animRate) % 4]; }
     draw(ctx, cx, cy) {
       if (this.dying || this.flatT > 0) return super.draw(ctx, cx, cy);
       const n = this.hp, f = Math.floor(this.t / this.animRate) % 4, step = f % 2 ? -1 : 0;
@@ -555,13 +602,14 @@
     constructor(l, x, y, o) {
       super(l, x, y, { kind: 'cuckoo', w: 14, h: 11, frames: ['ec_cuckoo1'], gravity: false, score: 500, harmful: false });
       const n = nums(o);
-      this.bx = x + 8; this.by = y + 22; this.reach = (n[0] || 3) * TS; this.mt = Math.round((n[1] || 0) * 30); this.ext = 0; this.mode = 0;
+      this.bx = x + 8; this.by = y + 16; this.reach = (n[0] || 3) * TS; this.mt = Math.round((n[1] || 0) * 30); this.ext = 0; this.mode = 0;
       if (o.args.includes('r')) this.dir = 1;
       this.seat();
     }
     seat() { this.x = this.bx + this.dir * (15 + this.ext) - 7; this.y = this.by - 20; }
     think() {
       this.mt++;
+      if (this.floor === undefined) this.floor = solidAt(this.level.room, this.bx, this.by + 4);   // standing on the floor, or hung on a wall
       const vis = this.onScreen(40);
       if (this.mode === 0) { if (this.mt % 30 === 0 && vis) J.audio.play('tick'); if (this.mt >= 110) { this.mode = 1; this.mt = 0; if (vis) J.audio.play('door'); } }
       else if (this.mode === 1) { if (this.mt % 8 === 0 && vis) J.audio.play('tick'); if (this.mt > 34) { this.mode = 2; this.mt = 0; if (vis) J.audio.play('spring'); } }   // 0.55 s glare
@@ -571,7 +619,7 @@
       this.seat(); this.harmful = this.ext > 6;
     }
     contact() { if (this.ext > 6) super.contact(); }
-    hit(k, s) { if (this.ext <= 6 && k !== 'pound' && !hard(k)) return 'block'; return super.hit(k, s); }
+    hit(k, s) { if (this.ext <= 6 && k !== 'pound' && !tough(k)) return 'block'; return super.hit(k, s); }
     onDie() {
       const L = this.level; L.add(new ClockHusk(L, this.bx, this.by, this.dir)); J.audio.play('break');
       L.particles.burst(this.bx, this.by - 16, 10, { color: ['#a2a6c8', '#ffc93a', '#96562c'], speed: 2.6, life: 30, size: 2, g: 0.2 });
@@ -580,12 +628,18 @@
     draw(ctx, cx, cy) {
       if (this.dying) return super.draw(ctx, cx, cy);
       const X = Math.round(this.bx - cx), Y = Math.round(this.by - cy), d = this.dir;
-      // pendulum
-      const a = Math.sin(this.t * 0.105) * 0.55, px = X + Math.round(Math.sin(a) * 10), py = Y + Math.round(Math.cos(a) * 10);
-      ctx.fillStyle = '#2a1631'; for (let k = 0; k < 5; k++) ctx.fillRect(X + Math.round((px - X) * k / 5), Y + Math.round((py - Y) * k / 5), 1, 2);
-      A.draw(ctx, 'ec_pend', px, py, {});
-      const shake = this.mode === 1 ? (this.mt % 4 < 2 ? 1 : -1) : 0;
+      const a = Math.sin(this.t * 0.105) * 0.55, shake = this.mode === 1 ? (this.mt % 4 < 2 ? 1 : -1) : 0;
+      if (!this.floor) {                       // wall clock: the pendulum hangs below the case
+        const px = X + Math.round(Math.sin(a) * 10), py = Y + Math.round(Math.cos(a) * 10);
+        ctx.fillStyle = '#2a1631'; for (let k = 0; k < 5; k++) ctx.fillRect(X + Math.round((px - X) * k / 5), Y + Math.round((py - Y) * k / 5), 1, 2);
+        A.draw(ctx, 'ec_pend', px, py, {});
+      }
       A.draw(ctx, this.mode === 0 ? 'ec_clock' : this.mode === 1 ? 'ec_clock_tell' : 'ec_clock_open', X + shake, Y, { flip: d < 0 });
+      if (this.floor) {                        // standing clock: a little brass pendulum swings across the lower panel
+        const px = X + shake + Math.round(Math.sin(a) * 4);
+        ctx.fillStyle = '#2a1631'; ctx.fillRect(X + shake, Y - 10, 1, 1); ctx.fillRect(Math.round((X + shake + px) / 2), Y - 9, 1, 2);
+        ctx.fillRect(px - 2, Y - 8, 5, 4); ctx.fillStyle = '#ffc93a'; ctx.fillRect(px - 1, Y - 7, 3, 2); ctx.fillStyle = '#fff0a0'; ctx.fillRect(px - 1, Y - 7, 1, 1);
+      }
       if (this.ext > 2) {
         const hy = Y - 14, x0 = X + d * 12;
         for (let k = 0; k < this.ext - 2; k += 2) { const tri = Math.abs((k % 8) - 4) - 2; ctx.fillStyle = '#2a1631'; ctx.fillRect(x0 + d * k - 1, hy + tri - 1, 3, 3); ctx.fillStyle = k % 8 < 4 ? '#eef0ff' : '#a2a6c8'; ctx.fillRect(x0 + d * k, hy + tri, 1, 1); }
@@ -598,7 +652,7 @@
   // Opera Masks: a tethered pair circling each other. Only the laughing one can be hurt, and they trade faces.
   class Masks extends Enemy {
     constructor(l, x, y, o) {
-      super(l, x, y, { kind: 'masks', w: 14, h: 16, frames: ['ec_mask_joy'], gravity: false, score: 500 });
+      super(l, x, y, { kind: 'masks', w: 14, h: 16, frames: ['ec_mask_joy1'], gravity: false, score: 500 });
       const n = nums(o), s = o.second;
       this.second = s || null; this.dir = 1;
       this.ox = s ? s.ox : x + 8; this.oy = s ? s.oy : y + 8; this.r = s ? s.r : (n[0] || 2) * TS; this.range = s ? s.range : (n[1] || 0) * TS;
@@ -621,14 +675,19 @@
       if (!this.second && this.onScreen()) { if (c === 320 || c === 334 || c === 348) J.audio.play('tick'); if (c === 0) J.audio.play('door'); }
       if (c === 0 && this.onScreen()) L.sparkle(this.cx, this.cy, 5, this.woe ? ['#ffffff', '#a8d0ff'] : ['#ffffff', '#ffe680']);
     }
-    hit(k, s) { if (this.woe && !hard(k)) return clink(this); return super.hit(k, s); }
-    frameName() { const b = this.woe ? 'ec_mask_woe' : 'ec_mask_joy'; return this.turn && this.level.t % 8 < 4 ? b + '_thin' : b; }
+    hit(k, s) { if (this.woe && !tough(k)) return clink(this); return super.hit(k, s); }
+    frameName() {
+      const b = this.woe ? 'ec_mask_woe' : 'ec_mask_joy';
+      if (this.dying) return b + '_hurt';
+      if (this.turn && this.level.t % 8 < 4) return b + '_thin';
+      return b + (1 + Math.floor((this.level.t + (this.second ? 12 : 0)) / 8) % 4);
+    }
     draw(ctx, cx, cy) {
       const m = this.mate;
       if (!this.second && m && !m.dead && !m.dying && !this.dying) {
         for (let k = 1; k < 9; k++) { const f = k / 9; ctx.fillStyle = k % 2 ? '#ff9ad8' : '#ffe27a'; ctx.fillRect(Math.round(this.cx + (m.cx - this.cx) * f - cx) - 1, Math.round(this.cy + (m.cy - this.cy) * f + Math.sin(f * Math.PI) * 6 - cy), 2, 2); }
       }
-      this.drawFrame(ctx, cx, cy, this.frameName(), { oy: 5 });
+      this.drawFrame(ctx, cx, cy, this.frameName(), { oy: 6 + Math.round(Math.sin(this.level.t * 0.09 + (this.second ? 2 : 0)) * 1.2) });
     }
   }
 

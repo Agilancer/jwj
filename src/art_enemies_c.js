@@ -234,11 +234,20 @@
     const mk = (name, o) => {
       const c = new Cv(30, 18), base = 16;
       const ph = o.ph || 0;
-      if (o.ball) { // curled up while it drops
-        c.ball(15, 9, 7, 7, 'abcd'); c.only('abc', () => { c.ell(15, 9, 4, 4, 'a'); c.ell(15, 9, 2.6, 2.6, 'b'); c.set(15, 9, 'k'); });
-        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + (o.rot || 0); c.set(15 + Math.cos(a) * 8, 9 + Math.sin(a) * 8, 'f'); }
-        c.set(18, 6, 'v').set(11, 11, 'v').set(13, 4, 'v');
-        c.rect(16, 7, 2, 2, 'W'); c.set(17, 8, 'e');
+      if (o.ball) { // curled up into a fuzzy wheel while it drops: segment seams spiral out like a pinwheel
+        const rot = o.rot || 0, mx = 15, my = 9;
+        for (let i = 0; i < 5; i++) {                      // fuzz tufts and tucked feet around the rim
+          const a = rot + (i + 0.5) * Math.PI * 2 / 5;
+          c.set(mx + Math.cos(a) * 8.6, my + Math.sin(a) * 8.4, 'f'); c.set(mx + Math.cos(a + 0.5) * 8.2, my + Math.sin(a + 0.5) * 8, 'f');
+          c.rect(mx + Math.cos(a - 0.35) * 7.4 - 0.5, my + Math.sin(a - 0.35) * 7.2 - 0.5, 2, 2, 'k');
+        }
+        c.ball(mx, my, 7, 6.8, 'abcd', { nospec: 1 });
+        c.only('bcd', () => { for (let i = 0; i < 5; i++) for (let r = 2.2; r < 7; r += 0.5) { const a = rot + i * Math.PI * 2 / 5 + r * 0.16; c.set(mx + Math.cos(a) * r, my + Math.sin(a) * r, 'a'); } });
+        c.only('bc', () => { for (let i = 0; i < 5; i++) { const a = rot + (i + 0.5) * Math.PI * 2 / 5 + 0.6; c.set(mx + Math.cos(a) * 5, my + Math.sin(a) * 5, 'v'); } });
+        c.set(mx - 4, my - 4, 'd').set(mx - 3, my - 5, 'd');
+        // face tucked in the middle, antennae poking out
+        c.line(mx + 1, my - 2, mx + 3, my - 5, 'k'); c.set(mx + 3, my - 6, 'y'); c.line(mx + 2, my - 1, mx + 5, my - 3, 'k'); c.set(mx + 6, my - 3, 'y');
+        c.rect(mx - 1, my - 1, 3, 3, 'W'); c.rect(mx, my, 2, 2, 'e'); c.set(mx - 2, my + 2, 'r').set(mx + 2, my + 2, 'r');
         c.outline('o').def(name, P, 15, 17); return;
       }
       // 4 body segments from tail to head, rippling like an inchworm
@@ -266,7 +275,7 @@
     };
     for (let i = 0; i < 4; i++) mk('ec_fuzz' + (i + 1), { ph: i });
     mk('ec_fuzz_tell', { ph: 1, eye: 'wide', mouth: 'o' });
-    mk('ec_fuzz_ball1', { ball: 1 }); mk('ec_fuzz_ball2', { ball: 1, rot: 0.4 });
+    for (let i = 0; i < 4; i++) mk('ec_fuzz_ball' + (i + 1), { ball: 1, rot: i * Math.PI / 2 });
     mk('ec_fuzz_dizzy', { flat: 0, ph: 0, eye: 'dizzy', mouth: 'o' });
     mk('ec_fuzz_flat', { flat: 1, eye: 'dizzy' });
   }
@@ -289,7 +298,12 @@
         c.outline('o').def(name, P, 9, 7);
       };
       head('ec_volt_head' + suf, {}); head('ec_volt_bite' + suf, { mouth: 1 }); head('ec_volt_dizzy' + suf, { eye: 'dizzy', mouth: 1 });
-      const seg = (name, r, stripe) => { const c = new Cv(r * 2 + 3, r * 2 + 3), m = r + 1.5; c.ball(m, m, r, r, 'abcd', { nospec: r < 4 }); c.only('ab', () => { c.ell(m, m + r * 0.8, r * 0.8, r * 0.45, 'y'); if (stripe) { c.set(m - 1, m - 1, 'y').set(m, m, 'Y'); } }); c.outline('o').def(name, P, Math.floor(m), Math.floor(m)); };
+      // body beads come in pairs: outlined, and fill-only (drawn in a second pass so the body reads as one smooth tube)
+      const seg = (name, r, stripe) => {
+        const mkc = (fin) => { const c = new Cv(r * 2 + 3, r * 2 + 5), m = r + 1.5, my = m + 2; if (fin) c.poly([[m - 2.5, my - r + 1.5], [m - 3.5, my - r - 2], [m + 0.5, my - r + 1]], 'a'); c.ball(m, my, r, r, 'abcd', { nospec: r < 4 }); c.only('ab', () => { c.ell(m, my + r * 0.8, r * 0.8, r * 0.45, 'y'); if (stripe) { c.set(m - 1, my - 1, 'y').set(m, my, 'Y'); } }); return [c, m, my]; };
+        const [c1, m, my] = mkc(r > 3); c1.outline('o').def(name, P, Math.floor(m), Math.floor(my));
+        const [c2] = mkc(false); c2.def(name + 'f', P, Math.floor(m), Math.floor(my));
+      };
       seg('ec_volt_seg' + suf, 4.5, 1); seg('ec_volt_seg2' + suf, 3.5, 0); seg('ec_volt_seg3' + suf, 2.5, 0);
       { const c = new Cv(11, 11); c.poly([[9, 5.5], [1, 1], [3, 5.5], [1, 10]], 'a'); c.poly([[9, 5], [2, 2], [4, 5]], 'b'); c.set(3, 3, 'c'); c.outline('o').def('ec_volt_tail' + suf, P, 8, 5); }
     }
@@ -355,7 +369,7 @@
       // spokes
       const hubY = fy + 4, R = 9, ry = R - 1.5 - sq * 1.2;
       const tips = [];
-      for (let i = 0; i < 7; i++) { const a = Math.PI * (1.04 + (i / 6) * 0.92), k = o.pop ? 1.35 : 1; tips.push([cx + Math.cos(a) * R * k + (i % 2 ? sw * 0.6 : 0), hubY + Math.sin(a) * ry * k]); }
+      for (let i = 0; i < 7; i++) { const a = Math.PI * (1.04 + (i / 6) * 0.92), k = o.pop ? 1.35 : 1, fl = i === 0 || i === 6 ? 0 : (o.flut || 0) * (i % 2 ? 1 : -1) * 0.8; tips.push([cx + Math.cos(a) * R * k + (i % 2 ? sw * 0.6 : 0), hubY + Math.sin(a) * ry * k + fl]); }
       if (!o.pop) for (const [tx, ty] of tips) c.line(cx, hubY, tx, ty, 's');
       // fluff tufts on the spoke tips, plus a soft inner crown
       if (!o.pop) { c.ball(cx - 3, hubY - ry * 0.55, 2.4, 2.2, 'abc', { lo: -0.3, hi: 0 }); c.ball(cx + 3, hubY - ry * 0.5, 2.4, 2.2, 'abc', { lo: -0.3, hi: 0 }); }
@@ -372,7 +386,7 @@
       c.line(sx - 3, sy + 1, sx - 6, sy - 1 - (o.arms || 0), 'g'); c.line(sx + 3, sy + 1, sx + 6, sy - 1 - (o.arms || 0), 'g');
       c.outline('o').def(name, P, 11, 25);
     };
-    mk('ec_puff1', { sway: -1 }); mk('ec_puff2', { sway: 0, arms: 1 }); mk('ec_puff3', { sway: 1 }); mk('ec_puff4', { sway: 0, arms: -1 });
+    mk('ec_puff1', { sway: -1, flut: 1 }); mk('ec_puff2', { sway: 0, arms: 1 }); mk('ec_puff3', { sway: 1, flut: -1 }); mk('ec_puff4', { sway: 0, arms: -1, eye: 'shut' });
     mk('ec_puff_squash', { sq: 3, eye: 'shut', arms: 2 });
     mk('ec_puff_pop', { pop: 1, eye: 'wide', arms: 2 });
   }
@@ -457,7 +471,11 @@
       // tail wisp trailing behind
       c.poly([[cx - 8, 17], [cx - 12, 19 + [0, 1, 2, 1][ph]], [cx - 8, 21]], 'b'); c.set(cx - 12, 18 + [0, 1, 2, 1][ph], 's');
       c.set(cx - 5, 4 + sq, 'c').set(cx - 4, 3 + sq, 'c');
-      if (o.shy) {
+      if (o.hurt) {
+        c.stamp(cx - 3, 7, ['e.e', '.e.', 'e.e']); c.stamp(cx + 4, 7, ['e.e', '.e.', 'e.e']);
+        c.ell(cx + 2.5, 14.5, 2.4, 2.6, 'm'); c.set(cx + 2, 15, 'r').set(cx + 3, 16, 'r');
+        c.ball(cx + 11, 8, 2.6, 2.2, 'abc'); c.ball(cx - 9, 7, 2.4, 2, 'abb');
+      } else if (o.shy) {
         // blush + hands over the eyes
         c.rect(cx - 5, 12, 2, 1, 'R'); c.rect(cx + 6, 12, 2, 1, 'R'); c.rect(cx - 6, 13, 3, 1, 'r'); c.rect(cx + 5, 13, 3, 1, 'r');
         c.stamp(cx + 1, 15, ['m.m', '.m.']);
@@ -479,7 +497,7 @@
       c.outline('o').def(name, P, 12, 24);
     };
     for (let i = 0; i < 4; i++) mk('ec_shy' + (i + 1), { ph: i, lick: i % 2 });
-    mk('ec_shy_hide1', { shy: 1, ph: 0 }); mk('ec_shy_hide2', { shy: 1, ph: 2 }); mk('ec_shy_peek', { shy: 1, ph: 1, peek: 1 });
+    mk('ec_shy_hide1', { shy: 1, ph: 0 }); mk('ec_shy_hide2', { shy: 1, ph: 2 }); mk('ec_shy_peek', { shy: 1, ph: 1, peek: 1 }); mk('ec_shy_hurt', { hurt: 1, ph: 3 });
   }
 
   // ---------- Jack-o'-Trot (pumpkin walker that leaves a witch-flame) ----------
@@ -520,6 +538,7 @@
     for (let i = 0; i < 4; i++) mk('ec_jack' + (i + 1), { ph: i, bob: [0, -1, 0, -1][i] });
     mk('ec_jack_tell', { ph: 0, sq: 1.5, eye: 'mad' });
     mk('ec_jack_flat', { flat: 1, sq: 4, eye: 'x', bob: 5 });
+    mk('ec_jack_hurt', { ph: 2, eye: 'x', bob: -1 });
     // witch-flame hazard
     const FP = { o: '#14403a', a: '#1e8a5a', b: '#4ad87a', c: '#c0ffb0', d: '#ffffff', e: '#140c24' };
     const flame = (name, ph, small) => {
@@ -575,6 +594,9 @@
       c.set(cx - 5, 11 - hh + 2, 'T').set(cx - 4, 11 - hh + 1, 'T'); c.set(cx + 3, 9, 'm').set(cx + 5, 8, 'm').set(cx - 1, 8, 'm').set(cx, 7, 'm');
       c.set(cx - 8 - (ph % 2), 7 - (ph % 2), 't').set(cx + 8 + (ph % 2), 6 - ((ph + 1) % 2), 't'); c.set(cx + 2, 11 - hh - 1 - (ph % 2), 'M');
       c.set(cx - 7, 9, 'g').set(cx - 8, 8, 'g').set(cx + 7, 9, 's');
+      // a little bone poking out of the churned dirt (wobbles as it tunnels)
+      const bx = cx + 3 + (ph % 2), byy = 11 - hh;
+      c.line(bx, byy + 1, bx + 4, byy - 1, 'n'); c.set(bx - 1, byy + 1, 'N').set(bx, byy + 2, 'n').set(bx + 4, byy - 2, 'N').set(bx + 5, byy - 1, 'n');
       c.outline('o').def(name, P, 13, 11);
     };
     for (let i = 0; i < 4; i++) mound('ec_mound' + (i + 1), i);
@@ -710,33 +732,69 @@
   // ---------- Opera Masks (tethered pair: laughing one is soft, weeping one is spiked) ----------
   {
     const mk = (name, P, o) => {
-      const c = new Cv(22, 26), cx = 11, w = o.thin ? 2.5 : 8;
-      // spikes behind the weeping mask
-      if (o.sad && !o.thin) { for (let i = 0; i < 5; i++) { const x = cx - 8 + i * 4; c.poly([[x - 1.5, 5], [x + 0.5, 0 + (i % 2)], [x + 2.5, 5]], 's'); c.set(x, 1 + (i % 2), 'S'); } c.poly([[cx - 8, 10], [cx - 11, 8], [cx - 8, 14]], 's'); c.poly([[cx + 8, 10], [cx + 11, 8], [cx + 8, 14]], 's'); }
-      if (!o.sad && !o.thin) { c.poly([[cx - 6, 5], [cx - 8, 1], [cx - 3, 3]], 'c'); c.poly([[cx + 6, 5], [cx + 8, 1], [cx + 3, 3]], 'b'); c.ball(cx, 2.5, 1.8, 1.8, 'abc'); }  // jester points
-      // face plate: rounded brow, pointed chin
-      c.ball(cx, 10, w, 7, 'abcd', { nospec: o.thin });
-      c.poly([[cx - w, 10], [cx + w, 10], [cx + w * 0.75, 17], [cx, 23], [cx - w * 0.75, 17]], 'b');
-      c.only('b', () => { c.poly([[cx + w * 0.3, 10], [cx + w, 10], [cx + w * 0.75, 17], [cx, 23]], 'a'); c.rect(cx - w, 9, Math.max(1, w * 0.3), 7, 'c'); });
-      if (o.thin) { c.outline('o').def(name, P, 11, 25); return; }
-      if (o.sad) {
-        c.poly([[cx - 7, 8], [cx - 2, 10], [cx - 2, 12], [cx - 6, 11]], 'e'); c.poly([[cx + 7, 8], [cx + 2, 10], [cx + 2, 12], [cx + 6, 11]], 'e');
-        c.set(cx - 4, 10, 'r').set(cx + 4, 10, 'r');
-        c.set(cx - 5, 13, 't').set(cx - 5, 14, 't').set(cx - 5, 15, 'T');                    // tear
-        c.stamp(cx - 4, 17, ['.eeeeeee.', 'ee.....ee', 'e.......e']); c.rect(cx - 2, 18, 5, 1, 'm');
-        c.line(cx - 7, 6, cx - 3, 8, 'k'); c.line(cx + 7, 6, cx + 3, 8, 'k');
-      } else {
-        c.stamp(cx - 6, 9, ['.eee.', 'ee.ee', 'e...e']); c.stamp(cx + 2, 9, ['.eee.', 'ee.ee', 'e...e']);
-        c.stamp(cx - 5, 15, ['e.........e', 'ee.......ee', '.eeeeeeeee.', '..eeeeeee..', '....eee....']);
-        c.rect(cx - 2, 17, 5, 1, 'r'); c.rect(cx - 3, 16, 7, 1, 't');
-        c.set(cx - 6, 14, 'R').set(cx + 6, 14, 'R').set(cx - 7, 14, 'R');
+      const c = new Cv(24, 28), cx = 12, ph = o.ph || 0, sad = !!o.sad;
+      // ribbons tied at the temples, rippling behind the mask (one per side, forked ends)
+      const ribbon = (side) => {
+        const x0 = cx + side * (o.thin ? 2 : 7.5), y0 = 9;
+        let px = x0, py = y0;
+        for (let i = 1; i <= 8; i++) {
+          const wave = Math.sin(i * 0.9 - ph * Math.PI / 2) * (0.2 + i * 0.16), x = x0 + side * i * (o.thin ? 0.9 : 0.55), y = y0 + i * 1.05 + wave;
+          c.line(px, py, x, y, i < 3 || i % 3 === 0 ? 'R' : 'r'); px = x; py = y;
+        }
+        c.set(px + side, py - 1, 'r').set(px + side, py + 1, 'r');       // swallow-tail end
+        c.rect(x0 - 1, y0 - 1, 2, 2, 'R'); c.set(x0 - (side < 0 ? 1 : 0), y0 - 1, 'r');
+      };
+      ribbon(-1); ribbon(1);
+      // the weeping mask wears a halo of silver thorns (reads as "don't stomp" at a glance)
+      if (sad) {
+        if (o.thin) { c.poly([[cx - 1.5, 6], [cx, 0], [cx + 1.5, 6]], 's'); c.poly([[cx - 1.5, 18], [cx, 25], [cx + 1.5, 18]], 's'); c.set(cx, 2, 'S').set(cx, 3, 'S'); }
+        else {
+          [[-8, 4, -1.5], [-4, 2, -0.6], [0, 0, 0], [4, 2, 0.6], [8, 4, 1.5]].forEach(([dx, ty, lean]) => {
+            const bx = cx + dx, tx = bx + lean * 2, by = dx === 0 ? 6 : 6 + Math.abs(dx) * 0.25;
+            c.poly([[bx - 2.2, by + 1], [tx, ty], [bx + 2.2, by + 1]], 's'); c.line(bx - 1, by, tx, ty + 1, 'S');
+          });
+          for (const side of [-1, 1]) { c.poly([[cx + side * 7, 12], [cx + side * 12, 14.5], [cx + side * 7, 17]], 's'); c.line(cx + side * 8, 13.5, cx + side * 11, 14.5, 'S'); }
+        }
       }
-      c.set(cx, 12, 'a').set(cx, 13, 'a').set(cx + 1, 14, 'a');
-      c.outline('o').def(name, P, 11, 25);
+      // face plate: broad brow tapering to a pointed chin, lit from the top left
+      const w = o.thin ? 2.5 : 8.5;
+      c.ball(cx, 11, w, 7.5, 'abcd', { nospec: 1 });
+      c.poly([[cx - w, 11], [cx + w, 11], [cx + w * 0.82, 18], [cx + w * 0.36, 23], [cx, 24.5], [cx - w * 0.36, 23], [cx - w * 0.82, 18]], 'b');
+      c.only('b', () => { c.ell(cx + w * 0.75, 17, w * 0.55, 8, 'a'); c.ell(cx - w * 0.55, 13, w * 0.3, 4, 'c'); });
+      c.only('bc', () => c.ell(cx + 1, 24.5, w * 0.6, 1.6, 'a'));
+      c.set(cx - w * 0.5, 6, 'd').set(cx - w * 0.5 + 1, 5, 'd');
+      if (o.thin) { c.set(cx, 12, 'a').set(cx + 1, 13, 'a'); c.outline('o').def(name, P, 12, 27); return; }
+      const hurt = !!o.hurt;
+      if (!sad) {
+        // laughing: raised brows, eyes squeezed into happy arcs, a big open grin
+        c.stamp(cx - 8, 5, ['.kkk.', 'k...k']); c.stamp(cx + 3, 5, ['.kkk.', 'k...k']);
+        if (hurt) { c.stamp(cx - 7, 8, ['e.e', '.e.', 'e.e']); c.stamp(cx + 4, 8, ['e.e', '.e.', 'e.e']); }
+        else { c.stamp(cx - 7, 8, ['.ee.', 'e..e', 'e..e']); c.stamp(cx + 3, 8, ['.ee.', 'e..e', 'e..e']); }
+        c.rect(cx - 9, 13, 2, 1, 'p'); c.rect(cx + 7, 13, 2, 1, 'p'); c.set(cx - 8, 14, 'p').set(cx + 7, 14, 'p');
+        const open = hurt ? 3 : ph % 2 ? 4 : 3;
+        c.poly([[cx - 6, 14], [cx + 6, 14], [cx + 4, 14 + open * 0.8], [cx, 15 + open], [cx - 4, 14 + open * 0.8]], 'e');
+        c.rect(cx - 5, 14, 11, 1, 'e'); c.rect(cx - 4, 15, 9, 1, 't'); c.set(cx - 2, 15, 'e').set(cx + 2, 15, 'e');
+        c.ell(cx + 0.5, 15 + open - 0.8, 2.4, 1.1, 'm');
+        c.set(cx - 7, 13, 'e').set(cx + 7, 13, 'e');
+      } else {
+        // weeping: brows knitted upward, drooping sockets with red glints, a quivering frown, a rolling tear
+        c.line(cx - 8, 7, cx - 3, 5, 'k'); c.line(cx + 3, 5, cx + 8, 7, 'k');
+        c.poly([[cx - 8, 8], [cx - 2.5, 7.5], [cx - 2.5, 11], [cx - 7, 10.5]], 'e'); c.poly([[cx + 8, 8], [cx + 2.5, 7.5], [cx + 2.5, 11], [cx + 7, 10.5]], 'e');
+        if (hurt) { c.set(cx - 5, 9, 'b'); c.set(cx + 4, 9, 'b'); }
+        else { c.set(cx - 4, 9, 'g').set(cx - 4, 10, 'G'); c.set(cx + 4, 9, 'g').set(cx + 4, 10, 'G'); }
+        const q = ph % 2 ? 1 : 0;
+        c.poly([[cx - 6, 20], [cx - 3, 16.5 + q * 0.5], [cx, 16], [cx + 3, 16.5 - q * 0.5], [cx + 6, 20], [cx + 3, 18.5], [cx, 18.2], [cx - 3, 18.5]], 'e');
+        c.set(cx - 1, 17, 'm').set(cx + 1, 17, 'm');
+        if (!hurt) { const ty = 11 + ph * 2; c.set(cx - 6, ty, 't').set(cx - 6, ty + 1, 'T').set(cx - 5, ty + 1, 't'); if (ph > 0) c.set(cx - 6, ty - 1, 'T'); }
+      }
+      c.set(cx, 11, 'a').set(cx + 1, 12, 'a').set(cx, 12, 'k');
+      if (hurt) { c.line(cx - 2, 2, cx + 1, 7, 'e'); c.line(cx + 1, 7, cx - 1, 10, 'e'); }   // cracked
+      c.outline('o').def(name, P, 12, 27);
     };
-    const gold = { o: '#3a1e28', e: '#2a1020', a: '#b86a10', b: '#ffc22e', c: '#ffe680', d: '#ffffff', r: '#e8343c', R: '#ff8a6a', t: '#ffffff', T: '#8ee0ff', m: '#8e1230', k: '#8a4a12', s: '#a2a6c8', S: '#eef0ff' };
-    const blue = { o: '#141a44', e: '#0c1030', a: '#2a44a0', b: '#5a8af0', c: '#a8d0ff', d: '#ffffff', r: '#ff3a4a', R: '#ff8a6a', t: '#c8f0ff', T: '#8ee0ff', m: '#0c1030', k: '#141a44', s: '#8a92c0', S: '#eef0ff' };
-    mk('ec_mask_joy', gold, {}); mk('ec_mask_woe', blue, { sad: 1 });
-    mk('ec_mask_joy_thin', gold, { thin: 1 }); mk('ec_mask_woe_thin', blue, { thin: 1 });
+    const gold = { o: '#3a1e28', e: '#2a1020', a: '#c0700e', b: '#ffbe2a', c: '#ffe680', d: '#ffffff', r: '#b0203a', R: '#ff6a7a', p: '#ff7a6a', t: '#ffffff', m: '#e8343c', k: '#8a4a12', s: '#a2a6c8', S: '#eef0ff', g: '#ff3a4a', G: '#ffb0a0', T: '#8ee0ff' };
+    const blue = { o: '#141a44', e: '#0c1030', a: '#2a44a0', b: '#5a8af0', c: '#a8d0ff', d: '#ffffff', r: '#4a2a8a', R: '#a07af0', p: '#8a9af0', t: '#e8fbff', T: '#8ee0ff', m: '#3a1040', k: '#0c1030', s: '#9aa2d0', S: '#f4f6ff', g: '#ff3a4a', G: '#ffb0a0' };
+    for (let i = 0; i < 4; i++) { mk('ec_mask_joy' + (i + 1), gold, { ph: i }); mk('ec_mask_woe' + (i + 1), blue, { ph: i, sad: 1 }); }
+    mk('ec_mask_joy_thin', gold, { thin: 1, ph: 1 }); mk('ec_mask_woe_thin', blue, { thin: 1, ph: 1, sad: 1 });
+    mk('ec_mask_joy_hurt', gold, { hurt: 1, ph: 1 }); mk('ec_mask_woe_hurt', blue, { hurt: 1, ph: 0, sad: 1 });
   }
 })();
