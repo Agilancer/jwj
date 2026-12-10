@@ -24,7 +24,7 @@ RIM = '#e0663a'
 HIDE = Mat(['#191428', '#2a2444', '#403a66', '#5c568c', '#8580b4'], sel='#2a2444', rim=RIM)
 HIDEF = Mat(['#120e1e', '#1c1830', '#2a2444', '#3a3458', '#4c4670'])
 PLATE = Mat(['#2a1420', '#45202c', '#63303a', '#84454a', '#a86458'], rim=RIM)
-IRON = Mat(['#1c1c2e', '#3c3c58', '#6a6a8c', '#a2a6c8', '#e2e6f8'], spec='#ffffff', sel='#3c3c58', gloss=True)
+IRON = Mat(['#1a1c2a', '#363c54', '#5e6684', '#949cba', '#ccd2ea'], spec='#ffffff', sel='#363c54', gloss=True, rim=RIM)
 IRONF = Mat(['#14141f', '#26263a', '#40405a', '#5c5c7c', '#7c7ca0'])
 BONE = Mat(['#4a3028', '#7a5438', '#b08a54', '#dcc084', '#fff0c0'], spec='#fffbe8', sel='#7a5438', gloss=True, rim='#ff9a3c')
 BONEF = Mat(['#33221e', '#553a2a', '#7a5a3c', '#9c7c54', '#b89a6c'])
@@ -120,12 +120,21 @@ def build(p):
     def arm(sh, a, mat, iron, big=1.0):
         el = pol(sh, a[0], 10.5)
         wr = pol(el, a[0] + a[1], 9.0)
-        c.path([sh, el], [10.5 * big, 8.5 * big], mat, edge='line')
-        c.path([el, wr], [8.5 * big, 8.0 * big], mat, edge='line')
-        c.ellipse(wr[0], wr[1], 6.2 * big, 5.8 * big, iron, light=0.08, edge='line', cast=2)
+        # one continuous limb (no seam at the elbow), a spiked iron bracer, a gauntleted fist
+        c.path([sh, el, wr], [10.0 * big, 8.6 * big, 7.4 * big], mat, edge='line')
+        fa = math.atan2(wr[1] - el[1], wr[0] - el[0])
+        ux, uy = math.cos(fa), math.sin(fa)
+        b0 = (wr[0] - ux * 4.5, wr[1] - uy * 4.5)
+        c.path([b0, (wr[0] - ux * 0.5, wr[1] - uy * 0.5)], [8.4 * big, 8.8 * big], iron, light=0.1, edge='line', cast=1)
         if iron is IRON:
-            c.stamp(wr[0] - 1, wr[1] + 1, ['o.o.o'], {'o': IRON.ramp[1]}, anchor=(2, 0))
-        return wr
+            c.path([(b0[0] + uy * 3.6, b0[1] - ux * 3.6), (b0[0] + uy * 6.6 - ux * 1.5, b0[1] - ux * 6.6 - uy * 1.5)], [2.6, 0.8], BONE, light=0.2, edge='line', cast=0)
+        fx, fy = wr[0] + ux * 3.2, wr[1] + uy * 3.2
+        k = 4.4 * big
+        c.poly([(fx - k, fy - k * 0.9), (fx + k * 0.7, fy - k), (fx + k * 1.1, fy - k * 0.2), (fx + k, fy + k * 0.8), (fx - k * 0.6, fy + k), (fx - k * 1.1, fy + k * 0.2)],
+               iron, bevel=2.2, light=0.05, edge='line', cast=2)
+        if iron is IRON:      # knuckle studs catch the light
+            c.stamp(int(fx + k * 0.6), int(fy - k * 0.6), ['W', 'w', '.', 'W', 'w'], {'W': '#c8c4e0', 'w': IRON.ramp[1]})
+        return (fx, fy)
     # far arm
     with _Ctx(c, torso):
         arm((41, 30), arms[1], HIDEF, IRONF, 0.9)
@@ -133,6 +142,11 @@ def build(p):
     with _Ctx(c, torso):
         # ---------- torso ----------
         puff = p.get('puff', 0.0)
+        for k, th in enumerate((198, 226, 256)):                                        # bone spines down the hunched back
+            t = math.radians(th); bx0, by0 = 31 + 11.0 * math.cos(t), 35 + 9.2 * math.sin(t)
+            L = (6.5, 8.5, 7.0)[k]
+            tip = (bx0 + math.cos(t - 0.35) * L, by0 + math.sin(t - 0.35) * L)
+            c.path([(bx0, by0), ((bx0 + tip[0]) / 2, (by0 + tip[1]) / 2), tip], [5.2, 3.4, 1.0], BONE, light=0.1, edge='line', cast=1)
         c.ellipse(31, 35, 12.5, 10.5, HIDE, light=0.0, edge='line')                      # hunched back
         c.ellipse(37.5, 43, 14.5 + puff * 0.6, 15.0, HIDE, rot=-10, light=0.03, edge='soft', cast=1)
         # belly plates with glowing lava seams

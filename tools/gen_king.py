@@ -546,7 +546,7 @@ def poses():
     for i, a in enumerate((-40, -90, -140)):   # knocked over backwards
         ps['king_tumble%d' % (i + 1)] = P(rot=a, air='tuck' if i != 1 else 'up', eye='wide' if i == 0 else 'shut', free=True, hr=-8)
     for i in range(4):   # on his back, kicking, seeing stars
-        ps['king_flip%d' % (i + 1)] = P(rot=180 + [3, 0, -3, 0][i], flail=i / 4, eye='dizzy1' if i % 2 == 0 else 'dizzy2', back=True, hr=[4, 0, -4, 0][i], mst=[.4, 0, -.4, 0][i], jaw=1)
+        ps['king_back%d' % (i + 1)] = P(rot=180 + [3, 0, -3, 0][i], flail=i / 4, eye='dizzy1' if i % 2 == 0 else 'dizzy2', back=True, hr=[4, 0, -4, 0][i], mst=[.4, 0, -.4, 0][i], jaw=1)
     ps['king_hurt1'] = P(rot=180, air='stiff', eye='wide', back=True, jaw=4, hr=-8, puff=-2.5)
     ps['king_hurt2'] = P(rot=180, air='stiff', eye='shut', back=True, jaw=3, hr=-4, puff=1.5)
     ps['king_ko1'] = P(rot=180, air='limp', eye='ko', back=True, jaw=2, hr=6)
