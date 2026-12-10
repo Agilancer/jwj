@@ -1,0 +1,31 @@
+# Level 18 main (no reachHint; demonstration of the cloak lock): cloak in front of the laser grid
+# and walk through to gem 3; then try to leave uncloaked (zapped, cloak lost, thrown back inside)
+# and use the closet's mirror to get out onto the high shelf and drop down.
+# run: node tools/drive.js "level=18&x=219&y=13&power=cloak" .scratch/r18l @tools/replays/L18_laser_closet.txt
+# expect ["main",228,13,3,[0,0,1],1], ["back out",225,3,null], then ["out",~216,13]
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{clearInterval(window.__wt);const t=window.__wt=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+wait:700
+eval:__walkTo(222*16+8)
+wait:900
+tap:KeyX
+wait:100
+eval:__walkTo(228*16+8)
+wait:1300
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),p.hearts,L.gemsThisRun,L.secretsFound.size]})()
+eval:__walkTo(221*16+8)
+wait:1500
+eval:(()=>{const L=J.game.level,p=L.player;return ["back out",Math.floor(p.cx/16),p.hearts,p.powers[0]]})()
+eval:__walkTo(225*16+8)
+wait:700
+eval:__walkTo(225*16+8)
+wait:400
+down:ArrowUp
+wait:300
+up:ArrowUp
+wait:900
+eval:__walkTo(213*16+8)
+wait:1200
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return ["out",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()

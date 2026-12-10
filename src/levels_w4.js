@@ -136,7 +136,8 @@
   // LEVEL 17 - GRAVESTONE GROVE (ring the spirit bells to swap which ghost platforms are solid)
   // Bells are `switch` props, ghost platforms are `sblock`s. Colour state is per room, so each
   // colour gets one job at a time: blue = first bridge and the final gauntlet (which has its own
-  // bell to fix the state), yellow = ghost stair, red = the tomb secret, green = the crypt gate.
+  // bell to fix the state), yellow = ghost stair, green = the crypt gate. The tomb secret is a
+  // boomerang corner switch.
   // Branching: after the gate, Grapple Hook (high road) or Surf Board (low road).
   // ============================================================
   (() => {
@@ -163,19 +164,18 @@
     m.coins(56, 12, 3);
     m.ground(70, 101, 8); // Chapel Hill
     // -- Chapel Hill: the Boomerang debut, first used on a Jack-o'-Trot. Below the hill's far face
-    //    is a tomb: the red bell sits at the end of a slit too low for Jamie. Only a thrown
-    //    boomerang rings it, and the ghost seal over the gem alcove fades (corner-switch lock spot).
+    //    is a sealed tomb. The bullseye on the grave slab beside it hides behind the slab's lip:
+    //    only the boomerang's curl comes back over the lip and hits it, and the tomb gate lifts.
     m.str(74, 4, 'b'); m.lucky(75, 4, 'boomerang'); m.str(76, 4, 'b');
     m.coins(78, 6, 3);
     m.e(85, 7, 'jacko:edge');
     m.coins(92, 6, 4);
-    m.fill(97, 10, 100, 11, '.'); m.fill(98, 13, 101, 13, '.'); // the gem alcove and the slit
-    m.e(101, 10, 'sblock:red'); m.e(101, 11, 'sblock:red');
+    m.fill(97, 10, 101, 11, '.'); m.e(101, 11, 'gate:tomb:2:u'); // the gem alcove and its gate
     m.set(98, 11, '1'); m.set(99, 11, 'o'); m.set(100, 11, 'o'); m.set(97, 10, '+');
-    m.e(98, 13, 'switch:red');
+    m.str(104, 11, '###'); m.e(105, 10, 'cornerswitch:tomb'); // the grave slab and its bullseye
     // -- the crypt gate: a mausoleum to the sky, its door a ghost wall three blocks thick. The
     //    green bell is inside; throw the boomerang through the ghost wall to ring it.
-    m.set(104, 13, 'k');
+    m.set(110, 13, 'k');
     m.str(113, 10, 'b'); m.lucky(114, 10, 'boomerang'); m.str(115, 10, 'b'); // refill beside the gate
     m.fill(118, 0, 128, 9, '#');
     for (let x = 118; x <= 120; x++) for (let y = 10; y <= 13; y++) m.e(x, y, 'sblock:green');
@@ -184,7 +184,6 @@
     // -- the fork: second bell, then two blocks. Grapple Hook = the high road along the hanging
     //    rails (hook-ring lock spot: the first rail); Surf Board = the low road across the
     //    Drowned Graves (long-current-river lock spot). Each road hides one prize.
-    m.set(131, 13, 'k');
     m.str(134, 10, 'b'); m.lucky(135, 10, 'grapple'); m.str(136, 10, 'bb'); m.lucky(138, 10, 'surf'); m.str(139, 10, 'b');
     m.pit(144, 179); m.liquid(144, 179, 14);
     m.str(140, 6, '------'); m.col(140, 3, ':::'); m.col(145, 3, ':::');
@@ -200,6 +199,7 @@
     m.door(184, 5, { to: 'crypt', door: 0, secret: true });
     m.door(189, 13, { hidden: true }); // the crypt's way out
     m.e(184, 10, 'bat'); // hangs under the gatehouse
+    m.set(192, 13, 'k'); // checkpoint 2, before the hardest part
     m.e(201, 10, 'heartblock'); // a landmark and a heart before the gauntlet
     m.e(197, 13, 'grabber:4');
     m.coins(192, 11, 4);
@@ -234,8 +234,8 @@
     c.door(2, 12, { to: 'main', door: 1 });
     c.e(9, 8, 'switch:red'); c.e(5, 8, 'switch:yellow');
     for (let y = 6; y <= 12; y++) c.e(14, y, 'sblock:red');
-    c.fill(17, 12, 25, 12, '^');
-    for (let x = 16; x <= 26; x++) c.e(x, 10, 'sblock:red:off');
+    c.fill(18, 12, 25, 12, '^');
+    for (let x = 17; x <= 26; x++) c.e(x, 10, 'sblock:red:off'); // two clear tiles to jump from
     c.e(21, 6, 'switch:blue');
     for (let y = 6; y <= 12; y++) c.e(28, y, 'sblock:blue');
     c.set(38, 12, '3');
@@ -254,7 +254,8 @@
   // A key chain with backtracking: each lock is met before its key. Key A is west of the foyer,
   // key B is in the dark library, key C is past the cloak ward, and its mirror carries Jamie back
   // behind the last lock. Checkpoints sit just past locks A and B, so a respawn never puts
-  // Jamie behind a lock that has closed again (the level is rebuilt on respawn).
+  // Jamie behind a lock that has closed again (the level is rebuilt on respawn); a third sits at
+  // the mouth of the Ward, the hardest part.
   // ============================================================
   (() => {
     const m = new R(230, 17, { indoor: true, bgwall: 'windows', ambient: 'motes' });
@@ -308,15 +309,20 @@
     m.str(195, 11, '---'); m.str(191, 9, '---');
     m.e(183, 3, 'lock:5');
     // -- the Ward (forced cloak): an iron-maiden passage, spikes above and below, too low to jump
-    //    and too long to hop. A refill block waits at its mouth.
+    //    and too long to hop. A refill block waits at its mouth. A third checkpoint stands before
+    //    it: a respawn rebuilds every lock and key, so each bell sits past the lock before it.
+    m.set(197, 13, 'k');
     m.str(199, 10, 'b'); m.lucky(200, 10, 'cloak'); m.str(201, 10, 'b');
     m.fill(204, 3, 211, 9, '#'); m.fill(204, 10, 211, 10, 'v'); m.fill(204, 14, 211, 14, '^');
-    // -- key C, the mirror home (it lands behind lock C), and the iron-maiden closet: a spiked
-    //    pocket only the cloak walks safely (laser-grid lock spot), gem 3 at the back
+    // -- key C, the mirror home (it lands on the stair landing, at lock C), and the jewel closet
+    //    behind a laser grid that only a cloaked Jamie walks through: gem 3 at the back
     m.e(220, 13, 'key');
     m.e(222, 13, 'tele:m'); m.e(187, 7, 'tele:m');
-    m.fill(224, 14, 228, 14, '^'); m.fill(224, 11, 228, 11, 'v'); m.fill(224, 3, 228, 10, '#');
-    m.set(228, 13, '3'); m.set(226, 13, 'o'); m.set(225, 12, '+');
+    m.fill(224, 3, 228, 10, '#'); m.e(224, 13, 'lasergrid:3');
+    m.set(228, 13, '3'); m.set(226, 13, 'o'); m.set(227, 13, 'o'); m.set(226, 12, '+');
+    // the closet's way out (a cloak that runs out or is lost inside must not trap him): a mirror to
+    // a high shelf he drops down from, too high to reach from the floor, so it is no way in
+    m.e(225, 13, 'tele:j'); m.str(215, 7, '---'); m.e(216, 6, 'tele:j');
     m.coins(215, 11, 3);
     // -- the upper hall: the walk home to the bell, a Shygeist and Mr. Vanish
     m.e(170, 7, 'bonestack:2');
