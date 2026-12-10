@@ -2,8 +2,8 @@
 /* World 8 - Velscour's Dominion (levels 36-40). Design notes: docs/levels/world8.md.
    Rows: 0 = top. Standard rooms are 17 tall with the ground surface on row 14 (Jamie stands on 13).
    Jump envelope (docs/DESIGN.md §3): about 4 tiles up, 4 across required (7 at full run).
-   reachHints mark the props tools/reach.js cannot simulate (wind, ropes, barrels, teleporters...);
-   every hint has a replay script in tools/replays/L<n>_*.txt. */
+   reachHints mark only what tools/reach.js cannot simulate (wind zones, climbing out of a swim
+   room); every hint has a replay script in tools/replays/L<n>_*.txt, and so do the lock secrets. */
 (() => {
   const R = J.RoomBuilder;
 
@@ -399,10 +399,7 @@
     for (let x = 264; x <= 270; x++) m.e(x, 10, x === 270 ? 'domino:a:heart' : 'domino:a');
     m.coins(265, 12, 3);
     m.set(281, 13, 'E');
-    const main = m.room({
-      reachHints: [[95, 13, 109, 13], [159, 5, 170, 5], [178, 5, 190, 5], [156, 13, 168, 13], [171, 13, 183, 13], [171, 13, 180, 8],
-        [229, 13, 239, 13], [253, 13, 264, 13], [253, 13, 259, 9], [40, 13, 43, 7]],
-    });
+    const main = m.room(); // reach.js models boost pads, donuts and ropes: no hints needed
 
     // bonus: the ossuary, a red-coin ring. Through the ring, eight red coins on the rib ledges and the
     // floor; a boost pad starts the run. Fifteen seconds.
@@ -508,9 +505,7 @@
     m.e(219, 10, 'soul');
     m.e(223, 13, 'lamp');
     m.set(227, 13, 'E');
-    const main = m.room({
-      reachHints: [[52, 13, 46, 6], [46, 6, 52, 13], [88, 13, 99, 5], [105, 13, 114, 13], [134, 13, 138, 7]],
-    });
+    const main = m.room(); // reach.js models teleporters, keys, locks and switch blocks
 
     // the Reliquary (pair super-secret, lock 2 of 2): a dead conduit on the floor of the
     // antechamber. Only a Thunder bolt lights it, and while it is lit the portcullis to the relic
@@ -541,7 +536,7 @@
     v.coins(10, 13, 6); v.e(24, 13, 'lamp:110:on');
     J.addLevel(38, {
       name: 'Obsidian Labyrinth', short: '38 OBSIDIAN LABYRINTH', theme: 'obsidian', music: 'dominion', tagline: 'THREE GATES, THREE KEYS', secrets: 4, par: 300,
-      rooms: { main, reliquary: r.room(), vault: v.room({ reachHints: [[8, 13, 19, 5], [19, 5, 25, 5]] }) },
+      rooms: { main, reliquary: r.room(), vault: v.room() },
     });
   })();
 
@@ -557,13 +552,13 @@
     m.fill(0, 0, 1, H - 1, 'X'); m.fill(W - 2, 0, W - 1, H - 1, 'X');
     // -- CHAMBER 1, the rope garden (World 2's jungle): two ropes over floors of crystal spikes,
     //    a little island between them
-    m.set(4, 118, '@');
-    m.fill(8, 118, 15, 118, '^'); m.fill(19, 118, 25, 118, '^');
-    m.e(12, 110, 'rope:6:50:0'); m.e(21, 110, 'rope:6:50:180');
-    m.coins(16, 117, 3); arc(m, 9, 115, 6, 1); arc(m, 19, 115, 6, 1);
+    m.set(4, 118, '@'); m.lucky(5, 115, 'grapple'); // a Grapple Hook for the spire's hook ring
+    m.fill(8, 118, 14, 118, '^'); m.fill(19, 118, 23, 118, '^');
+    m.e(11, 110, 'rope:6:50:0'); m.e(21, 110, 'rope:6:50:180');
+    m.coins(15, 117, 4); arc(m, 9, 115, 6, 1); arc(m, 19, 115, 6, 1);
     // the climb on mirror ledges stacked by the far wall, a Shygeist hiding behind Jamie's back
     for (const y of [115, 112, 109, 106]) m.fill(26, y, 31, y, '-');
-    m.e(21, 107, 'shygeist');
+    m.e(16, 105, 'shygeist');
     m.coins(27, 111, 4); m.coins(27, 105, 4);
     // -- CHAMBER 2, the cannon shaft (World 3's barrels): a chain of barrels over a spiked floor
     m.fill(2, 102, 23, 103, '#');
@@ -580,7 +575,7 @@
     m.coins(25, 82, 1);
     // back from the moon: the flood door on the same ledge
     m.fill(22, 70, 30, 70, '#'); m.door(24, 69, { to: 'moon', door: 1 }); m.door(29, 69, { to: 'flood', door: 0 });
-    m.e(27, 66, 'heartblock');
+    m.e(27, 66, 'heartblock'); m.lucky(23, 66, 'stone'); // Stone Skin sinks in the flooded vault
     // back from the flood: bell 2
     m.fill(2, 60, 9, 60, '#'); m.door(3, 59, { to: 'flood', door: 1 }); m.set(7, 59, 'k');
     // -- SET PIECE, the storm spire: everything at once. An updraft pins Jamie under a slab and he
@@ -593,16 +588,21 @@
     m.fill(20, 38, 30, 38, '-'); m.coinCol(23, 39, 4);
     m.e(29, 35, 'gusty:6:l');
     m.e(16, 30, 'rope:5:50:0');
-    m.fill(5, 33, 11, 33, '-'); m.coins(13, 32, 3);
-    m.e(8, 29, 'balloonblock');
-    m.fill(2, 22, 4, 22, '-'); m.set(3, 21, '3');
-    m.coinCol(8, 21, 5);
-    m.fill(15, 24, 22, 24, '#');
-    m.fill(24, 20, 30, 20, '#'); m.e(29, 19, 'juggler:1');
-    m.fill(12, 16, 21, 16, '#'); m.set(14, 15, 'E');
-    m.coins(22, 18, 2);
+    m.fill(2, 35, 12, 35, '-'); m.coins(13, 34, 3);
+    m.e(8, 31, 'balloonblock');
+    m.fill(2, 26, 4, 26, '-'); m.set(3, 25, '3');
+    m.coinCol(8, 23, 5);
+    m.fill(15, 26, 22, 26, '#');
+    m.fill(24, 22, 30, 22, '#');
+    m.fill(12, 18, 21, 18, '#'); m.set(14, 17, 'E'); m.e(17, 17, 'juggler:1'); // the last guard, between the landing and the goal
+    m.coins(22, 20, 2);
+    // secret (Grapple Hook lock): a hook ring over the drop beside the goal ledge swings Jamie up to a
+    // roofed shelf on the east wall
+    m.e(24, 11, 'hookring');
+    m.fill(28, 14, 31, 14, '#'); m.fill(27, 10, 31, 10, '#');
+    m.set(29, 13, '+'); m.e(31, 13, 'chest:coins30'); m.coins(28, 12, 3);
     const main = m.room({
-      reachHints: [[7, 118, 16, 118], [17, 118, 26, 118], [21, 101, 21, 83], [10, 59, 16, 45], [22, 45, 24, 37], [20, 37, 10, 32], [9, 32, 16, 23], [9, 32, 3, 21]],
+      reachHints: [[10, 59, 16, 45], [9, 34, 16, 25], [9, 34, 3, 25]], // the updraft (wind) and the balloon block ride: not simulated by reach.js
     });
     // the moon (World 5's low gravity): long floaty leaps over a void, copycat moon rabbits, a quake
     // block to flip them, gem 1 floating high over the second gap
@@ -610,8 +610,8 @@
     mo.ground(0, 63); mo.fill(0, 0, 1, 16, 'X'); mo.fill(62, 0, 63, 16, 'X');
     mo.door(3, 13, { to: 'main', door: 3 });
     mo.e(7, 10, 'quakeblock:2');
-    mo.pit(12, 21); mo.fill(22, 10, 27, 16, '#'); mo.pit(28, 35); mo.fill(36, 8, 41, 16, '#'); mo.pit(42, 49); mo.fill(50, 11, 55, 16, '#');
-    mo.e(27, 9, 'lunabun'); mo.e(55, 10, 'lunabun');
+    mo.pit(12, 20); mo.fill(21, 10, 27, 16, '#'); mo.pit(28, 35); mo.fill(36, 8, 41, 16, '#'); mo.pit(42, 49); mo.fill(50, 11, 55, 16, '#');
+    mo.e(10, 13, 'lunabun'); mo.e(41, 7, 'lunabun');
     arc(mo, 12, 9, 10, 4); arc(mo, 42, 7, 8, 3);
     mo.set(38, 5, '1'); mo.coins(37, 4, 1); mo.coins(39, 4, 1); mo.coins(30, 6, 3);
     mo.door(60, 13, { to: 'main', door: 2 });
@@ -624,6 +624,11 @@
     fl.e(12, 13, 'chomper'); fl.e(26, 17, 'chomper'); fl.e(31, 10, 'chomper');
     fl.coinCol(10, 8, 8); fl.coins(17, 18, 6); fl.coinCol(30, 8, 6);
     fl.set(28, 20, '2');
+    // secret (Stone Skin lock): a pressure plate on the floor under the entry ledge. Swimming Jamie is
+    // too light; a statue sinks onto it and the grotto under the exit ledge opens for good.
+    fl.e(6, 20, 'plate:s');
+    fl.fill(33, 15, 37, 17, 'X'); fl.e(33, 20, 'gate:s:3');
+    fl.set(35, 20, '+'); fl.e(36, 20, 'chest:1up'); fl.coins(34, 18, 3);
     fl.fill(32, 6, 37, 6, '#'); fl.door(35, 5, { to: 'main', door: 0 });
     // bonus: the coin rush (p-switch): the brick wall turns to coins for ten seconds; behind it a
     // pinata block and a coin cellar
