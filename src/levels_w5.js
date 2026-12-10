@@ -31,56 +31,61 @@
     m.ground(0, 281);
     // ---- A. the sugar cellar: off-screen LEFT of the start (the world's "look behind you" secret).
     //      A trail of lone coins runs left from the start; a chest under a cake overhang holds a 1UP.
+    //      Coins on the cake roof are out of reach until Jamie owns the bubble wand: the "sugar
+    //      loft", the secret only a bubble double jump opens (come back for it).
     m.fill(3, 7, 15, 8, '#');
-    m.pillar(1, 9, 13);
-    m.e(7, 13, 'chest:1up');
-    m.coins(9, 12, 5);
+    m.pillar(3, 9, 13);
+    m.e(8, 13, 'chest:1up');
+    m.coins(10, 12, 4);
     m.set(5, 13, '+');
+    m.coins(6, 6, 8); m.set(4, 6, '+');
     m.set(16, 11, 'o'); m.set(19, 11, 'o'); m.set(22, 11, 'o');
     m.set(28, 13, '@');
-    // ---- B. INTRO: a note block on safe ground (hold JUMP for the coin column), a gummy on open
-    //      ground, then a hill only a held note bounce climbs (the lesson, forced once).
-    m.e(34, 13, 'note'); m.coinCol(34, 6, 4);
-    m.e(42, 13, 'gummy:pnk');
-    m.e(50, 13, 'note');
-    arc(m, 50, 9, 54, 6, 2, 5);
-    m.ground(52, 60, 8);
-    m.coins(55, 7, 4);
-    m.ground(61, 63, 11);
-    // ---- C. BUBBLE DEBUT: the wand block, gummies to practise on (bubble them, bounce on the
-    //      bubbles), gem 1 on a cake shelf only a bubble bounce off the blocks reaches (the shelf
-    //      runs on to the "sugar loft" secret), then a refill block and the Fizz Gap: 7 tiles of
-    //      soda up to a higher bank, crossed by bouncing on your own bubble. Nothing hostile sits
-    //      between the refill block and the gap, and falling in resets the blocks (no soft-lock).
-    m.str(64, 10, '?'); m.lucky(65, 10, 'bubble'); m.str(66, 10, '?');
-    m.e(70, 13, 'gummy:yel'); m.e(74, 13, 'gummy:blu');
-    m.fill(68, 4, 76, 4, '#');
-    m.set(70, 3, '1'); m.set(68, 3, 'o'); m.set(69, 3, 'o');
-    m.coins(72, 3, 4); m.set(76, 3, '+');
-    m.coinCol(66, 5, 3);
+    // ---- B. INTRO: a note block right in front of the start (hold JUMP for the coin column), a
+    //      gummy on open ground, then a hill only a held note bounce climbs (the lesson, forced once).
+    m.e(32, 13, 'note'); m.coinCol(32, 6, 4);
+    m.e(39, 13, 'gummy:pnk');
+    m.e(45, 13, 'note');
+    m.set(45, 10, 'o'); m.set(45, 8, 'o'); m.set(46, 6, 'o'); m.set(47, 6, 'o');
+    m.ground(46, 54, 8);
+    m.coins(49, 7, 4);
+    m.ground(55, 57, 12);
+    // ---- C. BUBBLE DEBUT: the wand block under a cake shelf, two gummies penned in to practise on
+    //      (bubble them, bounce on the bubbles), gem 1 on the shelf (a bubble double jump from the
+    //      ground: jump, blow a bubble under your feet, bounce off it; the coin arc shows it), then a
+    //      refill block and the Fizz Gap: 7 tiles of soda up to a higher bank, crossed by bouncing on
+    //      your own bubble. Nothing hostile sits between the refill block and the gap, and falling
+    //      in resets the blocks (no soft-lock).
+    m.str(65, 10, '?'); m.lucky(66, 10, 'bubble'); m.str(67, 10, '?');
+    m.fill(63, 6, 69, 6, '#');
+    m.set(66, 5, '1'); m.set(64, 5, 'o'); m.set(65, 5, 'o'); m.set(67, 5, 'o'); m.set(68, 5, 'o');
+    arc(m, 59, 11, 62, 5, 1, 4);
+    m.e(60, 13, 'gummy:yel'); m.e(69, 13, 'gummy:blu');
+    m.ground(71, 71, 13);
     m.lucky(77, 10, 'bubble');
     pool(m, 81, 87);
     arc(m, 82, 11, 89, 9, 3, 6);
     m.ground(88, 92, 11);
     m.coinCol(93, 10, 3);
-    // ---- D. DEVELOP: notes over candy spikes (a heart, not a life), the bonbon bear over safe
-    //      ground, then notes over the soda (lethal). The pogo block makes the spikes harmless.
+    // ---- D. DEVELOP: TAP over the candy spikes (short hops from pad to pad; a held bounce
+    //      overshoots; a spike costs a heart, not a life), a ballooner and a frog over safe ground,
+    //      then HOLD over the soda (lethal): the pads are 7 apart, only a held bounce carries.
+    //      The pogo block before the spikes makes them harmless.
     m.str(95, 9, '?'); m.lucky(96, 9, 'pogo');
     m.fill(99, 13, 107, 13, '^');
-    m.e(100, 11, 'note'); m.e(103, 11, 'note'); m.e(106, 11, 'note');
-    arc(m, 100, 9, 103, 9, 2, 3); arc(m, 103, 9, 106, 9, 2, 3);
+    m.e(100, 11, 'note'); m.e(101, 11, 'note'); m.e(105, 11, 'note'); m.e(106, 11, 'note');
+    arc(m, 101, 9, 105, 9, 2, 4); arc(m, 106, 9, 110, 11, 2, 4);
     m.e(114, 10, 'ballooner:2');
     m.coinCol(114, 4, 3);
     m.e(120, 13, 'frog');
     pool(m, 124, 137);
-    m.e(125, 12, 'note'); m.e(129, 11, 'note'); m.e(133, 12, 'note');
-    arc(m, 125, 9, 129, 8, 1, 4); arc(m, 130, 8, 133, 9, 1, 3);
-    m.e(131, 4, 'bee:h:3');
+    m.e(125, 12, 'note'); m.e(126, 12, 'note'); m.e(132, 12, 'note'); m.e(133, 12, 'note');
+    arc(m, 127, 10, 132, 10, 5, 6); arc(m, 134, 10, 139, 12, 5, 6);
     // the hidden 1UP over safe ground: the gap in the coin row is the tell
     m.set(139, 10, 'o'); m.set(140, 10, 'o'); m.hidden(141, 10, '1up'); m.set(142, 10, 'o'); m.set(143, 10, 'o');
     // ---- E. REST + bell 1
     m.set(144, 13, 'k');
-    m.str(146, 9, '?'); m.lucky(147, 9, 'heart');
+    m.str(146, 11, '?'); m.lucky(147, 11, 'heart');
     // ---- F. TWIST: a low candy roof over the soda: tap the notes, don't hold (a held bounce
     //      bonks the roof and falls short). The pedestal note in front of the roof is the one
     //      place where holding pays: it throws Jamie onto the roof, a dead end with the hidden door
@@ -125,8 +130,9 @@
     m.set(276, 6, 'E');
     const main = m.room({
       reachHints: [
-        [50, 13, 53, 7],      // held note bounce onto the first hill            (L21_note_hill)
-        [66, 9, 69, 3],       // bubble bounce off the block row onto the gem shelf (L21_bubble_shelf)
+        [44, 13, 47, 7],      // held note bounce onto the first hill            (L21_note_hill)
+        [61, 13, 64, 5],      // bubble double jump onto the gem shelf           (L21_bubble_shelf)
+        [17, 13, 14, 6],      // bubble double jump onto the cellar roof         (L21_sugar_loft)
         [80, 13, 89, 10],     // bubble bounce over the Fizz Gap                  (L21_fizz_gap)
         [98, 13, 108, 13],    // notes over the candy spikes                      (L21_spike_notes)
         [123, 13, 138, 13],   // notes over the soda                              (L21_soda_notes)
