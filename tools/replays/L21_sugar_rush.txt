@@ -1,0 +1,19 @@
+# L21 hint [217,11 -> 233,11]: the Sugar Rush relay over the Soda Sea (201..239) at a full run:
+# TAP on the gumdrop caps (203, 210, 217), HOLD for the note pair (224/225), TAP on cap 233.
+# run: node tools/drive.js "level=21&x=197&y=13" .scratch/L21_sugar_rush @tools/replays/L21_sugar_rush.txt
+# expect the eval to print a tile x >= 240, tile y 13, state "normal"
+wait:1200
+down:ArrowRight
+wait:330
+down:z
+wait:120
+up:z
+wait:2333
+down:z
+wait:1000
+up:z
+wait:1500
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot

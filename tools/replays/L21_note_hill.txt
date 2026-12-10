@@ -1,0 +1,19 @@
+# L21 hint [50,13 -> 53,7]: a held bounce on the note block at 51,13 (against the hill) lands on the hill.
+# run: node tools/drive.js "level=21&x=47&y=13" .scratch/L21_note_hill @tools/replays/L21_note_hill.txt
+# Run into the note, hop onto it, hold JUMP for the high bounce while still holding RIGHT.
+# expect the eval to print a tile x in 52..60 and tile y 7 (standing on the hill)
+wait:1200
+down:ArrowRight
+wait:300
+down:z
+wait:100
+up:z
+wait:100
+down:z
+wait:1100
+up:z
+wait:500
+up:ArrowRight
+wait:200
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+shot

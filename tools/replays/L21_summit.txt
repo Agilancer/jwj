@@ -1,0 +1,18 @@
+# L21 hint [254,13 -> 268,6]: the last lesson over the soda (255..265): TAP the low note pair
+# (257/258) onto the higher pair (262/263), then HOLD for the big bounce onto the summit.
+# run: node tools/drive.js "level=21&x=254&y=13" .scratch/L21_summit @tools/replays/L21_summit.txt
+# expect the eval to print a tile x >= 266, tile y 6, state "normal"
+wait:1200
+down:ArrowRight
+wait:100
+down:z
+wait:150
+up:z
+wait:670
+down:z
+wait:1200
+up:z
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot

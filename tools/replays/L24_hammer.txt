@@ -1,0 +1,54 @@
+# L24 playtest (no hint behind it): the hammer's forced use and its lock. Bonk the refill block,
+# collect the hammer, swing at the three pegs that bar the 2-tall alley, walk through, then swing at
+# the high striker's pegs and walk into the alcove for gem 1 (and its secret).
+# run: node tools/drive.js "level=24&x=62&y=13" .scratch/L24_hammer @tools/replays/L24_hammer.txt
+# expect: ["hammer"] after the block, x >= 76 past the alley, then x 86..88 / y 13, gems [1,0,0]
+wait:600
+down:KeyZ
+wait:250
+up:KeyZ
+wait:500
+down:ArrowLeft
+wait:500
+up:ArrowLeft
+wait:200
+down:ArrowRight
+down:KeyZ
+wait:350
+up:ArrowRight
+wait:300
+up:KeyZ
+wait:500
+eval:J.game.level.player.powers
+down:ArrowRight
+wait:1300
+up:ArrowRight
+tap:KeyX
+wait:400
+tap:KeyX
+wait:400
+tap:KeyX
+wait:400
+tap:KeyX
+wait:400
+down:ArrowRight
+wait:1000
+up:ArrowRight
+eval:+(J.game.level.player.cx / 16).toFixed(1)
+down:ArrowRight
+wait:800
+up:ArrowRight
+tap:KeyX
+wait:400
+tap:KeyX
+wait:400
+tap:KeyX
+wait:400
+tap:KeyX
+wait:400
+down:ArrowRight
+wait:1500
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, J.game.level.gems, p.state, J.session.hearts]; })()
+shot

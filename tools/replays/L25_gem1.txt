@@ -1,0 +1,27 @@
+# L25 hint [25,35 -> 24,29]: gem 1 on the tightrope over Barnaby's pen, reached with a bubble double
+# jump: run left and jump, blow a bubble ahead while rising, land on it holding JUMP, then steer back
+# right onto the tightrope. Barnaby's press reaches it too (as in L24_barnaby); the replay first sets
+# him at the far end of his pen and puts Jamie at the right of the tightrope.
+# run: node tools/drive.js "level=25&x=19&y=35&power=bubble" .scratch/L25_gem1 @tools/replays/L25_gem1.txt
+# expect: ["barnaby aside","bubble"], ["bounce", about -6], then x 23..27 / y 29 (on the tightrope), gems [1,0,0], "normal", 3 hearts
+wait:600
+eval:(() => { const b = J.game.level.entities.find((e) => e.kind === 'barnaby'); if (b) { b.x = 31 * 16; b.dir = 1; } const p = J.game.level.player; p.x = 28 * 16 - p.w / 2; p.vx = 0; return ['barnaby aside', p.powers[0]]; })()
+wait:300
+down:ArrowLeft
+wait:150
+down:KeyZ
+wait:170
+tap:KeyX
+eval:new Promise((res) => { const t0 = Date.now(); const id = setInterval(() => { const p = J.game.level.player; if (p.vy < -3 || Date.now() - t0 > 1500) { clearInterval(id); res(['bounce', +p.vy.toFixed(1)]); } }, 4); })
+up:ArrowLeft
+down:ArrowRight
+wait:400
+up:ArrowRight
+wait:900
+up:KeyZ
+down:ArrowRight
+wait:200
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, J.game.level.gems, p.state, J.session.hearts]; })()
+shot

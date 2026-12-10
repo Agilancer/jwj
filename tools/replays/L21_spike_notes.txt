@@ -1,0 +1,14 @@
+# L21 hint [98,13 -> 108,13]: note blocks over the candy spikes (99..107), tap bounces at full run.
+# run: node tools/drive.js "level=21&x=95&y=13" .scratch/L21_spike_notes @tools/replays/L21_spike_notes.txt
+# expect the eval to print a tile x >= 108, tile y 13, state "normal" and 3 hearts (no spike hit)
+wait:1200
+down:ArrowRight
+wait:200
+down:z
+wait:250
+up:z
+wait:1600
+up:ArrowRight
+wait:200
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot

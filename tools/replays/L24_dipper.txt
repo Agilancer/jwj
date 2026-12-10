@@ -1,0 +1,22 @@
+# L24 playtest (no hint behind it): THE BIG DIPPER set piece in the cart. Drop into the cart, hop the
+# lift-hill pit, ride the dip, hop the second pit, hop up the 3-tile step, let the cart ram the
+# jugglers and crash into the buffer stop for the fling. Each hop waits (eval) until the cart passes
+# the tile a human would jump from (the coin arcs mark them), to stay clear of real-time jitter.
+# run: node tools/drive.js "level=24&x=162&y=8" .scratch/L24_dipper @tools/replays/L24_dipper.txt
+# expect: "hop 168..", "hop 187..", "hop 199..", then x 219..226 / y 11, "normal", 3 hearts
+wait:500
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const c = J.game.level.entities.find((e) => e.kind === 'minecart' && e.state === 1); if ((c && c.cx / 16 > 168.2) || Date.now() - t0 > 6000) { clearInterval(iv); r('hop ' + (c ? (c.cx / 16).toFixed(1) : 'no cart')); } }, 2); })
+down:KeyZ
+wait:450
+up:KeyZ
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const c = J.game.level.entities.find((e) => e.kind === 'minecart' && e.state === 1); if ((c && c.cx / 16 > 187.6) || Date.now() - t0 > 6000) { clearInterval(iv); r('hop ' + (c ? (c.cx / 16).toFixed(1) : 'no cart')); } }, 2); })
+down:KeyZ
+wait:450
+up:KeyZ
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const c = J.game.level.entities.find((e) => e.kind === 'minecart' && e.state === 1); if ((c && c.cx / 16 > 199.0) || Date.now() - t0 > 6000) { clearInterval(iv); r('hop ' + (c ? (c.cx / 16).toFixed(1) : 'no cart')); } }, 2); })
+down:KeyZ
+wait:450
+up:KeyZ
+wait:3500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot

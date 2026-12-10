@@ -1,0 +1,16 @@
+# L21 hint [151,13 -> 154,4]: a held bounce on the pedestal note (150,12) lands on the candy roof
+# (a dead end with the hidden door to the gumball machine). Jamie is dropped onto the note with
+# JUMP held, then steers right once he is above the roof's underside.
+# run: node tools/drive.js "level=21&x=148&y=13" .scratch/L21_roof @tools/replays/L21_roof.txt
+# expect the eval to print a tile x in 153..178 and tile y 4 (standing on the roof)
+wait:1200
+eval:(() => { const p = J.game.level.player; p.x = 150 * 16 + 3; p.y = 192 - p.h - 1; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; })()
+down:z
+wait:300
+down:ArrowRight
+wait:1200
+up:z
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+shot

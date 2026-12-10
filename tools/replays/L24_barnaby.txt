@@ -1,0 +1,21 @@
+# L24 hint [140,11 -> 143,5] (Big Barnaby's barbell): land on the bar from behind and he presses
+# Jamie straight up; hold JUMP for the high press, come down on the one-way ledge and walk to gem 2.
+# A human waits until Barnaby walks away from him; the replay waits for that with an eval that
+# resolves once Barnaby walks left past tile 145.4, and puts Jamie 2.5 tiles behind him on the stage.
+# run: node tools/drive.js "level=24&x=151&y=11" .scratch/L24_barnaby @tools/replays/L24_barnaby.txt
+# expect: "barnaby at ...", then x 141..146 / y 5 (on the ledge), gems [0,1,0], "normal", 3 hearts
+wait:600
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const b = J.game.level.entities.find((e) => e.kind === 'barnaby'); if (!b) { clearInterval(iv); r('no barnaby'); return; } if ((b.mode === 0 && b.dir < 0 && b.cx / 16 < 145.6 && b.cx / 16 > 145.2) || Date.now() - t0 > 30000) { clearInterval(iv); const p = J.game.level.player; p.x = b.cx + 40 - p.w / 2; p.vx = 0; r('barnaby at ' + (b.cx / 16).toFixed(2)); } }, 5); })
+down:ArrowLeft
+down:KeyZ
+wait:200
+up:ArrowLeft
+wait:1800
+up:KeyZ
+wait:900
+down:ArrowLeft
+wait:450
+up:ArrowLeft
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, J.game.level.gems, p.state, J.session.hearts]; })()
+shot

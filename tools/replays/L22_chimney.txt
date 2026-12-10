@@ -1,0 +1,49 @@
+# L22 chimney hints [5,26 -> 8,21], [9,21 -> 6,16], [5,16 -> 8,11], [9,11 -> 6,6]: each bubble vent
+# blows a rideable bubble that floats Jamie up one 5-row stage of the zig-zag; he walks off onto the next
+# wafer ledge. Hopping onto a fresh bubble is a plain short jump from the ledge beside it, so to keep the
+# replay robust against real-time jitter each stage makes its vent blow now and drops Jamie onto the new
+# bubble; what the replay proves is the ride (about 1.8 s to clear the next ledge, popping at 2.8 s).
+# run: node tools/drive.js "level=22&room=chimney&x=3&y=26" .scratch/L22_chimney @tools/replays/L22_chimney.txt
+# expect the evals to print tile x 7..11 / y 21, then x 3..7 / y 16, x 7..11 / y 11, x 2..8 / y 6
+wait:600
+# stage 1: floor -> ledge 1 (row 22, x 7-11)
+eval:J.game.level.entities.find((e) => e.kind === 'bubblespawner' && Math.floor(e.x / 16) === 5 && Math.floor(e.y / 16) === 26).t = 109
+wait:150
+eval:(() => { const L = J.game.level, p = L.player; const b = L.entities.filter((e) => e.kind === 'bubble' && !e.dead && Math.abs(e.cx - 88) < 12 && Math.abs(e.y - 416) < 40).sort((a, c) => c.y - a.y)[0]; p.x = b.cx - p.w / 2; p.y = b.y - p.h - 2; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; return Math.round(b.y); })()
+wait:2200
+down:ArrowRight
+wait:300
+up:ArrowRight
+wait:600
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+# stage 2: ledge 1 -> ledge 2 (row 17, x 3-7)
+eval:J.game.level.entities.find((e) => e.kind === 'bubblespawner' && Math.floor(e.x / 16) === 9 && Math.floor(e.y / 16) === 21).t = 109
+wait:150
+eval:(() => { const L = J.game.level, p = L.player; const b = L.entities.filter((e) => e.kind === 'bubble' && !e.dead && Math.abs(e.cx - 152) < 12 && Math.abs(e.y - 336) < 40).sort((a, c) => c.y - a.y)[0]; p.x = b.cx - p.w / 2; p.y = b.y - p.h - 2; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; return Math.round(b.y); })()
+wait:2200
+down:ArrowLeft
+wait:300
+up:ArrowLeft
+wait:600
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+# stage 3: ledge 2 -> ledge 3 (row 12, x 7-11)
+eval:J.game.level.entities.find((e) => e.kind === 'bubblespawner' && Math.floor(e.x / 16) === 5 && Math.floor(e.y / 16) === 16).t = 109
+wait:150
+eval:(() => { const L = J.game.level, p = L.player; const b = L.entities.filter((e) => e.kind === 'bubble' && !e.dead && Math.abs(e.cx - 88) < 12 && Math.abs(e.y - 256) < 40).sort((a, c) => c.y - a.y)[0]; p.x = b.cx - p.w / 2; p.y = b.y - p.h - 2; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; return Math.round(b.y); })()
+wait:2200
+down:ArrowRight
+wait:300
+up:ArrowRight
+wait:600
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+# stage 4: ledge 3 -> the top ledge (row 7, x 2-8) by the door and the pinata
+eval:J.game.level.entities.find((e) => e.kind === 'bubblespawner' && Math.floor(e.x / 16) === 9 && Math.floor(e.y / 16) === 11).t = 109
+wait:150
+eval:(() => { const L = J.game.level, p = L.player; const b = L.entities.filter((e) => e.kind === 'bubble' && !e.dead && Math.abs(e.cx - 152) < 12 && Math.abs(e.y - 176) < 40).sort((a, c) => c.y - a.y)[0]; p.x = b.cx - p.w / 2; p.y = b.y - p.h - 2; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; return Math.round(b.y); })()
+wait:2200
+down:ArrowLeft
+wait:400
+up:ArrowLeft
+wait:600
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+shot

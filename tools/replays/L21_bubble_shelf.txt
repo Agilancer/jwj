@@ -1,0 +1,16 @@
+# L21 hint [61,13 -> 64,5]: gem 1's cake shelf, reached with a bubble double jump
+# (jump, blow a bubble under your feet while rising, land on it holding JUMP).
+# run: node tools/drive.js "level=21&x=55&y=11&power=bubble" .scratch/L21_bubble_shelf @tools/replays/L21_bubble_shelf.txt
+# expect the eval to print a tile x in 63..69 and tile y 5 (standing on the shelf)
+wait:1200
+down:ArrowRight
+wait:150
+down:z
+wait:170
+tap:x
+wait:1200
+up:z
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+shot
