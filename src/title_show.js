@@ -138,7 +138,7 @@
       this.emo = ''; this.emoT = 0; this.cmd = null; this.upd = null; this.drawFn = null; this.gearB = null; this.gearF = null; this.onLand = null; this.onGet = null;
       this.collects = false; this.stomper = false; this.stompable = false; this.chain = 0; this.lastStomp = null; this.heavy = 1;
       this.follow = null; this.fox = 0; this.foy = 0; this.look = ''; this.bumpT = 0; this.fadeV = 0; this.cull = false;
-      this.tiny = false; this.lie = 0; this.scarf = true; this.k0 = 0; this.k1 = 0; this.k2 = 0; this.k3 = 0; this.ref = null; this.str = '';
+      this.tiny = false; this.lift = 0; this.lie = 0; this.scarf = true; this.k0 = 0; this.k1 = 0; this.k2 = 0; this.k3 = 0; this.ref = null; this.str = '';
       this.trail = ''; this.trailC = undefined; this.glow = ''; this.autoL = 0; this.look = ''; this.theme = ''; this.lay = null;
       this.bounce = 0; this.onStomp = null; this.onBump = null; this.squashy = false; this.popT = 0; this.noGet = false; this.cols = null;
     }
@@ -526,6 +526,7 @@
       return;
     }
     if (a.gearB) a.gearB(ctx, a, X, Y);
+    Y -= a.lift; // riding something drawn under him (pogo stick)
     if (a.tiny) {
       const f = !a.on && a.phys ? 'j_tiny_jump' : Math.abs(a.vx) > 0.25 ? (Math.floor(a.dist / 5) % 2 ? 'j_tiny_run1' : 'j_tiny_run2') : 'j_tiny_idle';
       spr(ctx, f, X, Y, a.flip, a.alpha);
@@ -1022,6 +1023,527 @@
     );
   });
 
+  // ---------- bosses & gear helpers ----------
+  // play a list of frames on a sprite actor at `rate` frames each, `loops` times
+  const anim = (names, rate = 8, loops = 1) => ({ k: 0, s(a) { this.k = 0; }, u(a) { const i = Math.floor(this.k++ / rate); if (i >= names.length * loops) { return true; } a.frame = names[i % names.length]; return false; } });
+  const KWALK = framesOf('king_walk'), KROAR = framesOf('king_roar'), KCHARGE = ['king_charge1', 'king_charge2', 'king_charge3', 'king_charge4'], KBACK = framesOf('king_back');
+  // the King's big belly-flop: squat, leap, slam. Shakes the view and wobbles the logo.
+  const kingThud = (h = 26) => seq(anim(['king_squat1', 'king_squat2'], 8), set({ frame: 'king_jump' }), call((a) => { a.vy = -Math.sqrt(2 * GU * h); a.on = null; a.phys = true; sfx('jump', 4); }),
+    until((a) => a.vy > 0), set({ frame: 'king_fall' }), until((a) => a.on),
+    call((a) => { a.frame = 'king_land'; a.sq = 6; cam.addTrauma(0.55); nudge(14); J.fx.shockwave ? J.fx.shockwave(W, a.x, a.y, 70) : 0; J.fx.dustLand(W, a.x - 30, a.y, 30); J.fx.dustLand(W, a.x + 30, a.y, 30); sfx('thud', 2); S.sig.thud = W.t; }), wait(16), set({ frame: '' }));
+  // Jamie on a pogo stick: the stick is drawn under him, he rides 8 px higher
+  const POGO = (ctx, a, X, Y) => spr(ctx, 'acc_pogo', X, Y - 10 + (a.on ? 2 : 0));
+  // a grapple line from Jamie's hand to a.ref (the hook)
+  const GRAPPLE = (ctx, a, X, Y) => {
+    const r = a.ref; if (!r || !r.on) return;
+    const lay = a.lay || J.jamiePose('swing1'), f = a.flip ? -1 : 1, hx = X + f * (lay.hand ? lay.hand.x : 4), hy = Y + (lay.hand ? lay.hand.y : -18);
+    const n = Math.max(Math.abs(r.x - hx), Math.abs(r.y - hy)) | 0;
+    ctx.fillStyle = '#2a1631';
+    for (let i = 0; i <= n; i += 1) ctx.fillRect(Math.round(hx + (r.x - hx) * i / n), Math.round(hy + (r.y - hy) * i / n), 1, 1);
+    spr(ctx, 'hook', Math.round(r.x), Math.round(r.y) + 3);
+  };
+
+  // 18. KING THUD: Jamie pogo-bounces about; the King belly-flops, the shock flings him up onto the logo
+  vig('King thud', 'Jamie bounces about on a pogo stick; King Grumble crashes down to squash him, but the thud wobbles the logo and flings Jamie up onto it. The King tries again, flips onto his back, and waddles off.', { logo: true, bg: 'castle', ground: 'castle' }, () => {
+    const R = S.st.R, GY = S.GY;
+    const k = S.foe('king_walk', S.vw + 60, undefined, { frames: KWALK, stompable: false, w: 60, h: 44, rate: 6, flip: true, heavy: 2 });
+    const j = S.jamie(-20, { variant: 'pogo', gearB: POGO, lift: 8 });
+    const bounce = seq(hop(14), call((a) => { a.sq = 5; }), wait(2));
+    S.run(
+      until(logoReady),
+      on(j, seq(walk(R.cx - 40, 1.2), forever(bounce))),
+      wait(60), on(k, seq(walk(R.cx + 60, 1.1), set({ anim: 0 }), anim(KROAR, 8, 2), kingThud(30))),
+      until(() => S.sig.thud), on(j, seq(call((a) => { a.on = null; a.vy = -7; a.emote('ts_bang', 40); }), jump(R.cx, 'logo', 16), wait(10), dance(1))),
+      waitFor(j), on(k, seq(anim(KROAR, 6, 2), kingThud(34))), wait(30), on(j, seq(hop(10), dance(1))),
+      wait(60), on(k, seq(set({ frame: 'king_jump', h: 40 }), call((a) => { a.vy = -4; a.on = null; }), until((a) => a.on), call((a) => { cam.addTrauma(0.3); nudge(6); sfx('thud', 2); }), anim(KBACK, 7, 4))),
+      waitFor(j), on(j, seq(pose('front', 20), thumbs(50))), waitFor(k), wait(20),
+      on(k, seq(set({ frame: '', anim: 1, rate: 4 }), walk(S.vw + 70, 1.6), remove())),
+      on(j, seq(hop(6), hopDown(S.vw * 0.2, 16), forever(jump((a) => a.x - 34, undefined, 14)))),
+      waitFor(k), until(() => j.x < -16), call(() => despawn(j)), wait(10),
+    );
+  });
+
+  // 19. GRAPPLE: the hook bites a rivet on the logo, he swings up and over; zips off on the line at the end
+  vig('Grapple swing', 'Jamie fires his grapple hook at a rivet on the logo, swings up in a big arc onto it, dances, and zips away on his line.', { logo: true, bg: 'clocktower', ground: 'clocktower', tint: 'dusk' }, () => {
+    const R = S.st.RR, GY = S.GY;
+    const hook = { x: 0, y: 0, on: false };
+    const j = S.jamie(S.vw + 20, { variant: 'grapple', gearF: GRAPPLE, ref: hook });
+    const ax = () => R.x1 - 4, ay = () => LP().y + R.rel + 3;
+    // fire the hook from the hand to (tx, ty) over n frames
+    const fire = (tx, ty, n) => ({ k: 0, s(a) { this.k = 0; hook.on = true; const lay = J.jamiePose('throw'); this.x0 = a.x + (a.flip ? -lay.hand.x : lay.hand.x); this.y0 = a.y + lay.hand.y; a.pose = 'throw'; sfx('swish', 4); },
+      u() { this.k++; const u = Math.min(1, this.k / n); hook.x = this.x0 + (V_(tx) - this.x0) * u; hook.y = this.y0 + (V_(ty) - this.y0) * u; if (u >= 1) { W.particles.add({ type: 'ring', x: hook.x, y: hook.y, r0: 1, r1: 6, life: 8, color: '#ffffff' }); sfx('bump', 4); } return u >= 1; } });
+    // reel in: pulled up the line to just under the hook
+    const reel = { k: 0, s(a) { this.k = 0; this.x0 = a.x; this.y0 = a.y; a.phys = false; a.on = null; sfx('whoosh', 4); },
+      u(a) { this.k++; const u = J.ease.inQuad(Math.min(1, this.k / 30)); a.x = this.x0 + (hook.x + 4 - this.x0) * u; a.y = this.y0 + (hook.y + JH + 2 - this.y0) * u; a.pose = 'swing1'; if ((this.k & 3) === 0) J.fx.trail(W, a.x, a.y - 14, 'spark'); return u >= 1; } };
+    S.run(
+      until(logoReady),
+      on(j, seq(walk(Math.min(S.vw - 18, LP().x + LP().w + 18)), face(-1), wait(10), fire(ax, ay, 12), set({ pose: '' }), wait(8), reel,
+        call((a) => { hook.on = false; a.pose = ''; a.phys = true; a.vy = -3; a.on = null; }), jump(R.cx, 'logo', 8), wait(10), routine(2, 50), face(1),
+        fire(S.vw + 20, -10, 14), wait(4), set({ pose: 'swing2' }), glide(S.vw + 40, -30, 34, 3), call(() => { hook.on = false; }), remove())),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 20. JETPACK: swoops in with a loop-the-loop, lands on the logo; the pack sputters and drops him after the dance
+  vig('Jetpack', 'Jamie swoops in on a jetpack, loops the loop and touches down on the logo; after his dance the pack sputters out and he drops, embarrassed, to the ground.', { logo: true, bg: 'factory', ground: 'factory' }, () => {
+    const R = S.st.R, GY = S.GY;
+    const j = S.jamie(-30, { y: GY - 60, on: null, phys: false, variant: 'jetpack', gearB: GEAR.jetpack, k3: 1 });
+    const loop = { k: 0, s(a) { this.k = 0; this.cx = S.vw * 0.36; this.cy = GY - 30; }, u(a) {
+      this.k++;
+      if (this.k < 60) { a.x += 2.4; a.y = GY - 30 - Math.sin(this.k * 0.05) * 8; }
+      else if (this.k < 150) { const th = (this.k - 60) / 90 * Math.PI * 2; a.x = this.cx + 26 * Math.sin(th) + (this.k - 60) * 0.6; a.y = this.cy - 26 + 26 * Math.cos(th); a.pose = th > 1.5 && th < 4.7 ? 'pound' : 'jump'; }
+      else return true;
+      if ((W.t & 3) === 0) J.fx.trail(W, a.x - (a.flip ? -8 : 8), a.y - 10, 'smoke');
+      return false;
+    } };
+    S.run(
+      until(logoReady),
+      on(j, seq(loop, set({ pose: '' }), glide(() => Math.min(S.vw - 16, LP().x + LP().w + 14), () => LP().y + R.rel - 10, 70, 1), glide(R.cx, () => LP().y + R.rel - 16, 30, 1), call((a) => { a.phys = true; a.k3 = 0; }), fall(), wait(10), routine(2, 40),
+        call((a) => { a.k3 = 1; }), wait(16), call((a) => { a.k3 = 0; J.fx.poof(W, a.x - 8, a.y - 16, 0.6, ['#888888', '#555555']); sfx('bump', 2); }), wait(10),
+        call((a) => { a.k3 = 1; a.on = null; a.vy = -1.5; }), wait(10), call((a) => { a.k3 = 0; J.fx.poof(W, a.x - 8, a.y - 16, 0.8, ['#888888', '#444444']); a.emote('ts_bang', 40); }),
+        call((a) => { a.logo = false; a.vx = 0.4; }), fall(), call((a) => { a.logo = true; }), pose('crouch', 16), emote('ts_drop', 40), wait(20), face(-1), walk(-40, 1.5), remove())),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 21. BALLOONS: floats up on a bunch of balloons; one pops, another, and he lands on the logo; catches a stray to leave
+  vig('Balloon bunch', 'Jamie rises on a bunch of balloons; one by one they pop and drop him onto the logo. After the dance a stray balloon drifts by and he catches it to float away.', { logo: true, bg: 'meadow', ground: 'meadow', tint: 'dawn', amb: 'pollen' }, () => {
+    const R = S.st.RR, GY = S.GY;
+    const j = S.jamie(Math.min(S.vw - 18, LP().x + LP().w + 16), { y: GY, on: null, phys: false, pose: 'hold', gearF: GEAR.balloons, k2: 3 });
+    const pop = call((a) => { const lay = J.jamiePose('hold'); const bx = a.x + (a.k2 - 2) * 9, by = a.y + lay.hand.y - 26; W.particles.add({ type: 'ring', x: bx, y: by, r0: 2, r1: 10, life: 8, color: '#ffffff' }); W.particles.burst(bx, by, 6, { color: ['#ff5a6a', '#ffffff'], speed: 2, life: 14, size: 1, fade: true }); a.k2--; sfx('pop', 2); a.emote('ts_bang', 24); });
+    const stray = S.prop('ed_balloon1', -20, GY - 120, { autoL: 1, h: 22 });
+    S.run(
+      until(logoReady),
+      on(j, seq(glide((a) => a.x, () => LP().y + R.rel - 34, 170, 1), glide(R.cx + 4, () => LP().y + R.rel - 30, 60, 1), pop, wait(30), pop, call((a) => { a.phys = true; a.vy = 0; a.gm = 0.35; }), fall(),
+        pop, call((a) => { a.gm = 1; a.pose = ''; a.gearF = null; a.k2 = 0; }), wait(10), routine(2, 40))),
+      waitFor(j), on(stray, glide(() => j.x + 8, () => j.y - 30, 90, 1)), waitFor(stray),
+      call(() => { despawn(stray); j.k2 = 1; j.gearF = GEAR.balloons; j.pose = 'hold'; j.phys = false; j.on = null; }),
+      on(j, seq(emote('ts_heart', 40), glide(() => S.vw * 0.5, -60, 150, 3), remove())), waitFor(j), wait(10),
+    );
+  });
+
+  // 22. BUBBLE RIDE: Jamie bubbles a crab, rides the bubble up to the logo, then floats off in a bubble of his own
+  vig('Bubble ride', 'Jamie traps a crab in a bubble and rides it up beside the logo; he hops across, the bubble pops and the crab tumbles away. After the dance he floats off in a bubble of his own.', { logo: true, bg: 'coral', ground: 'beach' }, () => {
+    const R = S.st.RR, GY = S.GY, mx = Math.min(S.vw - 18, LP().x + LP().w + 16);
+    const crab = S.foe('e_crab', S.vw + 20, undefined, { rate: 8, flip: true });
+    const j = S.jamie(-20, { variant: 'bubble' });
+    const drawB = (ctx, a, X, Y) => { spr(ctx, 'bubble_l', X, Y - 10 + Math.round(Math.sin(W.t * 0.1)), false, 0.85); };
+    S.run(
+      until(logoReady),
+      on(crab, walk(mx, 0.8)),
+      on(j, seq(run(mx - 64), face(1), until(() => !crab.cmd), pose('throw', 12),
+        call(() => { const s = S.prop('bubble_s', j.x + 10, j.y - 14, { phys: false, vx: 2.4 }); if (s) s.run(until((a) => a.x >= crab.x - 4), remove()); sfx('bubble', 2); }), wait(10))),
+      waitFor(j), until(() => !LIST.some((a) => a.active && a.frame === 'bubble_s')), call(() => {
+        crab.phys = false; crab.vx = 0; crab.anim = 2; crab.stompable = false; crab.solid = true; crab.h = 22; crab.y -= 4;
+        crab.gearF = drawB; sfx('bubble', 2);
+      }),
+      on(crab, glide(() => crab.x, GY - 30, 30, 2)), waitFor(crab),
+      on(j, seq(jump(() => crab.x, crab, 12), wait(10))), waitFor(j),
+      on(crab, glide(() => crab.x, () => LP().y + R.rel + 30, 130, 1)), waitFor(crab), wait(10),
+      on(j, seq(jump(R.cx, 'logo', 8))), wait(16),
+      call(() => { crab.gearF = null; W.particles.add({ type: 'ring', x: crab.x, y: crab.y - 10, r0: 4, r1: 16, life: 10, color: '#c8f0ff' }); sfx('pop', 2); crab.solid = false; killActor(crab, 'spin', 1); }),
+      waitFor(j), on(j, seq(wait(10), routine(2, 40), pose('throw', 10), call((a) => { a.gearF = drawB; a.phys = false; a.on = null; sfx('bubble', 2); }), glide((a) => a.x + 30, -50, 160, 3), remove())),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 23. BARON VOLLEY: the Baron lobs bouncing fireballs; Jamie hops them, then freezes his snout with a Frost Mint
+  vig('Baron volley', 'Baron Blaze stomps in and lobs a volley of bouncing fireballs; Jamie hops over every one, then lobs an ice shard into his open jaws. The Baron sneezes smoke and storms off.', { bg: 'lava', ground: 'lava', amb: 'embers' }, () => {
+    const GY = S.GY;
+    const b = S.foe('baron_walk', S.vw + 50, undefined, { stompable: false, w: 50, h: 70, rate: 6, flip: true, heavy: 2 });
+    const j = S.jamie(-20, { variant: 'frost' });
+    const fb = [];
+    const shoot = call((a) => {
+      const x = a.x - 34, y = a.y - 46;
+      const f = S.prop('fireball0', x, y, { phys: true, lands: true, logo: false, plat: false, vx: -2.1, vy: -2.2, gm: 0.7, cull: true, frames: ['fireball0', 'fireball1'], frame: '', rate: 4, anim: 2, h: 8, w: 8 });
+      if (f) { f.onLand = (o) => { o.vy = -3.8; o.on = null; W.particles.burst(o.x, o.y, 3, { type: 'ember', color: ['#ffe070', '#ff8a20'], speed: 1.2, angle: -Math.PI / 2, spread: 1.5, life: 16 }); }; f.trail = 'fire'; fb.push(f); }
+      J.fx.poof(W, x, y, 0.5, ['#ff8a20', '#ffe070']); sfx('fire', 4);
+    });
+    const dodge = { s() {}, u(a) { for (let i = 0; i < fb.length; i++) { const f = fb[i]; if (f.active && f.x > a.x && f.x - a.x < 30 && f.x - a.x > 18 && a.on) { a.vy = -5.6; a.on = null; a.sq = -4; } } return false; } };
+    let dj = null;
+    S.run(
+      on(j, seq(run(S.vw * 0.22), face(1))),
+      on(b, seq(walk(S.vw * 0.78, 1), set({ anim: 0 }), anim(framesOf('baron_roar'), 7, 2), call(() => { cam.addTrauma(0.2); }),
+        rep(4, seq(anim(['baron_aim1', 'baron_aim2', 'baron_aim3'], 5), set({ frame: 'baron_breath1' }), shoot, wait(6), set({ frame: 'baron_breath2' }), wait(24))), set({ frame: 'baron_inhale1' }))),
+      wait(70), call(() => { dj = S.task(dodge); }),
+      until(() => !b.cmd && !fb.some((f) => f.active && f.x > j.x - 10)), wait(20), call(() => despawn(dj)),
+      on(j, seq(pose('throw', 8), call((a) => { const s = S.prop('iceshard', a.x + 10, a.y - 18, { phys: true, lands: false, logo: false, plat: false, vx: 3.4, vy: -3.6, gm: 0.6 }); if (s) s.run(until(() => s.x >= b.x - 30), call(() => { W.sparkle(s.x, s.y, 8, ['#ffffff', '#8ee0ff']); despawn(s); })); sfx('ice', 2); }))),
+      until(() => !LIST.some((a) => a.active && a.frame === 'iceshard')),
+      on(b, seq(set({ sil: '#c8f0ff', frame: 'baron_hurt1' }), wait(6), set({ sil: '' }), anim(['baron_hurt1', 'baron_hurt2'], 6, 3), call((a) => { J.fx.poof(W, a.x - 30, a.y - 50, 1.2, ['#dddddd', '#aaaaaa']); sfx('boom', 2); cam.addTrauma(0.2); }), anim(['baron_stagger1', 'baron_stagger2'], 8, 2),
+        set({ frame: '', anim: 1, flip: false, frames: framesOf('baron_walk'), rate: 4 }), walk(S.vw + 60, 1.8), remove())),
+      on(j, seq(wait(40), pose('win', 40), thumbs(40), exit(1))), waitFor(b), waitFor(j), wait(10),
+    );
+  });
+
+  // 24. KING CHASE & REVERSE: the King chases Jamie across; then Jamie comes back huge and chases the King
+  vig('Chase and reverse', 'King Grumble charges after Jamie across the screen; a moment later they come back the other way, Jamie giant-sized on a Mega Muffin and the King running for his life.', { bg: 'meadow', ground: 'meadow', sv: 0.5 }, () => {
+    const GY = S.GY;
+    const j = S.jamie(-20);
+    const k = S.foe('king_charge', -150, undefined, { frames: KCHARGE, stompable: false, w: 70, h: 44, rate: 4, flip: false });
+    S.run(
+      on(j, seq(walk(S.vw * 0.4, 1), face(-1), emote('ts_bang', 40), pose('hurt', 16), face(1), call((a) => { a.vx = 2.6; }), run(S.vw + 40, 2.6), remove())),
+      wait(50), on(k, seq(run(S.vw + 140, 2.5), wait(60), call((a) => { a.flip = true; a.x = S.vw + 60; a.emote('ts_bang', 60); }), emit('back'), run(-160, 2.7), remove())),
+      waitSig('back'), wait(36), call(() => {
+        const big = S.jamie(S.vw + 60, { scale: 2, flip: true, heavy: 3, h: 56, w: 24, variant: 'rainbow0' });
+        big.upd = (a) => { a.variant = 'rainbow' + ((W.t >> 2) % 6); if (a.on && Math.abs(a.vx) > 0.1 && Math.floor(a.dist / 15) !== a.k0) { a.k0 = Math.floor(a.dist / 15); cam.addTrauma(0.12); } };
+        big.run(run(-140, 2.6), remove());
+      }),
+      waitFor(k), wait(30),
+    );
+  });
+
+  // 25. THORNELIA: vines burst up in a wave; Jamie runs along their tops; the queen of thorns gets a flower and blushes
+  vig('Thornelia\'s vines', 'Queen Thornelia\'s vines burst up from the ground in a rolling wave; Jamie hops from vine top to vine top, then offers the queen a flower. She blushes and sinks back into the earth.', { bg: 'canopy', ground: 'forest', amb: 'petals' }, () => {
+    const GY = S.GY, N = 5;
+    const drawVine = (ctx, a, X, Y) => {
+      const h = Math.round(a.h); if (h <= 2) return;
+      ctx.save(); ctx.beginPath(); ctx.rect(X - 12, Y - h - 20, 24, h + 20); ctx.clip();
+      for (let y = Y; y > Y - h + 14; y -= 14) spr(ctx, 'th_vine', X + Math.round(Math.sin((y + W.t) * 0.05)), y);
+      spr(ctx, 'th_vinetip', X, Y - h + 18);
+      ctx.restore();
+    };
+    const vines = [];
+    for (let i = 0; i < N; i++) vines.push(S.fn(drawVine, { x: Math.round(S.vw * (0.16 + i * 0.12)), y: GY, h: 0, w: 14, solid: true, layer: 1, k1: 30 + i * 10 }));
+    const queen = S.prop('th_head', Math.round(S.vw * 0.84), GY + 30, { layer: 1, h: 40, gearB: (ctx) => { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, S.vw, GY - 2); ctx.clip(); }, gearF: (ctx) => ctx.restore() });
+    const mound = S.prop('th_mound1', queen.x, GY, { layer: 1 });
+    const j = S.jamie(-20);
+    const grow = { s() {}, u() { let all = true; for (let i = 0; i < vines.length; i++) { const v = vines[i]; if (v.k1 > 0) { v.k1--; all = false; continue; } if (v.h < v.k2) { v.h = Math.min(v.k2, v.h + 2); if (v.h === 2) J.fx.dustLand(W, v.x, GY, 14); all = false; } } return all; } };
+    vines.forEach((v, i) => { v.k2 = 30 + (i % 2) * 18 + i * 4; });
+    S.run(
+      on(queen, seq(glide(queen.x, GY - 6, 50, 2), call(() => { sfx('roar', 2); cam.addTrauma(0.2); }))), on(j, run(S.vw * 0.08)), wait(50), grow,
+      on(j, seq(...vines.map((v) => jump(() => v.x, v, 14)), wait(10), jump(S.vw * 0.72, 'floor', 14), face(1), wait(10),
+        call((a) => { a.pose = 'hold'; a.str = 'th_bud1'; a.gearF = GEAR.held; }), wait(30))),
+      waitFor(j), call(() => { queen.frame = 'th_head_blink'; queen.emote('ts_heart', 80); W.sparkle(queen.x, queen.y - 30, 8, ['#ff9ad8', '#ffffff']); sfx('sparkle', 2); }),
+      on(j, seq(wait(20), call((a) => { a.pose = ''; a.gearF = null; }), pose('win', 30))), wait(60),
+      call(() => { for (const v of vines) v.k3 = 1; }), { s() {}, u() { let all = true; for (let i = 0; i < vines.length; i++) { const v = vines[i]; v.h = Math.max(0, v.h - 1.5); if (v.h > 0) all = false; } return all; } },
+      on(queen, seq(glide(queen.x, GY + 40, 50, 3), remove())), wait(30), call(() => { J.fx.poof(W, mound.x, GY, 0.8); despawn(mound); }),
+      on(j, seq(thumbs(30), exit(1))), waitFor(j), wait(10),
+    );
+  });
+
+  // 26. PHANTASMO CONDUCTS: the ghostly maestro rises behind the logo and conducts; notes float out as stepping stones
+  vig('Phantasmo conducts', 'Maestro Phantasmo rises behind the logo and conducts the title tune; music notes drift out of his baton and Jamie hops from note to note, then bows with him.', { bg: 'opera', ground: 'opera', tint: 'gloom', calm: false }, () => {
+    const GY = S.GY;
+    const ph = S.fn((ctx, a, X, Y) => {
+      const lean = Math.round(Math.sin(W.t * 0.1) * 2), al = a.alpha;
+      spr(ctx, a.k1 ? 'ph_bow' : 'ph_body1', X, Y, false, al * 0.92);
+      spr(ctx, 'ph_head', X + lean, Y - 13 + (a.k1 ? 6 : 0), false, al * 0.92);
+      if (!a.k1) {
+        const bt = W.t * 0.16, hx = X + 26 + Math.round(Math.cos(bt) * 5), hy = Y - 2 + Math.round(Math.sin(bt * 2) * 4);
+        spr(ctx, 'ph_hand', hx, hy, false, al); spr(ctx, 'ph_hand', X - 26 - Math.round(Math.cos(bt) * 3), Y + 2 + Math.round(Math.sin(bt) * 3), true, al);
+        ctx.fillStyle = '#fff6d8'; for (let i = 0; i < 9; i++) ctx.fillRect(hx + Math.round(Math.cos(bt - 0.8) * i), hy - Math.round(Math.sin(bt + 1.2) * i * 0.8) - 4, 1, 1);
+      }
+    }, { x: Math.round(S.vw * 0.72), y: Math.round(S.vh * 0.62), layer: 0, alpha: 0 });
+    const j = S.jamie(-20);
+    const notes = [];
+    const emitNote = (k) => call(() => {
+      const n = S.prop(k & 1 ? 'ph_note2' : 'ph_note1', ph.x + 26, ph.y - 10, { phys: false, solid: true, w: 14, h: 9, layer: 2, alpha: 0, fadeV: 0.1, k0: k });
+      if (n) { n.run(glide(Math.round(S.vw * (0.62 - k * 0.12)), GY - 26 - (k % 2) * 22 - k * 4, 70, 2), wait(150), fadeTo(0, 20), remove()); notes.push(n); }
+      sfx('bell', 6);
+    });
+    S.run(
+      on(ph, fadeTo(1, 50)), on(j, run(S.vw * 0.08)), wait(40),
+      emitNote(0), wait(24), emitNote(1), wait(24), emitNote(2), wait(24), emitNote(3), wait(40),
+      on(j, seq(...[3, 2, 1, 0].map((k) => jump(() => notes[k].x, () => notes[k], 12)), wait(16), dance(1), jump(S.vw * 0.66, 'floor', 12), face(-1))),
+      waitFor(j), call(() => { ph.k1 = 1; }), on(j, pose('win', 40)), wait(50), call(() => { ph.k1 = 0; }),
+      on(ph, seq(fadeTo(0, 40), remove())), on(j, seq(face(1), exit(1))), waitFor(j), wait(10),
+    );
+  });
+
+  // 27. JANGLES JUGGLES: the jester juggles three foes; Jamie stomps one out of the air and the act collapses
+  vig('Jangles juggles', 'Jangles the jester juggles three foes in a fountain; Jamie leaps in and stomps one out of the air, the act collapses on Jangles\'s head and he wobbles off dizzy.', { bg: 'bigtop', ground: 'bigtop' }, () => {
+    const GY = S.GY;
+    const jg = S.fn((ctx, a, X, Y) => {
+      const d = a.flip ? -1 : 1, hipY = Y - 14, bob = Math.round(Math.sin(W.t * 0.2));
+      const lx = X - 5, rx = X + 5, h0x = X - 16, h0y = hipY - 14 + Math.round(Math.sin(W.t * 0.3) * 3), h1x = X + 16, h1y = hipY - 14 + Math.round(Math.cos(W.t * 0.3) * 3);
+      ctx.fillStyle = '#9a62ec'; ctx.fillRect(lx, hipY, 2, 12); ctx.fillStyle = '#ffd23e'; ctx.fillRect(rx - 1, hipY, 2, 12);
+      spr(ctx, 'jg_shoe', lx, Y - 1, true); spr(ctx, 'jg_shoe', rx, Y - 1, false);
+      ctx.fillStyle = '#ffd23e'; for (let i = 0; i < 8; i++) ctx.fillRect(Math.round(X - 9 + (h0x - X + 9) * i / 8), Math.round(hipY - 16 + (h0y - hipY + 16) * i / 8), 2, 2);
+      ctx.fillStyle = '#9a62ec'; for (let i = 0; i < 8; i++) ctx.fillRect(Math.round(X + 9 + (h1x - X - 9) * i / 8), Math.round(hipY - 16 + (h1y - hipY + 16) * i / 8), 2, 2);
+      spr(ctx, 'jg_torso', X, hipY + bob, a.flip);
+      spr(ctx, 'jg_head_' + (a.str || 'idle'), X, hipY - 20 + bob, a.flip);
+      spr(ctx, 'jg_glove', h0x, h0y); spr(ctx, 'jg_glove', h1x, h1y);
+      if (a.emo) drawEmote(ctx, a, X, hipY - 52);
+    }, { x: Math.round(S.vw * 0.66), y: GY, h: 50, w: 30, str: 'grin' });
+    // three foes in a juggling fountain over his head (positions driven by the clock, phase per ball)
+    const FO = ['e_tot', 'e_acorn', 'ec_chomp'];
+    const balls = FO.map((f, i) => S.foe(f, jg.x, GY - 60, { phys: false, rate: 6, anim: 2, k0: i * 30, stompable: true }));
+    const jug = { s() {}, u() { for (let i = 0; i < balls.length; i++) { const b = balls[i]; if (!b.active || b.dying || b.k3) continue; const u = ((W.t * 1.1 + b.k0) % 90) / 90, side = u < 0.5 ? -1 : 1, v = u < 0.5 ? u * 2 : (u - 0.5) * 2; b.x = jg.x + side * (16 - 32 * v); b.y = GY - 30 - Math.sin(v * Math.PI) * 58; b.rot = (W.t * 12) % 360; } return false; } };
+    const j = S.jamie(-20);
+    let juggler = null;
+    S.run(
+      call(() => { juggler = S.task(jug); }), on(j, run(S.vw * 0.3)), wait(30), on(j, seq(face(1), emote('ts_q', 50))), wait(80),
+      on(j, seq(until(() => balls[1].y < GY - 70 && balls[1].x > jg.x - 4), stomp(balls[1], 20))), until(() => !balls[1].active || balls[1].dying),
+      call(() => { despawn(juggler); jg.str = 'shock'; for (const b of balls) if (b.active && !b.dying) { b.k3 = 1; b.rot = 0; b.phys = true; b.on = null; b.vx = 0; } }),
+      until(() => balls.every((b) => !b.active || b.dying || b.on)), call(() => { jg.str = 'dizzy'; jg.emote('ts_star', 90); cam.addTrauma(0.15); sfx('bump', 2); for (const b of balls) if (b.active && !b.dying) killActor(b, 'spin', b.x < jg.x ? -1 : 1); }),
+      wait(40), on(j, seq(fall(), pose('win', 30))), on(jg, seq(call((a) => { a.vx = 0; }), { s() {}, u(a) { a.x += 0.9; a.flip = ((W.t >> 4) & 1) === 1; return a.x > S.vw + 40; } }, remove())),
+      waitFor(jg), on(j, seq(thumbs(40), exit(1))), waitFor(j), wait(10),
+    );
+  });
+
+  // ---------- sea & sky helpers ----------
+  const KR = ['#5a1a2a', '#c8505a', '#f08a7a', '#ffd0b8'];
+  // a tentacle rising from the water at (X, Y): a.h is how far it reaches, k1 its sway phase
+  const drawTentacle = (ctx, a, X, Y) => {
+    if (a.h < 2) return;
+    const n = Math.max(2, Math.round(a.h / 4));
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
+      const u = i / n, r = Math.max(2, Math.round(7 - u * 5)), sx = Math.round(Math.sin(W.t * 0.06 + a.k1 + u * 2.4) * 10 * u + (a.flip ? -1 : 1) * u * u * 8);
+      ctx.fillStyle = pass ? (i & 1 ? KR[1] : KR[2]) : KR[0];
+      J.pxDisc(ctx, X + sx, Y - i * 4, r + (pass ? 0 : 1));
+      if (pass && r > 3 && (i % 3) === 1) { ctx.fillStyle = KR[3]; ctx.fillRect(X + sx + (a.flip ? -r + 1 : r - 2), Y - i * 4, 1, 1); }
+    }
+  };
+  // a boat: hull + sail, bobbing with the swell (a solid platform for whoever stands in it)
+  const drawBoat = (ctx, a, X, Y) => { spr(ctx, 'ts_sail', X - 4, Y - 6, a.flip); spr(ctx, 'ts_hull', X, Y + 2, a.flip); };
+  const bobUpd = (base) => (a) => { a.y = base + Math.round(Math.sin(W.t * 0.05 + a.x * 0.02) * 2); };
+
+  // 28. ZORB'S SAUCER: beams up a Toadstool Tot, comes down for Jamie, gets stomped on the dome and flees
+  vig('Saucer abduction', 'Zorb\'s saucer hovers in and beams a Toadstool Tot up into the sky; when it swoops low for Jamie he bounces on the dome, and the saucer wobbles off, dropping the Tot.', { bg: 'moon', ground: 'moon', tint: '', amb: 'stars' }, () => {
+    const GY = S.GY;
+    const beam = { on: 0, x: 0, y: 0, w: 0 };
+    const sc = S.fn((ctx, a, X, Y) => { spr(ctx, 'zorb_dome', X, Y + 6); spr(ctx, 'zorb_saucer', X, Y + Math.round(Math.sin(W.t * 0.08) * 1)); if ((W.t >> 3) & 1) { ctx.fillStyle = '#9be466'; ctx.fillRect(X - 40, Y + 14, 2, 2); ctx.fillRect(X + 38, Y + 14, 2, 2); } }, { x: -70, y: 6, w: 44, h: 28, layer: 0, solid: false });
+    const tot = S.foe('e_tot', Math.round(S.vw * 0.42), undefined, { rate: 10, autoL: 1 });
+    const j = S.jamie(-20);
+    S.under = (ctx) => {
+      if (!beam.on) return;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.06 * Math.sin(W.t * 0.3);
+      ctx.fillStyle = '#9be466'; ctx.beginPath(); ctx.moveTo(sc.x - 8, sc.y + 26); ctx.lineTo(sc.x + 8, sc.y + 26); ctx.lineTo(beam.x + beam.w, GY); ctx.lineTo(beam.x - beam.w, GY); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    };
+    S.run(
+      on(tot, walk(S.vw * 0.5, 0.4)), on(j, seq(run(S.vw * 0.12), face(1))),
+      on(sc, glide(Math.round(S.vw * 0.5), 8, 90, 1)), waitFor(sc), call(() => { beam.on = 1; beam.x = tot.x; beam.w = 14; sfx('magic', 2); tot.cmd = null; tot.vx = 0; tot.phys = false; tot.anim = 2; tot.rate = 3; }),
+      on(j, emote('ts_bang', 40)),
+      on(tot, seq(glide(() => sc.x, 30, 90, 3), call((a) => { a.hide = true; }))), waitFor(tot), call(() => { beam.on = 0; sfx('pop', 2); }),
+      on(sc, seq(glide(() => j.x + 50, GY - 62, 60, 1), set({ layer: 2, solid: true }))), waitFor(sc), call(() => { beam.on = 1; beam.x = j.x; beam.w = 10; }),
+      on(j, seq(pose('hurt', 20), call((a) => { a.phys = false; }), glide((a) => a.x, (a) => a.y - 10, 20, 1), call((a) => { a.phys = true; a.on = null; a.vy = -1; beam.on = 0; }), fall(), wait(4), jump(() => sc.x, sc, 16))),
+      waitFor(j), call(() => { j.on = null; j.vy = -STOMPV; W.popScore(sc.x, sc.y - 8, 1000); W.particles.add({ type: 'pow', x: sc.x, y: sc.y - 2, size: 3, color: '#ffe27a' }); sfx('stomp', 2); cam.addTrauma(0.2); sc.solid = false; }),
+      on(j, seq(fall(), pose('win', 30))),
+      on(sc, seq(rep(3, seq(call((a) => J.fx.poof(W, a.x - 30, a.y + 20, 0.6, ['#888888', '#cccccc'])), glide((a) => a.x + 10, (a) => a.y - 8, 8, 1), glide((a) => a.x - 10, (a) => a.y + 6, 8, 1))),
+        call(() => { tot.hide = false; tot.x = sc.x; tot.y = sc.y + 30; tot.phys = true; tot.anim = 1; tot.emote('ts_q', 50); }), glide(S.vw + 90, -40, 70, 3), remove())),
+      waitFor(sc), until(() => !tot.active || tot.on), on(tot, seq(wait(30), face(1), walk(S.vw + 30, 0.8), remove())), on(j, seq(wait(20), thumbs(40), exit(1))), waitFor(j), wait(10),
+    );
+  });
+
+  // 29. KRAKENBEARD: Jamie's little boat; tentacles rise around it, he hops tip to tip; an inky retreat
+  vig('Krakenbeard', 'Jamie sails his little boat over a calm sea until Krakenbeard\'s tentacles rise around it; he hops from tip to tip bopping each one, and the old pirate sinks away in a cloud of ink.', { bg: 'wreck', ground: '', water: 'sea', sv: 0.4 }, () => {
+    const GY = S.GY, WY = GY + 4;
+    const boat = S.fn(drawBoat, { x: -40, y: WY, solid: true, w: 30, h: 6, layer: 2 });
+    boat.upd = bobUpd(WY);
+    const j = S.jamie(-40, { y: WY - 6, on: boat });
+    const tents = [];
+    for (let i = 0; i < 3; i++) { const t = S.fn(drawTentacle, { x: Math.round(S.vw * (0.3 + i * 0.2)), y: WY + 6, h: 0, w: 10, solid: false, layer: 2, k1: i * 2, flip: i === 2 }); tents.push(t); }
+    const head = S.fn((ctx, a, X, Y) => { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, S.vw, WY + 2); ctx.clip(); spr(ctx, 'krak_head', X, Y); spr(ctx, 'krak_hat', X - 2, Y - 74); ctx.restore(); }, { x: Math.round(S.vw * 0.8), y: WY + 100, layer: 1 });
+    const rise = (t, h) => ({ s() {}, u() { t.h = Math.min(h, t.h + 2); if (t.h === 2) J.fx.splash(W, t.x, WY, 'water', 1); return t.h >= h; } });
+    const tipY = (t) => () => t.y - t.h + 2;
+    const sink = (t) => ({ s() {}, u() { t.h = Math.max(0, t.h - 3); return t.h <= 0; } });
+    S.run(
+      on(boat, glide(Math.round(S.vw * 0.18), WY, 120, 2)), wait(130), call(() => { cam.addTrauma(0.3); sfx('roar', 2); }),
+      par(rise(tents[0], 60), seq(wait(14), rise(tents[1], 80)), seq(wait(28), rise(tents[2], 64))), on(j, emote('ts_bang', 40)), wait(20),
+      on(head, glide(head.x, WY + 40, 60, 2)), wait(20),
+      on(j, seq(...tents.map((t) => seq(jump(() => t.x, tipY(t), 14), call(() => { t.solid = false; W.popScore(t.x, t.y - t.h - 6, 200); W.particles.add({ type: 'pow', x: t.x, y: t.y - t.h, size: 3, color: '#ffe27a' }); sfx('stomp', 3); W.hitstop(3); }), call((a) => { a.on = null; a.vy = -STOMPV; }), call(() => { S.task(sink(t)); }))),
+        jump(() => boat.x, boat, 16))),
+      waitFor(j), call(() => { J.fx.poof(W, head.x, WY - 10, 2, ['#1a1030', '#3a2a5a', '#5a4a7a']); sfx('splash', 2); }),
+      on(head, seq(glide(head.x, WY + 110, 50, 3), remove())), wait(30),
+      on(j, seq(thumbs(40))), on(boat, glide(S.vw + 60, WY, 220, 3)), waitFor(boat), wait(10),
+    );
+    for (let i = 0; i < tents.length; i++) { tents[i].solid = true; tents[i].h = 0; }
+    // a tentacle is a platform only at its tip
+    for (let i = 0; i < tents.length; i++) tents[i].upd = (a) => { a.solid = a.h > 20; };
+  });
+
+  // 30. VELSCOUR IN THE STORM: lightning flashes reveal a huge silhouette looming behind the logo
+  vig('Storm silhouette', 'A storm rolls in; in each flash of lightning a huge horned silhouette looms behind the logo. Jamie, lantern in hand, gulps, backs away and runs for it.', { bg: 'storm', ground: 'ruins', tint: 'storm', amb: 'rain' }, () => {
+    const GY = S.GY;
+    let lit = 0, eyes = 0;
+    const VX = S.vw - 34, VY = GY - 6;
+    S.under = (ctx) => {
+      if (lit <= 0) return;
+      const k = Math.min(1, lit / 6);
+      ctx.globalAlpha = k * 0.45 * J.flashK(); ctx.fillStyle = '#e8e8ff'; ctx.fillRect(0, 0, S.vw, S.vh);
+      SO.flip = true; SO.alpha = Math.min(1, k * 1.2); SO.sx = 1; SO.sy = 1; SO.rot = 0; SO.sil = '#120a20'; SO.scale = 2; SO.variant = undefined;
+      A.draw(ctx, 'vel_body', VX, VY, SO); A.draw(ctx, 'vel_head_smirk', VX - 4, VY - 86, SO);
+      ctx.globalAlpha = 1;
+      if (eyes) { ctx.fillStyle = '#ff4a5a'; ctx.fillRect(VX - 14, VY - 122, 3, 2); ctx.fillRect(VX + 2, VY - 122, 3, 2); }
+    };
+    const j = S.jamie(-20, { gearF: GEAR.lantern });
+    const strike = (x, big) => call(() => { lit = big ? 16 : 9; J.fx.lightning(W, x + S.r(-20, 20), 0, x, GY - 60, { life: 8, forks: 2, quiet: true }); W.flash('#ffffff', 6, big ? 0.14 : 0.08); if (big) { cam.addTrauma(0.25); sfx('thunder', 2); } });
+    const fade = { s() {}, u() { if (lit > 0) lit--; return false; } };
+    S.run(
+      call(() => { S.task(fade); }), on(j, seq(walk(S.vw * 0.32, 0.9), face(1))), wait(90), strike(S.vw * 0.8, false), wait(80),
+      strike(S.vw * 0.3, true), on(j, seq(emote('ts_bang', 40), pose('hurt', 20))), wait(70), call(() => { eyes = 1; }), strike(S.vw * 0.62, true), on(j, seq(emote('ts_drop', 50), set({ flip: true }), walk(S.vw * 0.26, 0.5))), wait(60),
+      strike(S.vw * 0.45, true), on(j, seq(pose('hurt', 10), exit(-1, 3))), waitFor(j), wait(40),
+    );
+  });
+
+  // 31. SAILING (calm): the map boat sails by with dolphins leaping alongside
+  vig('Sailing', 'A calm sea: Jamie sails across in his little boat while dolphins leap alongside and a gull hitches a ride on the mast.', { calm: true, bg: 'beach', ground: '', water: 'lagoon', sv: 0.3 }, () => {
+    const GY = S.GY, WY = GY + 4;
+    const boat = S.fn(drawBoat, { x: -40, y: WY, solid: true, w: 30, h: 6 });
+    boat.upd = bobUpd(WY);
+    const j = S.jamie(-40, { y: WY - 6, on: boat });
+    const leap = (d, x0) => seq(set({ hide: false, x: x0, y: WY + 6 }), call((a) => { a.phys = true; a.lands = false; a.logo = false; a.plat = false; a.on = null; a.vy = -4.2; a.vx = 1.6; a.gm = 0.55; J.fx.splash(W, a.x, WY, 'water', 0.6); }),
+      until((a) => a.vy > 0 && a.y > WY + 4), call((a) => { J.fx.splash(W, a.x, WY, 'water', 0.6); a.hide = true; a.phys = false; a.vx = 0; a.vy = 0; }));
+    const dol = [0, 1].map((i) => S.prop('ts_dolphin', -40, WY + 20, { hide: true, layer: 2, w: 18, h: 8 }));
+    dol[0].upd = dol[1].upd = (a) => { if (a.phys) a.frame = a.vy < -1 ? 'ts_dolphin' : 'ts_dolphin'; a.rot = 0; };
+    const gull = S.foe('e_gull', S.vw + 30, 40, { phys: false, flip: true, rate: 6, anim: 2, stompable: false, autoL: 1 });
+    S.run(
+      on(boat, glide(S.vw + 60, WY, 720, 0)),
+      on(dol[0], seq(wait(100), leap(0, S.vw * 0.2), wait(70), leap(0, S.vw * 0.42), wait(90), leap(0, S.vw * 0.68))),
+      on(dol[1], seq(wait(130), leap(1, S.vw * 0.24), wait(70), leap(1, S.vw * 0.46), wait(90), leap(1, S.vw * 0.72))),
+      wait(200), on(gull, seq(glide(() => boat.x - 6, () => boat.y - 44, 120, 1), ride(boat, -6, -44), set({ anim: 0, frame: 'e_gull1' }))),
+      wait(120), on(j, seq(face(-1), emote('ts_heart', 50))), waitFor(boat), call(() => { despawn(gull); }), wait(10),
+    );
+  });
+
+  // 32. BANNER PLANE (calm): a biplane tows a banner across the sky
+  vig('Banner plane', 'Jamie flies his biplane low across the sky towing a banner that reads WELCOME TO JUMP WORLD!', { calm: true, bg: 'sky', ground: 'sky', sv: 0.5 }, () => {
+    const GY = S.GY, TXT = 'WELCOME TO JUMP WORLD!', tw = J.font.width(TXT) + 12;
+    const plane = S.prop('sh_plane00', -60, Math.round((S.vh * 0.62 + 10 + S.GY) / 2), { frames: ['sh_plane00', 'sh_plane01', 'sh_plane02'].filter(has), frame: '', rate: 3, anim: 2, h: 20 });
+    const ban = S.fn((ctx, a, X, Y) => {
+      const px = Math.round(plane.x) - 22, py = Math.round(plane.y) - 2, bx = px - 26 - tw;
+      ctx.fillStyle = '#2a1631'; for (let x = bx + tw; x < px; x += 2) ctx.fillRect(x, py + Math.round((x - bx - tw) * 0.05), 1, 1);
+      for (let x = 0; x < tw; x += 4) { const wy = Math.round(Math.sin((W.t * 0.2) - x * 0.15) * 1.5); ctx.fillStyle = '#2a1631'; ctx.fillRect(bx + x, py - 6 + wy, 4, 13); ctx.fillStyle = (x >> 2) & 1 ? '#fff6d8' : '#ffe8c0'; ctx.fillRect(bx + x, py - 5 + wy, 4, 11); }
+      ui.text(ctx, TXT, bx + 6, py - 3, { color: '#c02a3a', outline: null });
+    }, { x: 0, y: 0, layer: 2 });
+    void GY;
+    S.run(
+      on(plane, seq(glide(S.vw * 0.5 + tw / 2, () => plane.y - 6, 260, 0), glide(S.vw + 60 + tw + 30, () => plane.y + 2, 260, 0), remove())),
+      waitFor(plane), call(() => despawn(ban)), wait(20),
+    );
+  });
+
+  // 33. CONGA LINE (calm): a parade of foes dances across; Jamie joins the end of the line
+  vig('Conga line', 'A conga line of foes shimmies across, each hopping on the beat; Jamie tags onto the end and dances along with them.', { calm: true, bg: 'carnival', ground: 'carnival', amb: 'confetti' }, () => {
+    const KINDS = ['ed_trooper', 'e_tot', 'ec_chomp', 'e_penguin', 'e_acorn', 'ed_gummini', 'e_crab'];
+    const line = KINDS.map((k, i) => S.foe(k, -24 - i * 24, undefined, { stompable: false, rate: 8, flip: false, k0: i }));
+    void line;
+    const last = line[line.length - 1];
+    const j = S.jamie(Math.round(S.vw * 0.2));
+    const beat = { s() {}, u() { const b = (W.t % 24) === 0; for (let i = 0; i < line.length; i++) { const f = line[i]; if (!f.active) continue; f.vx = 0.9; if (f.x > S.vw + 30) { despawn(f); continue; } if (b && f.on && (i & 1) === ((W.t / 24) & 1)) { f.vy = -2.2; f.on = null; } } return false; } };
+    const conga = { s() {}, u(a) { a.vx = 0.9; a.flip = false; a.pose = a.on ? DP[(W.t / 12) & 3] : ''; return a.x > S.vw + 20; } };
+    S.run(
+      call(() => { S.task(beat); }),
+      on(j, seq(face(-1), until(() => line[0].x > j.x - 50), emote('ts_note', 60), until(() => last.x > j.x + 4), face(1), wait(10), hop(6), conga, remove())),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 34. FISHING OFF THE LOGO (calm): reels in an old boot, then a fish that a gull snatches
+  vig('Gone fishing', 'Jamie sits on the edge of the logo with a fishing rod; he reels in an old boot, then a fish, which a passing gull snatches from the hook.', { logo: true, calm: true, bg: 'falls', ground: '', water: 'lagoon', tint: 'dusk' }, () => {
+    const R = S.st.RR, GY = S.GY, WY = GY + 4;
+    const edge = R.x1 - 4;
+    const line = { x: 0, y: 0, on: true, item: '' };
+    const j = S.jamie(edge, { y: LP().y + R.rel, on: 'logo', pose: 'hold', flip: false });
+    const rod = S.fn((ctx, a, X, Y) => {
+      const lay = j.lay || J.jamiePose('hold'), hx = Math.round(j.x) + lay.hand.x, hy = Math.round(surf(j.x) ?? j.y) + lay.hand.y;
+      const tx = hx + 12, ty = hy - 10;
+      ctx.fillStyle = '#6a4a2a'; for (let i = 0; i <= 12; i++) ctx.fillRect(hx + i, hy - Math.round(i * 10 / 12), 1, 1);
+      if (!line.on) return;
+      ctx.fillStyle = '#e8dcc8'; const n = Math.max(1, Math.abs(line.y - ty) | 0); for (let i = 0; i < n; i += 2) ctx.fillRect(Math.round(tx + (line.x - tx) * i / n), Math.round(ty + (line.y - ty) * i / n), 1, 1);
+      if (line.item) spr(ctx, line.item, Math.round(line.x), Math.round(line.y) + 4); else spr(ctx, 'ts_bobber', Math.round(line.x), Math.round(line.y) + 2 + (line.y >= WY - 1 ? Math.round(Math.sin(W.t * 0.1)) : 0));
+    }, { x: 0, y: 0, layer: 2 });
+    const cast = { k: 0, s() { this.k = 0; }, u() { this.k++; const lay = J.jamiePose('hold'); line.x = j.x + lay.hand.x + 12 + Math.min(this.k, 20) * 0.6; line.y = Math.min(WY, (surf(j.x) ?? j.y) - 10 + this.k * 3); if (line.y >= WY) { J.fx.splash(W, line.x, WY, 'water', 0.4); return true; } return false; } };
+    const reel = (item) => ({ k: 0, s() { this.k = 0; line.item = item; J.fx.splash(W, line.x, WY, 'water', 0.8); sfx('splash', 4); }, u() { this.k++; line.y -= 2.4; return line.y <= (surf(j.x) ?? j.y) - 4; } });
+    const gull = S.foe('e_gull', -30, 50, { phys: false, flip: false, rate: 6, anim: 2, stompable: false });
+    S.run(
+      wait(30), cast, wait(120), on(j, emote('ts_bang', 30)), reel('mg_boot'), on(j, emote('ts_drop', 40)), wait(40), call(() => { line.item = ''; const b = S.prop('mg_boot', line.x, line.y + 4, { phys: true, lands: false, logo: false, plat: false, vx: 1, vy: -2, cull: true }); void b; }),
+      wait(20), cast, wait(150), on(j, emote('ts_bang', 30)), reel('mg_fish'), on(j, seq(emote('ts_heart', 40), set({ pose: 'win' }))),
+      on(gull, glide(() => line.x, () => line.y - 4, 70, 1)), waitFor(gull), call(() => { line.item = ''; gull.gearF = (ctx, a, X, Y) => spr(ctx, 'mg_fish', X + 2, Y + 4); sfx('swish', 2); }),
+      on(gull, seq(glide(S.vw + 40, 10, 80, 3), remove())), on(j, seq(set({ pose: '' }), emote('ts_anger', 60), pose('sad', 40), set({ pose: 'hold' }))), wait(90), cast, wait(60),
+    );
+  });
+
+  // 35. SNOWMAN (calm): rolls three snowballs, stacks them, adds a carrot, a hat and twig arms
+  vig('Snowman', 'In the falling snow Jamie rolls three snowballs, stacks them up, adds twig arms, a carrot nose and a top hat, and admires his snowman.', { calm: true, bg: 'snow', ground: 'snow', amb: 'snow' }, () => {
+    const GY = S.GY, sx = Math.round(S.vw * 0.55);
+    const parts = { b: 0, m: 0, t: 0, arms: 0, nose: 0, hat: 0, roll: 0, rx: 0, rs: 'ts_snow4', carry: '' };
+    S.fn((ctx, a, X) => {
+      if (parts.b) spr(ctx, 'ts_snow8', sx, GY + 1);
+      if (parts.m) spr(ctx, 'ts_snow6', sx, GY - 16);
+      if (parts.arms) { spr(ctx, 'ts_twig', sx - 10, GY - 20, true); spr(ctx, 'ts_twig', sx + 10, GY - 20); }
+      if (parts.t) { spr(ctx, 'ts_snow4', sx, GY - 28); ctx.fillStyle = '#2a1631'; ctx.fillRect(sx - 3, GY - 35, 1, 1); ctx.fillRect(sx + 1, GY - 35, 1, 1); }
+      if (parts.nose) spr(ctx, 'ts_carrot', sx + 4, GY - 31);
+      if (parts.hat) spr(ctx, 'ts_tophat', sx, GY - 37);
+      if (parts.roll) spr(ctx, parts.rs, Math.round(parts.rx), GY + 1);
+    }, { x: sx, y: GY, layer: 1 });
+    S.fn(() => {}, { hide: true });
+    const j = S.jamie(-20, { variant: 'frost', gearF: (ctx, a, X, Y) => { if (parts.carry) spr(ctx, parts.carry, X, Y - 27); } });
+    const roll = (from, size) => seq(call((a) => { a.x = from; }), call(() => { parts.roll = 1; parts.rs = size; }), { s() {}, u(a) { a.vx = 1.2; a.flip = false; parts.rx = a.x + 12; if ((W.t & 7) === 0) W.particles.add({ type: 'smoke', x: a.x + 6, y: GY, vy: -0.2, life: 14, size: 1.5, color: '#ffffff' }); return a.x >= sx - 12; } }, call((a) => { a.vx = 0; parts.roll = 0; }));
+    S.run(
+      on(j, seq(run(S.vw * 0.2), roll(S.vw * 0.2, 'ts_snow8'), call(() => { parts.b = 1; sfx('thud', 4); }), run(S.vw * 0.3), pose('crouch', 14), call((a) => { a.pose = 'hold'; parts.carry = 'ts_snow6'; }), walk(sx - 14, 1.4), hop(8), call(() => { parts.m = 1; parts.carry = ''; sfx('bump', 4); }), set({ pose: '' }),
+        run(S.vw * 0.3), pose('crouch', 14), call((a) => { a.pose = 'hold'; parts.carry = 'ts_snow4'; }), walk(sx - 14, 1.4), hop(14), call(() => { parts.t = 1; parts.carry = ''; sfx('bump', 4); }), set({ pose: '' }),
+        walk(sx - 24), pose('throw', 10), call(() => { parts.arms = 1; sfx('pop', 4); }), wait(20), hop(16), call(() => { parts.nose = 1; }), wait(10), hop(18), call(() => { parts.hat = 1; W.sparkle(sx, GY - 40, 8); sfx('sparkle', 2); }),
+        walk(sx - 50, 1.4), face(1), pose('win', 30), thumbs(40), face(-1), run(-30), remove())),
+      until(() => !j.active), wait(10),
+    );
+  });
+
+  // 36. RAINY DAY (calm): umbrella up, a frog hops puddle to puddle; Jamie can't resist a splash
+  vig('Rainy day', 'Rain falls; Jamie strolls under his umbrella past a frog hopping from puddle to puddle, then shuts the umbrella and jumps in a puddle himself.', { calm: true, bg: 'swamp', ground: 'swamp', tint: 'storm', amb: 'rain' }, () => {
+    const GY = S.GY, P = [0.3, 0.5, 0.7].map((u) => Math.round(S.vw * u));
+    for (let i = 0; i < P.length; i++) S.prop('ts_puddle', P[i], GY + 1, { layer: 1 });
+    const fr = S.prop('frog_sit', P[0] - 30, GY, { phys: true, lands: true, w: 14, h: 12, on: 'floor' });
+    const fhop = (x) => seq(set({ frame: 'frog_jump' }), jump(x, 'floor', 18), set({ frame: 'frog_sit' }), call((a) => { J.fx.splash(W, a.x, GY, 'water', 0.5); sfx('splash', 6); }), wait(30));
+    const j = S.jamie(-20, { variant: 'umbrella', gearF: GEAR.umbrella, pose: '' });
+    j.gearF = (ctx, a, X, Y) => { const lay = a.lay || J.jamiePose('idle'); spr(ctx, 'acc_umbrella', X + (a.flip ? -4 : 4), Y + lay.head.y - 4); };
+    S.run(
+      on(fr, seq(wait(40), fhop(P[0]), fhop(P[1]), fhop(P[2]), set({ flip: true }), wait(80), set({ flip: false }), fhop(S.vw + 30), remove())),
+      on(j, seq(walk(P[1] - 30, 0.8), face(1), wait(80), call((a) => { a.gearF = null; a.emote('ts_note', 40); }), wait(20), jump(P[1], 'floor', 18), call((a) => { J.fx.splash(W, a.x, GY, 'water', 1.2); sfx('splash', 2); }), pose('win', 30), wait(30),
+        call((a) => { a.gearF = (ctx, b, X, Y) => { const lay = b.lay || J.jamiePose('idle'); spr(ctx, 'acc_umbrella', X + (b.flip ? -4 : 4), Y + lay.head.y - 4); }; }), walk(S.vw + 30, 0.9), remove())),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 37. CAMPFIRE (calm): night, fireflies, a marshmallow that catches fire; he eats it anyway
+  vig('Campfire', 'Night falls over the forest; Jamie toasts a marshmallow over a crackling campfire while fireflies drift and an owl watches. It catches fire; he blows it out and eats it anyway.', { calm: true, bg: 'forest', ground: 'forest', tint: 'night', amb: 'fireflies' }, () => {
+    const GY = S.GY, fx0 = Math.round(S.vw * 0.5);
+    S.prop('ts_logs', fx0, GY, { layer: 1 });
+    const fire = S.fn((ctx, a, X, Y) => { A.drawGlow(ctx, X, Y - 8, 44 + ((W.t >> 3) & 1) * 3, '#ffb040', 0.6); }, { x: fx0, y: GY, layer: 1 });
+    fire.upd = (a) => { if ((W.t & 1) === 0) W.particles.add({ type: 'ember', x: a.x + J.rr(-5, 5), y: a.y - 3, vx: J.rr(-0.3, 0.3), vy: J.rr(-1.2, -0.5), life: 26, size: 2 }); if ((W.t % 9) === 0) W.particles.add({ type: 'smoke', x: a.x, y: a.y - 14, vy: -0.4, life: 40, size: 2.5, color: '#5a4a5a' }); };
+    S.prop('ts_logs', Math.round(S.vw * 0.82), GY, { layer: 1 });
+    const owl = S.foe('e_owl', Math.round(S.vw * 0.82), GY - 6, { phys: false, anim: 0, stompable: false, flip: true });
+    const mal = { name: 'ts_mallow' };
+    const j = S.jamie(-20, { str: 'ts_mallow', gearF: GEAR.held });
+    j.gearF = (ctx, a, X, Y) => { if (a.pose !== 'hold' || !mal.name) return; const lay = a.lay; if (!lay || !lay.hand) return; spr(ctx, mal.name, X + lay.hand.x + 6, Y + lay.hand.y + 1); };
+    S.run(
+      on(j, seq(walk(fx0 - 28, 1.1), pose('crouch', 16), set({ pose: 'hold' }), wait(110), call(() => { mal.name = 'ts_mallow_burnt'; W.particles.burst(fx0 - 6, GY - 22, 6, { type: 'ember', speed: 1, angle: -Math.PI / 2, spread: 1.2, life: 20, size: 2 }); }), emote('ts_bang', 30), wait(30),
+        call(() => { W.particles.burst(fx0 - 6, GY - 24, 5, { type: 'smoke', color: ['#5a4a5a', '#8a7a8a'], speed: 0.6, angle: -Math.PI / 2, spread: 1, life: 30, size: 2 }); }), wait(30), emote('ts_dots', 40), wait(40),
+        call(() => { mal.name = ''; sfx('pop', 4); }), set({ pose: 'win' }), emote('ts_heart', 50), wait(60), set({ pose: '' }))),
+      wait(120), on(owl, seq(set({ frame: 'e_owl2' }), wait(8), set({ frame: '' }))), waitFor(j), wait(20), on(j, seq(walk(-30, 1.2), remove())), waitFor(j), wait(10),
+    );
+  });
+
+  // 38. LEAF PILE: autumn; he jumps into a big pile of leaves and a pumpkin-head pops out of it
+  vig('Leaf pile', 'Autumn leaves drift down; Jamie takes a run-up and leaps into a big leaf pile. Leaves fly everywhere and a Jack-o\'-lantern pops out; he stomps it.', { bg: 'pumpkin', ground: 'forest', tint: 'autumn', amb: 'leaves' }, () => {
+    const GY = S.GY, px = Math.round(S.vw * 0.56);
+    const pile = S.prop('ts_leafpile', px, GY + 1, { layer: 2 });
+    const jack = S.foe('ec_jack', px + 4, GY + 4, { hide: true, phys: false, rate: 8 });
+    const burst = (n) => W.particles.burst(px, GY - 8, n, { type: 'leaf', color: ['#e0782a', '#c84a2a', '#f0b040', '#b8a040'], speed: 3.2, speedMin: 1.2, angle: -Math.PI / 2, spread: 2.4, life: 90, g: 0.05, drag: 0.96 });
+    const j = S.jamie(-20);
+    S.run(
+      on(j, seq(walk(S.vw * 0.22, 1), face(1), pose('crouch', 16), run(px - 46, 2.4), jump(px, 'floor', 24))),
+      waitFor(j), call(() => { burst(24); pile.sy = 0.6; pile.frame = 'ts_leafpile'; sfx('swish', 2); j.hide = true; }), wait(40), call(() => { burst(10); }), wait(20),
+      call(() => { j.hide = false; j.y = GY; j.on = 'floor'; j.emote('ts_bang', 30); j.pose = 'hurt'; burst(14); jack.hide = false; jack.phys = true; jack.on = null; jack.vy = -5; jack.vx = 1.4; jack.emote('ts_anger', 50); sfx('pop', 2); }),
+      wait(30), on(j, seq(set({ pose: '' }), stomp(jack, 16), fall(), pose('win', 30), thumbs(30), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 39. FIREWORKS (calm): night; Jamie sits on the logo and watches fireworks bloom behind it
+  vig('Fireworks night', 'At night Jamie sits on the edge of the logo, swinging his feet, while fireworks bloom in the sky behind it; he cheers the big finale.', { logo: true, calm: true, bg: 'manor', ground: 'manor', tint: 'night' }, () => {
+    const R = S.st.R;
+    const j = S.jamie(R.cx, { y: LP().y + R.rel, on: 'logo', pose: 'crouch' });
+    const shot = (u, d, c) => call(() => { J.fx.fireworks(WB, S.vw * u, S.vh * 0.85, { rise: Math.round(S.vh * 0.45 + d), color: c }); });
+    S.run(
+      wait(30), shot(0.2, 0, '#ff5a6a'), wait(50), shot(0.75, 20, '#5ad0ff'), wait(40), shot(0.45, 30, '#ffe060'), on(j, emote('ts_heart', 40)), wait(60),
+      shot(0.3, 10, '#9be466'), wait(20), shot(0.62, 0, '#ff9ad8'), wait(60), on(j, seq(set({ pose: '' }), hop(8))),
+      shot(0.15, 30), wait(10), shot(0.4, 0), wait(10), shot(0.6, 20), wait(10), shot(0.85, 10), on(j, seq(pose('win', 60))), wait(90),
+      on(j, seq(thumbs(40), wait(10), fadeTo(0, 20), remove())), waitFor(j), wait(10),
+    );
+  });
+
   // @@MORE@@
 
   // ======================= DIRECTOR =======================
@@ -1186,6 +1708,7 @@
   TS.info = () => ({ i: S.i, name: S.v && S.v.name, t: S.t, mode: D.mode, count: D.count, actors: LIST.length, particles: W.particles.list.length });
   // advance the title n frames right now (update + draw), for screenshots at exact moments
   TS.seek = (n) => { for (let k = 0; k < n; k++) { J.ui.title.update(); J.sctx.imageSmoothingEnabled = false; J.ui.title.draw(J.sctx); } J.present(); return TS.info(); };
+  TS.play = (i) => { D.start = i; D.hold = true; startVig(i); return TS.info(); };
   TS._internals = { S, D, W, LIST, stages, VIS, GEAR, seq, par, wait, call, jump, run, walk };
 
   // ======================= SHIM =======================
