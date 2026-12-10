@@ -3,7 +3,9 @@
    Rows: 0 = top. Standard rooms are 17 tall with the ground surface on row 14 (Jamie stands on 13).
    Jump envelope (docs/DESIGN.md §3): about 4 tiles up, 4 across required (7 at full run).
    reachHints mark only what tools/reach.js cannot simulate (wind zones, climbing out of a swim
-   room); every hint has a replay script in tools/replays/L<n>_*.txt, and so do the lock secrets. */
+   room) or models too cautiously (a hidden step, long boost-pad flings, a balloon ride that rises
+   before it steers, a bridge block); every hint has a replay script in tools/replays/L<n>_*.txt,
+   and so do the lock secrets. */
 (() => {
   const R = J.RoomBuilder;
 
