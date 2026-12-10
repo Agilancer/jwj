@@ -79,28 +79,48 @@
     const pp = L.particles;
     for (let i = 0; i < n; i++) pp.add({ type: 'confetti', x: L.cam.x + Math.random() * J.view.w, y: L.cam.y - 6 - Math.random() * 30, vx: J.rr(-0.5, 0.5), vy: J.rr(0.6, 1.4), g: 0.01, drag: 0.99, life: 170 + Math.random() * 80, delay: (Math.random() * 70) | 0, color: J.pick(PARTY), fade: true });
   };
-  // fx.fireworks(level, x, y, { color, delay, rise, size }): a rocket climbs `rise` px then bursts
+  // fx.fireworks(level, x, y, { color, delay, rise, size }): a rocket climbs `rise` px from (x, y),
+  // then bursts: a two-tone shell of streaks, a ring, and late crackling glitter. Bursts that would
+  // open above the top of the view are pulled down into it.
+  const lighten = {};
+  const tint = (c) => lighten[c] || (lighten[c] = /^#[0-9a-f]{6}$/i.test(c) ? J.mixHex(c, '#ffffff', 0.55) : c);
   fx.fireworks = (L, x, y, opts = {}) => {
-    const pp = L.particles, rise = opts.rise ?? 56, color = opts.color || J.pick(['#ff5a6a', '#ffe060', '#5ad0ff', '#9be466', '#ff9ad8', '#c890ff']);
+    const pp = L.particles, color = opts.color || J.pick(['#ff5a6a', '#ffe060', '#5ad0ff', '#9be466', '#ff9ad8', '#c890ff']);
     const size = opts.size || 1, frames = 22;
+    let rise = opts.rise ?? 56;
+    const top = L.cam.y + 22 + 30 * size;
+    if (y - rise < top) { const by = top + Math.random() * 24; y = Math.max(y, by + 24); rise = y - by; }
     const burst = (q) => {
-      const bx = q ? q.x : x, by = q ? q.y : y, n = Math.round(18 * size);
-      pp.add({ type: 'glow', x: bx, y: by, size: 26 * size, color, life: 14, shrink: true, glow: true });
-      pp.add({ type: 'pow', x: bx, y: by, size: 3, color });
-      fx.shockwave(L, bx, by, 16 * size, '#ffffff', color);
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * TAU, s = (i & 1 ? 2.6 : 1.7) * size;
-        pp.add({ type: 'spark', x: bx, y: by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 0.035, drag: 0.955, life: 40 + (i & 3) * 5, len: 2, fade: true, color: i % 3 ? color : '#ffffff', glow: (i & 3) === 0 });
-        if (i & 1) pp.add({ type: 'star', x: bx, y: by, vx: Math.cos(a) * s * 0.6, vy: Math.sin(a) * s * 0.6, g: 0.03, drag: 0.95, life: 46, delay: 6, color, size: 2, fade: true });
+      const bx = q ? q.x : x, by = q ? q.y : y, n = Math.round(24 * size), hi = tint(color);
+      pp.add({ type: 'glow', x: bx, y: by, size: 30 * size, color, life: 16, shrink: true, glow: true });
+      pp.add({ type: 'pow', x: bx, y: by, size: 3, color: hi });
+      fx.shockwave(L, bx, by, 14 * size, '#ffffff', color);
+      const a0 = Math.random() * TAU;
+      for (let i = 0; i < n; i++) { // outer shell: long streaks in the main colour
+        const a = a0 + (i / n) * TAU, s = (2.5 + (i % 3) * 0.25) * size;
+        pp.add({ type: 'spark', x: bx, y: by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 0.03, drag: 0.955, life: 46 + (i & 3) * 4, len: 2.5, fade: true, color: i % 4 ? color : '#ffffff', glow: (i & 7) === 0 });
+      }
+      for (let i = 0; i < (n >> 1); i++) { // inner shell: shorter, paler
+        const a = a0 + ((i + 0.5) / (n >> 1)) * TAU, s = 1.4 * size;
+        pp.add({ type: 'spark', x: bx, y: by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 0.03, drag: 0.95, life: 36, len: 2, fade: true, color: hi });
+      }
+      for (let i = 0; i < Math.round(9 * size); i++) { // crackle: glitter that pops after the shell opens
+        const a = Math.random() * TAU, d = (14 + Math.random() * 26) * size;
+        pp.add({ type: 'star', x: bx + Math.cos(a) * d, y: by + Math.sin(a) * d, vy: 0.25, life: 18 + (i & 3) * 3, delay: 14 + ((Math.random() * 16) | 0), color: i & 1 ? '#ffffff' : hi, size: 2, fade: true });
       }
       if (onScreen(L, bx, by)) J.audio.play('pop');
     };
     if (rise <= 0) { burst(null); return; }
     pp.add({ type: 'spark', x, y, vx: J.rr(-0.3, 0.3), vy: -(rise / frames) * 1.9, drag: 0.93, life: frames, delay: opts.delay || 0, len: 3, color: '#fff6c0', glow: true, onDone: burst });
   };
-  // fx.celebrate(level, x, y): the full show (grand chimes, boss defeats): volleys of fireworks + confetti
+  // fx.celebrate(level, x, y): the full show (grand chimes, boss defeats): volleys of fireworks
+  // spread over the view near x, a confetti popper at (x, y) and confetti drifting down
   fx.celebrate = (L, x, y, volleys = 6) => {
-    for (let i = 0; i < volleys; i++) fx.fireworks(L, x + J.rr(-90, 70), y + J.rr(-10, 30), { delay: i * 16 + 4, rise: 50 + Math.random() * 40, size: 0.9 + Math.random() * 0.5 });
+    const vw = J.view.w, vh = J.view.h, c = L.cam;
+    for (let i = 0; i < volleys; i++) {
+      const bx = J.clamp(x + J.rr(-110, 90), c.x + 30, c.x + vw - 30), by = c.y + vh * (0.14 + Math.random() * 0.26), rise = 50 + Math.random() * 40;
+      fx.fireworks(L, bx, Math.min(c.y + vh - 8, by + rise), { delay: i * 16 + 4, rise, size: 0.9 + Math.random() * 0.45 });
+    }
     fx.confetti(L, x, y, 30);
     fx.confettiRain(L, 60);
   };
