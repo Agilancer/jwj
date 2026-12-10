@@ -156,6 +156,7 @@
   const BOLT_RANGE = 112, BOLT_LIFE = 12, BOLT_COOL = 50;
   // bolt draw passes [colour, width, alpha]: fresh (glow band, blue rim, pale 4 px core, white centre) / dying
   const BOLT_FAT = [['#6a8aff', 9, 0.28], ['#4a6af0', 6, 0.9], ['#bcd6ff', 4, 1], ['#ffffff', 2, 1]], BOLT_THIN = [['#4a6af0', 3, 0.5], ['#fffbe0', 1, 1]];
+  const DIAG4 = [[1, 1], [-1, 1], [1, -1], [-1, -1]], CROSS4 = [[-1, 0], [1, 0], [0, -1], [0, 1]], FLARE_PASS = ['#3a4ad0', '#ffffff'];
   const boltBox = (ox, oy, dx, dy, len) => (dy ? { x: ox - 8, y: oy - len, w: 16, h: len } : { x: dx > 0 ? ox : ox - len, y: oy - 8, w: len, h: 16 });
   class ThunderBolt extends E.Ent {
     constructor(level, x, y, dx, dy, len, hits) {
@@ -206,18 +207,64 @@
         }
       }
       ctx.globalAlpha = 1;
-      // flares where it struck (and at its tip): an additive light pop, a starburst and a hot core
-      const fl = (d, big) => {
-        const fx = X + this.dx * d, fy = Y + this.dy * d, r = Math.max(1, (big ? 7 : 4) - (t >> 1));
-        if (t < 6) A.drawGlow(ctx, fx, fy, big ? 22 - t * 2 : 12, '#a8c8ff', 1);
+      // the tip (a miss or a wall): an additive light pop, a small cross and a hot core
+      const tip = (d) => {
+        const fx = X + this.dx * d, fy = Y + this.dy * d, r = Math.max(1, 4 - (t >> 1));
+        if (t < 6) A.drawGlow(ctx, fx, fy, 12, '#a8c8ff', 1);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(fx - r, fy, r * 2 + 1, 1); ctx.fillRect(fx, fy - r, 1, r * 2 + 1);
-        const q = r >> 1; ctx.fillRect(fx - q, fy - q, 1, 1); ctx.fillRect(fx + q, fy - q, 1, 1); ctx.fillRect(fx - q, fy + q, 1, 1); ctx.fillRect(fx + q, fy + q, 1, 1);
         if (t < 4) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(fx - 1, fy - 1, 3, 3); }
       };
-      for (const d of this.hits) fl(d, true);
-      if (!this.hits.length || this.hits[this.hits.length - 1] < this.len - 6) fl(this.len, false);
+      this.hits.forEach((d, i) => this.strikeFlare(ctx, X + this.dx * d, Y + this.dy * d, t, seed + i * 31));
+      if (!this.hits.length || this.hits[this.hits.length - 1] < this.len - 6) tip(this.len);
       if (t < 4) { A.drawGlow(ctx, X, Y, 9, '#fff27a', 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 1, Y - 1, 3, 3); }
+    }
+    // Where the bolt strikes a foe. Everything has a blue/indigo rim, so it reads on a pale sky as
+    // well as in a cave. Frames 0-1 (held through the hit-stop): a white-hot impact star. Then eight
+    // rays burst out and come away from the centre, three short arcs crackle off it (re-rolled with
+    // the trunk) and a ring spreads; it flickers out with the bolt.
+    strikeFlare(ctx, x, y, t, seed) {
+      const [RIM, HOT] = FLARE_PASS, MID = '#8ab0ff';
+      if (t < 6) A.drawGlow(ctx, x, y, 26 - t * 2, '#a8c8ff', 1);
+      const disc = (r, c) => { ctx.fillStyle = c; for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy + r * 0.8)); ctx.fillRect(x - w, y + dy, w * 2 + 1, 1); } };
+      // rays from r0 to l: a rimmed white spine, the diagonals 0.62 as long (cardinals only: diag = false)
+      const rays = (r0, l, diag) => {
+        const ld = Math.round(l * 0.62), rd = Math.round(r0 * 0.62);
+        for (const pass of FLARE_PASS) {
+          ctx.fillStyle = pass;
+          const o = pass === RIM ? 1 : 0, n = l - r0 + 1;
+          if (n > 0) {
+            ctx.fillRect(x + r0, y - o, n, 1 + o * 2); ctx.fillRect(x - l, y - o, n, 1 + o * 2);
+            ctx.fillRect(x - o, y + r0, 1 + o * 2, n); ctx.fillRect(x - o, y - l, 1 + o * 2, n);
+          }
+          if (diag) for (let j = rd; j <= ld; j++) for (const [sx, sy] of DIAG4) {
+            const px = x + j * sx, py = y + j * sy;
+            if (o) { ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 1, 3); } else ctx.fillRect(px, py, 1, 1);
+          }
+        }
+      };
+      if (t < 2) { rays(8, 15, false); disc(9, RIM); disc(8, MID); disc(6, HOT); disc(2, '#fff6c0'); return; }
+      if (t < 10) { const r = 7 + (t - 2) * 2; if (t < 7) { ctx.fillStyle = RIM; J.pxRing(ctx, x, y, r + 1); } ctx.fillStyle = t < 6 ? HOT : MID; J.pxRing(ctx, x, y, r); }
+      // the burst: they shoot out and come away from the centre
+      rays(Math.max(2, t - 1), [0, 0, 13, 15, 14, 12, 10, 8, 7, 6, 5, 4, 3][Math.min(12, t)], true);
+      // crackle: three jagged little arcs off the strike
+      if (t < 8) {
+        for (let i = 0; i < 3; i++) {
+          const a = J.hash(seed, i, 11) * 6.283, len = 10 + J.hash(seed, i, 13) * 7, ca = Math.cos(a), sa = Math.sin(a);
+          let px = x + ca * 4, py = y + sa * 4;
+          const segs = [];
+          for (let k = 1; k <= 3; k++) {
+            const u = 4 + (len - 4) * k / 3, j = k === 3 ? 0 : (J.hash(seed, i * 5 + k, 17) - 0.5) * 6;
+            const qx = Math.round(x + ca * u - sa * j), qy = Math.round(y + sa * u + ca * j);
+            segs.push([Math.round(px), Math.round(py), qx, qy]); px = qx; py = qy;
+          }
+          ctx.fillStyle = RIM;
+          for (const [a0, b0, a1, b1] of segs) for (const [ox, oy] of CROSS4) pxLine(ctx, a0 + ox, b0 + oy, a1 + ox, b1 + oy);
+          ctx.fillStyle = HOT;
+          for (const [a0, b0, a1, b1] of segs) pxLine(ctx, a0, b0, a1, b1);
+        }
+      }
+      if (t < 5) { disc(2, HOT); ctx.fillStyle = '#fff6c0'; ctx.fillRect(x - 1, y - 1, 3, 3); }
     }
   }
   POWERS.thunder = {

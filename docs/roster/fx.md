@@ -74,3 +74,26 @@ Prop: `waterfall:hTiles:wTiles:liquid` (e.g. `m.e(x, y, 'waterfall:6:2')`, top-l
 * `J.fx.dustLand(L, x, y, soft)`: `soft` gives the small puff used on every soft landing.
 * Sound `thumbs`: the thumbs-up sting at the end of the level clear.
 * Flashes through `L.flash` / `J.fx.flash` are already scaled by `J.flashK()` (reduced-flash option): don't scale again.
+
+## Added in the round-2 polish pass
+* **Pop-up words stack.** `L.popScore` and `L.popText` go through `L.popWord(x, y, text, life, color)`.
+  A pop that would touch a live one is lifted above it, 8 px a line (10 px when either word has a
+  backing strip), tested over the whole rise, so a multi-kill reads 200 / 200 / 200. Only pops made
+  this way (particle field `stack: true`) take part; raw `particles.add({type: 'text'})` is unchanged.
+  A thunder kill's score starts 16 px above the foe, clear of the strike flare.
+* **Dark rooms** (`room.dark`):
+  * The top 2 px of every terrain top (solid tiles, one-ways, fake walls, sand; not spikes or hidden
+    blocks) are lit to the first darkness band, so floors and ledges read outside the light.
+  * Pickups are drawn again over the darkness at 75 %. Opt in with `e.pickup = true` (coins and
+    power-up items have it). `e.drawLit(ctx, cx, cy)`, when given, replaces `draw` for that redraw.
+* **Touch margin.** When the camera runs left of x = 0 in a room wider than the screen (Jamie kept
+  clear of the d-pad), the parallax shows there and the room's edge column carries on over it
+  (`L.edgeColumn`: per tile row it copies the first inner column that matches column 0, so no seam).
+  Rooms narrower than the screen are still framed in #140c1c.
+* **Thunder strike flare** (`ThunderBolt.strikeFlare`, abilities.js): an indigo-rimmed impact star held
+  through the hit-stop, then eight detaching rays, three crackling arcs and a spreading ring. A foe
+  killed by thunder (`dieKind === 'thunder'`) flickers white / itself / electric blue as it tumbles.
+* **Walk cycles.** Acorn, imp, cactus and spider play all four walk frames (acorn `animRate` 8, imp 6,
+  cactus 12, spider 6, so feet don't slide). Two-frame walkers keep the synthetic 1 px bob.
+* **Fog** (ambient `fog` / `mist`) draws in the back pass, between the parallax and the terrain: it
+  hangs in the scenery and never washes over the ground, Jamie or pickups.
