@@ -1056,7 +1056,7 @@
       for (const m of this.messages) m.t++;
       if (this.messages.length && this.messages[0].t >= 120) this.messages = this.messages.filter((m) => m.t < 120); // (no new array on quiet frames)
       if (this.freeze > 0) { this.freeze--; if (this.player) this.watchPlayer(this.player); this.particles.update(); this.cam.updateShake(); if (J.input.pressed.jump && this.player) this.player.buffer = J.PHYS.BUFFER; return; } // keep jump presses during hit-stop
-      if (this.state === 'win') { this.stateT++; if (this.stateT > 300 && !this.over) this.over = 'win'; }
+      if (this.state === 'win') { this.stateT++; if (this.stateT > 336 && !this.over) this.over = 'win'; } // the thumbs-up (frame ~228) holds ~1.8 s before the fade
       if (this.transition) { this.updateTransition(); this.particles.update(); this.cam.update(this, this.player); return; }
       const room = this.room;
       const p = this.player;
