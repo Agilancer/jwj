@@ -75,8 +75,9 @@
     }
     ctx.restore();
     vw = J.view.w; // centred elements below use the full view
-    // boss bar
-    if (L.boss && !L.boss.dead) {
+    // boss bar: drawn at the top under the HUD row by boss.js (J.drawBossBar); old bottom bar as a fallback
+    if (L.boss && !L.boss.dead && J.drawBossBar) J.drawBossBar(ctx, L);
+    else if (L.boss && !L.boss.dead) {
       const b = L.boss, w = Math.min(160, vw - 120), x = Math.round(vw / 2 - w / 2), y = J.view.h - 16;
       panel(ctx, x - 4, y - 10, w + 8, 18, 'rgba(28,16,44,0.8)', '#ffb26a');
       text(ctx, b.name, vw / 2, y - 7, { align: 'center', color: '#ffd27a' });
