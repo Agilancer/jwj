@@ -25,6 +25,7 @@
       else { J.session.hearts = 3; this.go('shmup', { n: st.n }); }
     },
     startLevel(i) {
+      if (!J.LEVELS[i - 1]) { console.warn('level ' + i + ' is not built yet'); this.go('map'); return; } // guard: unbuilt levels
       this.levelIndex = i; this.lastLevel = i;
       this.checkpoint = null; this.secrets = [];
       J.session.hearts = 3;
@@ -145,7 +146,8 @@
       J.addLevel(n, { name: 'ARENA: ' + q.get('arena').toUpperCase(), short: n + ' ARENA', theme: room.theme || 'castle', music: room.music || 'boss', boss: true, rooms: { main: room } });
       if (!q.get('level')) q.set('level', String(n));
     }
-    if (q.get('level')) {
+    if (q.get('level') && !J.LEVELS[+q.get('level') - 1]) console.warn('?level=' + q.get('level') + ': that level is not built yet'), game.setScene('map');
+    else if (q.get('level')) {
       const i = +q.get('level');
       game.levelIndex = i;
       if (q.get('x')) game.checkpoint = { room: q.get('room') || 'main', x: +q.get('x') * 16 + 8, y: (+q.get('y') + 1) * 16 };
