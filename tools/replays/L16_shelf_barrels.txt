@@ -1,0 +1,13 @@
+# Level 16 main, reachHint [114,9,131,13]: off the shelf into the barrel pair over the long bramble bed.
+# run: node tools/drive.js "level=16&x=113&y=9" .scratch/r16e @tools/replays/L16_shelf_barrels.txt
+# expect ["main",130..134,13,...]
+wait:700
+down:ArrowRight
+wait:400
+up:ArrowRight
+tap:KeyZ
+wait:600
+tap:KeyZ
+wait:1500
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun]})()
