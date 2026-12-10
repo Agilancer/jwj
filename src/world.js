@@ -185,13 +185,13 @@
 
   // ======================= CAMERA =======================
   class Camera {
-    constructor() { this.x = 0; this.y = 0; this.focus = 1; this.look = 0; this.groundY = null; this.shake = 0; this.shakeT = 0; this.sx = 0; this.sy = 0; }
+    constructor() { this.x = 0; this.y = 0; this.focus = 1; this.look = 0; this.groundY = null; this.shake = 0; this.shakeT = 0; this.sx = 0; this.sy = 0; this.trauma = 0; this.px = 0; this.py = 0; this.fallT = 0; this.lookY = 0; this.nt = 0; }
     snap(level, p) {
       this.focus = p.facing; this.look = this.focus * J.view.w * 0.1;
-      this.groundY = p.y + p.h;
-      this.x = this.clampX(level, p.x + p.w / 2 - J.view.w / 2 + this.look);
+      this.groundY = p.y + p.h; this.fallT = 0; this.lookY = 0;
+      this.x = this.clampX(level, level.lockX !== undefined ? level.lockX : p.x + p.w / 2 - J.view.w / 2 + this.look);
       this.fr = Camera.frame();
-      this.y = this.clampY(level, this.groundY - J.view.h * this.fr);
+      this.y = this.clampY(level, level.lockY !== undefined ? level.lockY : this.groundY - J.view.h * this.fr);
     }
     clampX(level, x) { const W = level.room.pxW; if (W <= J.view.w) return Math.round((W - J.view.w) / 2); return J.clamp(x, 0, W - J.view.w); }
     clampY(level, y) { return J.clamp(y, Math.min(0, level.room.pxH - J.view.h), Math.max(0, level.room.pxH - J.view.h)); }
@@ -204,6 +204,8 @@
       const lookTarget = this.focus * vw * (level.bossMode ? 0 : 0.1);
       this.look = J.approach(this.look, lookTarget, 1.6);
       let tx = p.x + p.w / 2 - vw / 2 + this.look;
+      // boss rooms / set pieces: level.lockX (and optionally level.lockY) pin the frame; the
+      // camera eases onto the lock and stays there until the lock is cleared (set to undefined)
       if (level.lockX !== undefined) tx = level.lockX;
       this.x += (tx - this.x) * 0.12;
       this.x = this.clampX(level, this.x);
@@ -217,82 +219,576 @@
         if (this.groundY === null) this.groundY = feet;
       }
       if (p.vy > 6 && !p.onGround) this.groundY = Math.max(this.groundY, feet);
+      // a long fast fall: lean the frame downward so the landing comes into view early
+      if (!p.onGround && p.vy > 5.5 && !p.swimming && !p.flying && !p.floating) this.fallT++; else this.fallT = 0;
+      this.lookY = J.approach(this.lookY, this.fallT > 10 ? vh * 0.16 : 0, this.fallT > 10 ? 1.2 : 2.5);
       // swimming / flying: there is as much to see below as above, so centre a bit more
       const want = p.swimming || p.flying ? 0.6 : Camera.frame();
       this.fr = this.fr === undefined ? want : J.approach(this.fr, want, 0.004);
-      const ty = this.groundY - vh * this.fr;
+      let ty = this.groundY - vh * this.fr + this.lookY;
+      if (level.lockY !== undefined) ty = level.lockY;
       const k = p.onGround ? 0.1 : 0.14;
       this.y += (ty - this.y) * k;
       this.y = this.clampY(level, this.y);
-      // shake
-      if (this.shakeT > 0 && J.save.opts.shake) { this.shakeT--; const a = this.shake * (this.shakeT / this.shakeDur); this.sx = Math.round((Math.random() * 2 - 1) * a); this.sy = Math.round((Math.random() * 2 - 1) * a); }
-      else { this.sx = 0; this.sy = 0; }
+      this.updateShake();
+    }
+    // Shake = the classic timed kick (amount px for N frames, squared fall-off) plus a trauma
+    // pool (0..1, shake grows with its square and drains steadily) plus a directional punch
+    // that springs back. Offsets are whole pixels. Honours the "screen shake" option.
+    updateShake() {
+      this.nt++;
+      let a = 0;
+      if (this.shakeT > 0) { this.shakeT--; const u = this.shakeT / this.shakeDur; a = this.shake * u * (2 - u); }
+      if (this.trauma > 0) { a += 7 * this.trauma * this.trauma; this.trauma = Math.max(0, this.trauma - 0.028); }
+      this.px *= 0.72; this.py *= 0.72;
+      if (!J.save.opts.shake) { this.sx = 0; this.sy = 0; return; }
+      if (a > 0.05) {
+        // alternate direction every frame (crisper than white noise), with a random magnitude
+        const s = this.nt & 1 ? 1 : -1;
+        this.sx = Math.round(s * a * (0.45 + Math.random() * 0.55));
+        this.sy = Math.round((this.nt & 2 ? 1 : -1) * a * (0.45 + Math.random() * 0.55));
+      } else { this.sx = 0; this.sy = 0; }
+      this.sx += Math.round(this.px); this.sy += Math.round(this.py);
     }
     // where the ground line sits, as a share of the view height: low in the frame, like
     // the classics, so most of the screen is the path ahead and above Jamie
     static frame() { return J.isTouch && !document.body.classList.contains('hide-touch') ? 0.76 : 0.8; }
     kick(amount, frames = 12) { if (amount >= this.shake * (this.shakeT / (this.shakeDur || 1))) { this.shake = amount; this.shakeT = frames; this.shakeDur = frames; } }
+    addTrauma(t) { this.trauma = Math.min(1, this.trauma + t); }
+    punch(dx, dy) { this.px += dx; this.py += dy; } // one-way jolt (px) that springs back
     get ix() { return Math.round(this.x) + this.sx; }
     get iy() { return Math.round(this.y) + this.sy; }
   }
   J.Camera = Camera;
 
   // ======================= PARTICLES =======================
-  class Particles {
-    constructor() { this.list = []; }
-    add(p) { if (this.list.length < 600) this.list.push(Object.assign({ vx: 0, vy: 0, g: 0, life: 30, t: 0, size: 1, drag: 1 }, p)); }
-    burst(x, y, n, opts) { for (let i = 0; i < n; i++) { const a = (opts.angle ?? -Math.PI / 2) + (Math.random() - 0.5) * (opts.spread ?? Math.PI * 2); const s = J.rr(opts.speedMin ?? 0.5, opts.speed ?? 2); this.add(Object.assign({}, opts, { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: Math.round(J.rr((opts.life || 30) * 0.6, opts.life || 30)), color: Array.isArray(opts.color) ? J.pick(opts.color) : opts.color })); } }
-    update() {
-      for (const p of this.list) { p.t++; p.vx *= p.drag; p.vy = p.vy * p.drag + p.g; p.x += p.vx; p.y += p.vy; }
-      this.list = this.list.filter((p) => p.t < p.life);
+  // Pooled: particle objects are recycled, so bursts cost no garbage once the pool is warm.
+  // Fields: x y vx vy g life color size drag fade shrink type (+ per-type extras, see docs/roster/fx.md)
+  // Types: (none)=square · sprite · ring · text · debris · spark · smoke · star · leaf · petal · shard ·
+  //        bubble · confetti · ember · glow · ghost · shock · pow · ripple · fly
+  const PMAX = 600;
+  const PKEYS = ['type', 'x', 'y', 'vx', 'vy', 'g', 'life', 't', 'size', 'drag', 'color', 'color2', 'fade', 'shrink', 'glow', 'wob', 'sprite', 'text', 'r0', 'r1', 'ph', 'len', 'flip', 'tx', 'ty', 'lay', 'scale', 'variant', 'wind', 'alpha', 'rot', 'delay', 'onDone'];
+  const PDEF = { type: undefined, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 30, t: 0, size: 1, drag: 1, color: '#ffffff', color2: null, fade: false, shrink: false, glow: false, wob: false, sprite: null, text: null, r0: 0, r1: 0, ph: 0, len: 0, flip: false, tx: 0, ty: 0, lay: null, scale: 1, variant: '', wind: 0, alpha: 1, rot: 0, delay: 0, onDone: null };
+  const FLUTTER = { leaf: 1, petal: 1, confetti: 1 };
+  const EMBER = ['#7a1e10', '#d0380e', '#ff8a2a', '#ffd060', '#fff6c0'];
+  const shadeCache = {};
+  const shade = (c) => shadeCache[c] || (shadeCache[c] = /^#[0-9a-f]{6}$/i.test(c) ? J.mixHex(c, '#2a1631', 0.4) : c);
+  // dithered smoke puffs: radius x fade stage, cached per colour
+  const puffCache = {};
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function puff(color, r, stage) {
+    const key = color + '|' + r + '|' + stage;
+    let c = puffCache[key];
+    if (c) return c;
+    const s = r * 2 + 1;
+    c = puffCache[key] = J.makeCanvas(s, s);
+    const x = c.ctx, dk = shade(color), thr = [16, 12, 8, 4][stage];
+    for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < s; xx++) {
+      const dx = xx - r, dy = yy - r, dd = dx * dx + dy * dy;
+      if (dd > r * r + r * 0.6) continue;
+      if (B4[(yy & 3) * 4 + (xx & 3)] >= thr) continue;
+      // lit from the upper left: a darker crescent on the lower right gives the puff volume
+      const lo = (dx + dy) > r * 0.55 && r > 1;
+      x.fillStyle = lo ? dk : color; x.fillRect(xx, yy, 1, 1);
     }
-    draw(ctx, cx, cy) {
-      for (const p of this.list) {
-        const x = Math.round(p.x - cx), y = Math.round(p.y - cy);
-        if (x < -20 || y < -20 || x > J.view.w + 20 || y > J.view.h + 20) continue;
-        const k = 1 - p.t / p.life;
-        if (p.type === 'sprite') { J.art.draw(ctx, p.sprite, x, y, { alpha: p.fade ? k : 1 }); continue; }
-        if (p.type === 'ring') { ctx.fillStyle = p.color; ctx.globalAlpha = k; J.pxRing(ctx, x, y, p.r0 + (p.r1 - p.r0) * (p.t / p.life)); ctx.globalAlpha = 1; continue; }
-        if (p.type === 'text') { // dark backing strip keeps pop-up words legible on any background
-          const ty = y - Math.round(p.t * 0.4), tw = J.font.width(p.text);
-          if (p.text.length > 4) { ctx.fillStyle = 'rgba(20,10,30,0.55)'; ctx.fillRect(x - Math.ceil(tw / 2) - 3, ty - 2, tw + 6, 10); }
-          J.font.draw(ctx, p.text, x, ty, { color: p.color, outline: '#2a1631', align: 'center' }); continue;
+    return c;
+  }
+  class Particles {
+    constructor(level) { this.list = []; this.pool = []; this.level = level || null; }
+    // returns the live particle (or null when the cap is reached) so callers may tweak it
+    add(p) {
+      const n = this.list.length;
+      if (n >= PMAX && !(p.type === 'text' && n < PMAX + 40)) return null;
+      const o = this.pool.pop() || {};
+      for (let i = 0; i < PKEYS.length; i++) { const k = PKEYS[i]; o[k] = PDEF[k]; }
+      for (const k in p) o[k] = p[k];
+      o.t = -o.delay;
+      if (!o.ph) o.ph = Math.random() * 6.283;
+      const ty = o.type;
+      if (ty === 'ghost') this.initGhost(o);
+      else if (ty === 'ember') { o.glow = true; o.wob = true; if (!p.life) o.life = 50; }
+      else if (FLUTTER[ty]) { o.wob = true; if (p.drag === undefined) o.drag = 0.94; if (p.g === undefined) o.g = 0.035; if (!o.color2) o.color2 = shade(o.color); if (p.size === undefined) o.size = 2; }
+      else if (ty === 'bubble') { o.wob = true; if (p.g === undefined) o.g = -0.02; if (p.size === undefined) o.size = 2; }
+      else if (ty === 'shard') { if (p.g === undefined) o.g = 0.25; if (!o.color2) o.color2 = shade(o.color); if (p.size === undefined) o.size = 3; }
+      else if (ty === 'smoke') { if (p.drag === undefined) o.drag = 0.92; if (p.size === undefined) o.size = 3; }
+      else if (ty === 'spark') { if (!o.len) o.len = 2; }
+      else if (ty === 'pow') { if (!p.life) o.life = 9; }
+      else if (ty === 'shock') { if (!o.r1) o.r1 = 24; if (!p.life) o.life = 16; }
+      this.list.push(o);
+      return o;
+    }
+    // afterimage of Jamie's current frame (falls back to a streak when no layout is known)
+    initGhost(o) {
+      const pl = this.level && this.level.player;
+      if (!pl) return;
+      o.x = pl.x + pl.w / 2; o.y = pl.y + pl.h; o.flip = pl.facing < 0; o.scale = pl.mega > 0 ? 2 : 1;
+      if (pl.power === 'tiny' && !pl.mega) o.sprite = pl.onGround ? 'j_tiny_idle' : 'j_tiny_jump';
+      else if (pl.layout && pl.layout.p) o.lay = pl.layout;
+      o.vx = 0; o.vy = 0;
+    }
+    burst(x, y, n, opts) {
+      const a0 = opts.angle ?? -Math.PI / 2, sp = opts.spread ?? Math.PI * 2, s0 = opts.speedMin ?? 0.5, s1 = opts.speed ?? 2, life = opts.life || 30;
+      const cols = Array.isArray(opts.color) ? opts.color : null;
+      for (let i = 0; i < n; i++) {
+        const o = this.add(opts);
+        if (!o) return;
+        const a = a0 + (Math.random() - 0.5) * sp, s = J.rr(s0, s1);
+        o.x = x; o.y = y; o.vx = Math.cos(a) * s; o.vy = Math.sin(a) * s;
+        o.life = Math.round(J.rr(life * 0.6, life));
+        if (cols) { o.color = J.pick(cols); if (o.color2 && !opts.color2) o.color2 = shade(o.color); }
+      }
+    }
+    update() {
+      const list = this.list, L = this.level, wind = L ? L.wind || 0 : 0;
+      let w = 0;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        p.t++;
+        if (p.t > 0) {
+          if (p.type === 'fly' && L) { // homes on a point of the screen (the HUD coin counter)
+            const tx = L.cam.ix + p.tx, ty = L.cam.iy + p.ty, k = Math.min(1, 0.05 + p.t * 0.012);
+            p.vx *= 0.9; p.vy *= 0.9;
+            p.x += (tx - p.x) * k + p.vx; p.y += (ty - p.y) * k + p.vy;
+            if (Math.abs(tx - p.x) < 4 && Math.abs(ty - p.y) < 4) p.t = p.life;
+          } else {
+            p.vx *= p.drag; p.vy = p.vy * p.drag + p.g; p.x += p.vx; p.y += p.vy;
+            if (p.wob) p.x += Math.sin(p.t * 0.13 + p.ph) * 0.45 + wind * 0.3;
+          }
         }
-        if (p.type === 'debris') { ctx.fillStyle = p.color; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = p.color2 || '#2a1631'; ctx.fillRect(x - 2, y + 1, 4, 1); ctx.fillRect(x + 1, y - 2, 1, 4); continue; }
-        const s = p.shrink ? Math.max(1, Math.round(p.size * k)) : p.size;
-        ctx.globalAlpha = p.fade ? Math.max(0, k) : 1;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s);
-        ctx.globalAlpha = 1;
+        if (p.t < p.life) list[w++] = p;
+        else { if (p.onDone) { const f = p.onDone; p.onDone = null; f(p); } p.lay = null; this.pool.push(p); }
+      }
+      list.length = w;
+    }
+    clear() { for (const p of this.list) { p.lay = null; p.onDone = null; this.pool.push(p); } this.list.length = 0; }
+    draw(ctx, cx, cy) {
+      const list = this.list, vw = J.view.w, vh = J.view.h;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (p.t < 0) continue;
+        const x = Math.round(p.x - cx), y = Math.round(p.y - cy);
+        if (x < -24 || y < -24 || x > vw + 24 || y > vh + 24) continue;
+        const k = 1 - p.t / p.life;
+        switch (p.type) {
+          case 'sprite': case 'fly': J.art.draw(ctx, p.sprite, x, y, { alpha: p.fade ? k : 1, flip: p.flip, variant: p.variant }); break;
+          case 'ring': ctx.fillStyle = p.color; ctx.globalAlpha = k; J.pxRing(ctx, x, y, p.r0 + (p.r1 - p.r0) * (p.t / p.life)); ctx.globalAlpha = 1; break;
+          case 'shock': { // fat impact ring: bright leading edge, coloured trailing edge, thins as it fades
+            const u = p.t / p.life, r = p.r0 + (p.r1 - p.r0) * (1 - (1 - u) * (1 - u));
+            ctx.globalAlpha = k > 0.5 ? 1 : k > 0.25 ? 0.6 : 0.3;
+            ctx.fillStyle = p.color; J.pxRing(ctx, x, y, r);
+            if (k > 0.35 && r > 3) { ctx.fillStyle = p.color2 || p.color; J.pxRing(ctx, x, y, r - 1); }
+            if (k > 0.7 && r > 4) J.pxRing(ctx, x, y, r - 2);
+            ctx.globalAlpha = 1; break;
+          }
+          case 'ripple': { // flat ring on a liquid surface
+            const hw = Math.round(p.r0 + (p.r1 - p.r0) * (p.t / p.life));
+            ctx.globalAlpha = k > 0.5 ? 0.9 : 0.45; ctx.fillStyle = p.color;
+            ctx.fillRect(x - hw, y, 3, 1); ctx.fillRect(x + hw - 2, y, 3, 1);
+            if (hw > 5) { ctx.fillRect(x - hw + 4, y - 1, 2, 1); ctx.fillRect(x + hw - 5, y - 1, 2, 1); }
+            ctx.globalAlpha = 1; break;
+          }
+          case 'text': { // dark backing strip keeps pop-up words legible on any background
+            if (p.life - p.t < 8 && (p.t & 1)) break; // blink out
+            const u = p.t / p.life, ty = y - Math.round(p.life * 0.4 * (1 - (1 - u) * (1 - u) * (1 - u))), tw = J.font.width(p.text);
+            if (p.text.length > 4) { ctx.fillStyle = 'rgba(20,10,30,0.55)'; ctx.fillRect(x - Math.ceil(tw / 2) - 3, ty - 2, tw + 6, 10); }
+            J.font.draw(ctx, p.text, x, ty, { color: p.t < 3 ? '#ffffff' : p.color, outline: '#2a1631', align: 'center' }); break;
+          }
+          case 'debris': ctx.fillStyle = p.color; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = p.color2 || '#2a1631'; ctx.fillRect(x - 2, y + 1, 4, 1); ctx.fillRect(x + 1, y - 2, 1, 4); break;
+          case 'spark': { // velocity-stretched streak with a white-hot head
+            const dx = p.vx * p.len, dy = p.vy * p.len, n = Math.max(1, Math.min(12, Math.round(Math.max(Math.abs(dx), Math.abs(dy)))));
+            if (p.fade) ctx.globalAlpha = k > 0.5 ? 1 : k > 0.25 ? 0.65 : 0.35;
+            ctx.fillStyle = p.color;
+            const s = p.size;
+            for (let j = 1; j <= n; j++) ctx.fillRect(x - Math.round(dx * j / n), y - Math.round(dy * j / n), s, s);
+            ctx.fillStyle = k > 0.4 ? '#ffffff' : p.color; ctx.fillRect(x, y, s, s);
+            ctx.globalAlpha = 1; break;
+          }
+          case 'smoke': { // growing puff, fades through four dither densities
+            const u = p.t / p.life, r = Math.max(1, Math.min(14, Math.round(p.size * (0.5 + 1.1 * (1 - (1 - u) * (1 - u))))));
+            const c = puff(p.color, r, u < 0.4 ? 0 : u < 0.62 ? 1 : u < 0.82 ? 2 : 3);
+            ctx.drawImage(c, x - r, y - r); break;
+          }
+          case 'star': { // four-point twinkle
+            const f = (Math.floor(p.t / 3 + p.ph) & 3), big = p.size >= 2, r = f === 2 ? (big ? 3 : 2) : f === 0 ? 0 : 1;
+            if (p.fade && k < 0.3 && r > 1) { ctx.fillStyle = p.color; ctx.fillRect(x, y, 1, 1); break; }
+            ctx.fillStyle = p.color;
+            if (r) { ctx.fillRect(x - r, y, r * 2 + 1, 1); ctx.fillRect(x, y - r, 1, r * 2 + 1); }
+            if (r > 1) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
+            else { ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1); }
+            break;
+          }
+          case 'leaf': case 'petal': { // flutters through four attitudes, showing its light and dark side
+            const f = Math.floor(p.t / 5 + p.ph) & 3;
+            if (p.fade && k < 0.25 && (p.t & 1)) break;
+            ctx.fillStyle = f & 2 ? p.color2 : p.color;
+            if (f === 0) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 2, 1); }
+            else if (f === 1) { ctx.fillRect(x - 1, y - 1, 1, 1); ctx.fillRect(x, y, 1, 1); ctx.fillRect(x + 1, y + 1, 1, 1); ctx.fillRect(x, y - 1, 1, 1); }
+            else if (f === 2) { ctx.fillRect(x, y - 1, 1, 3); ctx.fillRect(x + 1, y, 1, 1); }
+            else { ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x, y, 1, 1); ctx.fillRect(x - 1, y + 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1); }
+            if (p.size > 2 && !(f & 1)) { ctx.fillStyle = p.color2; ctx.fillRect(x, y, 1, 1); }
+            break;
+          }
+          case 'confetti': {
+            const f = Math.floor(p.t / 4 + p.ph) & 3;
+            if (p.fade && k < 0.2 && (p.t & 1)) break;
+            ctx.fillStyle = f === 2 ? p.color2 : p.color;
+            if (f === 0) ctx.fillRect(x - 1, y - 1, 3, 2); else if (f === 1) ctx.fillRect(x - 1, y, 3, 1); else if (f === 2) ctx.fillRect(x - 1, y - 1, 2, 2); else ctx.fillRect(x, y - 1, 1, 3);
+            break;
+          }
+          case 'shard': { // tumbling angular fragment
+            const f = Math.floor(p.t / 4 + p.ph) & 3, s = p.size;
+            if (p.fade && k < 0.25 && (p.t & 1)) break;
+            ctx.fillStyle = p.color2;
+            if (f === 0) { ctx.fillRect(x, y, s, 1); ctx.fillRect(x, y - 1, s - 1, 1); if (s > 2) ctx.fillRect(x, y - 2, 1, 1); ctx.fillStyle = p.color; ctx.fillRect(x, y - 1, 1, 1); }
+            else if (f === 1) { ctx.fillRect(x, y - s + 1, 1, s); ctx.fillRect(x + 1, y - s + 2, 1, s - 1); ctx.fillStyle = p.color; ctx.fillRect(x, y - s + 1, 1, 2); }
+            else if (f === 2) { ctx.fillRect(x - s + 1, y, s, 1); ctx.fillRect(x - s + 2, y + 1, s - 1, 1); ctx.fillStyle = p.color; ctx.fillRect(x - 1, y, 2, 1); }
+            else { ctx.fillRect(x, y, 1, s); ctx.fillRect(x - 1, y, 1, s - 1); ctx.fillStyle = p.color; ctx.fillRect(x, y + 1, 1, 1); }
+            break;
+          }
+          case 'bubble': {
+            const r = p.size;
+            ctx.fillStyle = p.color;
+            if (p.life - p.t <= 3) { ctx.fillRect(x - r - 1, y, 1, 1); ctx.fillRect(x + r + 1, y, 1, 1); ctx.fillRect(x, y - r - 1, 1, 1); ctx.fillRect(x, y + r + 1, 1, 1); break; } // pop
+            if (r <= 1) { ctx.fillRect(x, y, 1, 1); break; }
+            ctx.globalAlpha = 0.85; J.pxRing(ctx, x, y, r); ctx.globalAlpha = 1;
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(x - (r >> 1), y - (r >> 1), 1, 1);
+            break;
+          }
+          case 'ember': { // cools from white-hot to dull red, flickering
+            if (((p.t + (p.ph * 10 | 0)) % 7) === 0) break;
+            ctx.fillStyle = p.color2 ? (k > 0.5 ? p.color : p.color2) : EMBER[Math.min(4, (k * 5) | 0)];
+            const s = p.size > 1 && k > 0.5 ? 2 : 1;
+            ctx.fillRect(x, y, s, s);
+            break;
+          }
+          case 'glow': { // additive disc
+            const r = Math.round(p.size * (p.shrink ? Math.max(0.15, k) : 1));
+            if (r >= 2) J.art.drawGlow(ctx, x, y, r, p.color, p.fade ? (k > 0.66 ? 1 : k > 0.33 ? 0.6 : 0.3) : p.alpha);
+            break;
+          }
+          case 'ghost': { // afterimage silhouette of Jamie's frame
+            ctx.globalAlpha = k > 0.66 ? 0.6 : k > 0.33 ? 0.4 : 0.2;
+            if (p.lay) {
+              const lay = p.lay, q = lay.squash || 0, sc = p.scale;
+              const parts = [[lay.p.l, lay.legs, 0], [lay.p.t, lay.torso, q > 0 ? Math.ceil(q / 2) : Math.round(q / 2)], [lay.p.h, lay.head, q]];
+              for (let j = 0; j < 3; j++) {
+                const nm = parts[j][0], pos = parts[j][1], d = J.art.defs[nm]; if (!d) continue;
+                const c = J.art.silhouette(nm, p.color, p.flip), px = p.flip ? -(pos.x + d.w) : pos.x;
+                ctx.drawImage(c, x + px * sc, y + (pos.y + parts[j][2]) * sc, d.w * sc, d.h * sc);
+              }
+            } else if (p.sprite) J.art.draw(ctx, p.sprite, x, y, { sil: p.color, flip: p.flip });
+            else { ctx.fillStyle = p.color; ctx.fillRect(x - 5, y - 14, 10, 2); ctx.fillRect(x - 4, y - 8, 8, 1); }
+            ctx.globalAlpha = 1; break;
+          }
+          case 'pow': { // impact starburst: core -> eight rays -> flying tips
+            const f = p.t, s = p.size, c2 = p.color;
+            if (f < 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - s, y - 1, s * 2 + 1, 3); ctx.fillRect(x - 1, y - s, 3, s * 2 + 1); break; }
+            const r0 = f < 5 ? 1 : s + f - 4, r1 = s * 2 + f;
+            ctx.fillStyle = f < 5 ? '#ffffff' : c2;
+            ctx.fillRect(x - r1, y, r1 - r0 + 1, 1); ctx.fillRect(x + r0, y, r1 - r0 + 1, 1); ctx.fillRect(x, y - r1, 1, r1 - r0 + 1); ctx.fillRect(x, y + r0, 1, r1 - r0 + 1);
+            const d0 = Math.round(r0 * 0.7), d1 = Math.round(r1 * 0.6);
+            ctx.fillStyle = c2;
+            for (let j = d0; j <= d1; j++) { ctx.fillRect(x + j, y + j, 1, 1); ctx.fillRect(x - j, y + j, 1, 1); ctx.fillRect(x + j, y - j, 1, 1); ctx.fillRect(x - j, y - j, 1, 1); }
+            break;
+          }
+          default: {
+            const s = p.shrink ? Math.max(1, Math.round(p.size * k)) : p.size;
+            if (p.fade) ctx.globalAlpha = Math.max(0, k);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s);
+            if (p.fade) ctx.globalAlpha = 1;
+          }
+        }
       }
     }
   }
   J.Particles = Particles;
 
+  // ======================= AMBIENT LAYERS =======================
+  // Weather and atmosphere: fixed-size screen-space fields with parallax depth and wind. Each
+  // mote lives in a wrapped "layer space", so nothing is spawned or freed while playing.
+  // Half of each field sits behind the terrain (far, small, dim), half in front.
+  const AMB = {
+    snow: { n: 60, vx: -0.25, vy: 0.55, wk: 0.9, sway: 0.3, cols: ['#ffffff', '#d6e6ff', '#a8c0ec'] },
+    rain: { n: 70, vx: -1.6, vy: 6.2, wk: 1.6, sway: 0, cols: ['#d8ecff', '#9ec4f0', '#6a8cc8'] },
+    embers: { n: 26, vx: 0.05, vy: -0.55, wk: 0.5, sway: 0.35, cols: ['#ffd060', '#ff8a2a', '#ff4a1a'] },
+    ash: { n: 40, vx: -0.15, vy: 0.3, wk: 0.8, sway: 0.3, cols: ['#c8c0c8', '#8a8090', '#5a5060'] },
+    leaves: { n: 10, vx: -0.45, vy: 0.42, wk: 1.2, sway: 0.5, cols: ['#a0e070', '#5cbc48', '#e8a040'] },
+    petals: { n: 18, vx: -0.35, vy: 0.36, wk: 1.2, sway: 0.5, cols: ['#fff0f8', '#ffb0d8', '#ff8ac0'] },
+    confetti: { n: 26, vx: -0.1, vy: 0.5, wk: 0.8, sway: 0.5, cols: ['#ff5a6a', '#ffe060', '#5ad0ff', '#9be466', '#ff9ad8', '#ffffff'] },
+    dust: { n: 24, vx: 0.04, vy: -0.04, wk: 0.2, sway: 0.12, cols: ['#7ae0ff', '#c890ff', '#ffffff'] },
+    motes: { n: 22, vx: 0.05, vy: -0.03, wk: 0.2, sway: 0.1, cols: ['#fff6d8', '#ffe8a8', '#ffffff'] },
+    pollen: { n: 14, vx: 0.18, vy: -0.08, wk: 0.5, sway: 0.2, cols: ['#fff6c0', '#ffe890', '#ffffff'] },
+    spores: { n: 18, vx: 0.03, vy: -0.14, wk: 0.4, sway: 0.25, cols: ['#d8ff70', '#8ae060', '#f4ffc0'] },
+    sand: { n: 30, vx: -3.2, vy: 0.12, wk: 2, sway: 0.1, cols: ['#fff0c0', '#ffe0a0', '#e0b070'] },
+    fireflies: { n: 12, vx: 0, vy: 0, wk: 0.1, sway: 0, cols: ['#f4ffc0', '#d8ff70', '#a8e850'] },
+    bubbles: { n: 18, vx: 0, vy: -0.45, wk: 0, sway: 0.3, cols: ['#e6fbff', '#a8e0ff', '#6ab0e8'] },
+    stars: { n: 44, vx: 0, vy: 0, wk: 0, sway: 0, cols: ['#ffffff', '#c8d8ff', '#ffe8b0'], far: true },
+    bats: { n: 3, vx: 0.7, vy: 0, wk: 0, sway: 0, cols: ['#1a1024'], far: true },
+    sparkle: { n: 7, vx: 0, vy: 0, wk: 0, sway: 0, cols: ['#ffffff'] },
+  };
+  const AMB_SPECIAL = { fog: 1, lightning: 1, sparks: 1 };
+  let fogCanvas = null;
+  function fogTile() { // tileable band of dithered mist blobs
+    if (fogCanvas) return fogCanvas;
+    const W = 256, H = 40, c = fogCanvas = J.makeCanvas(W, H), x = c.ctx, rnd = J.rng(77);
+    const dens = new Float32Array(W * H);
+    for (let k = 0; k < 26; k++) {
+      const bx = rnd() * W, by = 10 + rnd() * 20, rx = 22 + rnd() * 40, ry = 4 + rnd() * 9;
+      for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+        let dx = Math.abs(xx - bx); if (dx > W / 2) dx = W - dx;
+        const d = (dx * dx) / (rx * rx) + ((yy - by) * (yy - by)) / (ry * ry);
+        if (d < 1) dens[yy * W + xx] += (1 - d) * 0.6;
+      }
+    }
+    x.fillStyle = '#ffffff';
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) { const q = Math.min(1, dens[yy * W + xx]); if (q * 16 > B4[(yy & 3) * 4 + (xx & 3)] + 0.5) x.fillRect(xx, yy, 1, 1); }
+    return c;
+  }
+  class Ambient {
+    constructor(level) { this.level = level; this.layers = []; this.names = []; this.key = ''; this.t = 0; this.bolt = 0; this.boltSeed = 1; this.nextBolt = 240; this.fog = false; this.sparks = false; this.lightning = false; this.vw = 0; this.vh = 0; this.fogX = 0; }
+    // names: string ('rain'), list (['rain','fog']) or 'rain,fog'. Unknown names are ignored.
+    set(names) {
+      let list = !names ? [] : Array.isArray(names) ? names : String(names).split(/[\s,+|]+/);
+      list = list.filter((n) => AMB[n] || AMB_SPECIAL[n]);
+      const key = list.join(',') + '|' + J.view.w + 'x' + J.view.h;
+      if (key === this.key) return;
+      this.key = key; this.names = list; this.layers.length = 0;
+      this.fog = list.includes('fog'); this.sparks = list.includes('sparks'); this.lightning = list.includes('lightning');
+      const vw = this.vw = J.view.w, vh = this.vh = J.view.h, area = (vw * vh) / (426 * 240);
+      for (const name of list) {
+        const cfg = AMB[name]; if (!cfg) continue;
+        const n = Math.max(2, Math.min(110, Math.round(cfg.n * area)));
+        const ly = { name, cfg, n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), ph: new Float32Array(n), back: cfg.far ? n : n >> 1 };
+        for (let i = 0; i < n; i++) {
+          ly.x[i] = Math.random() * 4096; ly.y[i] = Math.random() * 4096; ly.ph[i] = Math.random() * 6.283;
+          ly.z[i] = cfg.far ? 0.04 + Math.random() * 0.06 : i < ly.back ? 0.35 + Math.random() * 0.3 : 0.9 + Math.random() * 0.4;
+        }
+        this.layers.push(ly);
+      }
+    }
+    update() {
+      const L = this.level, t = ++this.t, wind = L.wind || 0;
+      this.fogX += 0.12 * (1 + wind);
+      for (const ly of this.layers) {
+        const c = ly.cfg, n = ly.n, X = ly.x, Y = ly.y, Z = ly.z, PH = ly.ph;
+        if (ly.name === 'fireflies') { for (let i = 0; i < n; i++) { X[i] += Math.sin(t * 0.013 + PH[i]) * 0.35 + wind * 0.05; Y[i] += Math.cos(t * 0.017 + PH[i] * 2) * 0.25; } continue; }
+        if (ly.name === 'bats') { for (let i = 0; i < n; i++) { X[i] += (0.5 + (i % 3) * 0.2) * (i & 1 ? -1 : 1); Y[i] += Math.sin(t * 0.05 + PH[i]) * 0.3; } continue; }
+        if (!c.vx && !c.vy) continue;
+        for (let i = 0; i < n; i++) {
+          const z = Z[i];
+          X[i] += (c.vx + wind * c.wk) * z + (c.sway ? Math.sin(t * 0.03 + PH[i]) * c.sway : 0);
+          Y[i] += c.vy * z * (0.8 + (i % 5) * 0.1);
+        }
+      }
+      if (this.sparks && Math.random() < 0.04) L.particles.burst(L.cam.x + Math.random() * J.view.w, L.cam.y + Math.random() * J.view.h * 0.4, 5, { type: 'spark', color: ['#ffe070', '#ffb040'], speed: 2, g: 0.15, life: 30, size: 1, fade: true });
+      if (this.lightning) {
+        if (this.bolt > 0) this.bolt--;
+        if (--this.nextBolt <= 0) { this.nextBolt = 320 + ((Math.random() * 520) | 0); this.bolt = 16; this.boltSeed = (Math.random() * 1e6) | 0; this.thunder = 14 + ((Math.random() * 20) | 0); }
+        if (this.thunder > 0 && --this.thunder === 0) J.audio.play('thunder');
+      }
+    }
+    // back = true: the far half, drawn between the parallax background and the terrain
+    draw(ctx, cx, cy, back) {
+      const vw = J.view.w, vh = J.view.h, t = this.t, M = 12, W = vw + M * 2, H = vh + M * 2;
+      if (vw !== this.vw || vh !== this.vh) { const nm = this.names; this.key = ''; this.set(nm); }
+      if (back && this.bolt > 0) this.drawBolt(ctx);
+      for (const ly of this.layers) {
+        const c = ly.cfg, X = ly.x, Y = ly.y, Z = ly.z, PH = ly.ph, cols = c.cols, name = ly.name;
+        const i0 = back ? 0 : ly.back, i1 = back ? ly.back : ly.n;
+        for (let i = i0; i < i1; i++) {
+          const z = Z[i];
+          let x = (X[i] - cx * z) % W; if (x < 0) x += W; x = (x - M) | 0;
+          let y = (Y[i] - cy * z) % H; if (y < 0) y += H; y = (y - M) | 0;
+          const ph = PH[i], near = z > 0.8;
+          switch (name) {
+            case 'snow': ctx.fillStyle = near ? cols[i & 1] : cols[2]; if (near && i % 3 === 0) ctx.fillRect(x, y, 2, 2); else ctx.fillRect(x, y, 1, 1); break;
+            case 'rain': if (near) { ctx.fillStyle = cols[i & 1]; ctx.fillRect(x, y, 1, 4); ctx.fillRect(x - 1, y + 4, 1, 3); } else { ctx.fillStyle = cols[2]; ctx.fillRect(x, y, 1, 3); } break;
+            case 'embers': { if ((t + i * 7) % 11 < 2) break; ctx.fillStyle = cols[(i + (t >> 4)) % 3]; ctx.fillRect(x, y, near && i % 4 === 0 ? 2 : 1, near && i % 4 === 0 ? 2 : 1); break; }
+            case 'ash': { const hot = i % 7 === 0; ctx.fillStyle = hot ? ((t >> 3) & 1 ? '#ff8a2a' : '#ffd060') : cols[near ? i % 2 : 2]; ctx.fillRect(x, y, near && i % 3 === 0 ? 2 : 1, 1); break; }
+            case 'leaves': case 'petals': {
+              const f = Math.floor(t / 6 + ph * 3) & 3;
+              ctx.fillStyle = cols[(i + (f >> 1)) % cols.length];
+              if (!near) { ctx.fillRect(x, y, f & 1 ? 1 : 2, f & 1 ? 2 : 1); break; }
+              if (f === 0) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 2, 1); } else if (f === 1) { ctx.fillRect(x - 1, y - 1, 1, 1); ctx.fillRect(x, y, 1, 1); ctx.fillRect(x + 1, y + 1, 1, 1); ctx.fillRect(x, y - 1, 1, 1); } else if (f === 2) { ctx.fillRect(x, y - 1, 1, 3); ctx.fillRect(x + 1, y, 1, 1); } else { ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x, y, 1, 1); ctx.fillRect(x - 1, y + 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1); }
+              break;
+            }
+            case 'confetti': { const f = Math.floor(t / 4 + ph * 3) & 3; ctx.fillStyle = cols[i % cols.length]; if (!near) { ctx.fillRect(x, y, 1, 1); break; } if (f === 0) ctx.fillRect(x - 1, y - 1, 3, 2); else if (f === 1) ctx.fillRect(x - 1, y, 3, 1); else if (f === 2) ctx.fillRect(x - 1, y - 1, 2, 2); else ctx.fillRect(x, y - 1, 1, 3); break; }
+            case 'dust': case 'motes': case 'pollen': { const s = Math.sin(t * 0.02 + ph); if (s < -0.2) break; ctx.fillStyle = cols[i % 3]; if (s < 0.3) ctx.globalAlpha = 0.5; ctx.fillRect(x, y, 1, 1); ctx.globalAlpha = 1; break; }
+            case 'spores': { const s = Math.sin(t * 0.04 + ph); ctx.fillStyle = cols[i % 3]; ctx.fillRect(x, y, 1, 1); if (near && s > 0.7) { ctx.globalAlpha = 0.5; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.globalAlpha = 1; } break; }
+            case 'sand': ctx.fillStyle = cols[near ? i & 1 : 2]; ctx.fillRect(x, y, near ? 3 + (i & 1) : 2, 1); break;
+            case 'fireflies': { const s = Math.sin(t * 0.045 + ph * 3); if (s < -0.3) break; if (near && s > 0.2) J.art.drawGlow(ctx, x, y, 5, '#b8f050', 0.8); ctx.fillStyle = s > 0.2 ? cols[0] : cols[2]; ctx.fillRect(x, y, 1, 1); break; }
+            case 'bubbles': { ctx.fillStyle = cols[near ? 0 : 2]; if (near && i % 3 === 0) { ctx.globalAlpha = 0.7; J.pxRing(ctx, x, y, 2); ctx.globalAlpha = 1; ctx.fillRect(x - 1, y - 1, 1, 1); } else ctx.fillRect(x, y, 1, 1); break; }
+            case 'stars': { y = (y * 0.62) | 0; const s = Math.sin(t * 0.03 + ph * 5); if (s < -0.75) break; ctx.fillStyle = cols[i % 3]; if (s < -0.2) ctx.globalAlpha = 0.5; ctx.fillRect(x, y, 1, 1); if (i % 6 === 0 && s > 0.6) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } ctx.globalAlpha = 1; break; }
+            case 'bats': { y = 10 + ((y * 0.4) | 0); ctx.fillStyle = cols[0]; const up = ((t >> 3) + i) & 1; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x - 3, y + (up ? -1 : 1), 2, 1); ctx.fillRect(x + 2, y + (up ? -1 : 1), 2, 1); ctx.fillRect(x, y - 1, 1, 1); break; }
+            case 'sparkle': { // glints that re-seat themselves each cycle
+              const cyc = Math.floor((t + i * 9) / 46), f = (t + i * 9) % 46; if (f > 14) break;
+              const sx = (J.hash(i, cyc, 3) * vw) | 0, sy = (J.hash(cyc, i, 5) * vh * 0.7) | 0, r = f < 4 ? 1 : f < 10 ? 2 : 1;
+              ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - r, sy, r * 2 + 1, 1); ctx.fillRect(sx, sy - r, 1, r * 2 + 1); break;
+            }
+            default: break;
+          }
+        }
+      }
+      if (!back && this.fog) this.drawFog(ctx, cx);
+      if (!back && this.bolt > 12) { ctx.fillStyle = this.bolt > 14 ? 'rgba(255,255,255,0.55)' : 'rgba(220,230,255,0.25)'; ctx.fillRect(0, 0, vw, vh); }
+    }
+    drawFog(ctx, cx) {
+      const f = fogTile(), vw = J.view.w, vh = J.view.h, t = this.t;
+      for (let k = 0; k < 3; k++) {
+        const z = 0.5 + k * 0.35, y = Math.round(vh * (0.46 + k * 0.17) + Math.sin(t * 0.01 + k * 2) * 3);
+        const off = (((cx * z + this.fogX * (1 + k * 0.6) + k * 90) % 256) + 256) % 256;
+        ctx.globalAlpha = 0.1 + k * 0.05;
+        for (let x = -Math.round(off); x < vw; x += 256) ctx.drawImage(f, x, y);
+      }
+      ctx.globalAlpha = 1;
+    }
+    drawBolt(ctx) { // a jagged fork in the far sky
+      const vw = J.view.w, vh = J.view.h, s = this.boltSeed;
+      if (this.bolt < 5 || (this.bolt & 1 && this.bolt < 12)) return;
+      let x = Math.round(vw * (0.15 + J.hash(s, 1, 2) * 0.7)), y = 0;
+      const end = vh * (0.35 + J.hash(s, 2, 2) * 0.3);
+      for (let k = 0; y < end; k++) {
+        const nx = x + Math.round((J.hash(s, k, 9) - 0.5) * 22), ny = y + 6 + Math.round(J.hash(k, s, 4) * 10);
+        const n = Math.max(Math.abs(nx - x), ny - y);
+        for (let j = 0; j <= n; j++) { const px = Math.round(x + (nx - x) * j / n), py = Math.round(y + (ny - y) * j / n); ctx.fillStyle = '#b8c8ff'; ctx.fillRect(px - 1, py, 3, 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(px, py, 1, 1); }
+        x = nx; y = ny;
+      }
+    }
+  }
+  J.Ambient = Ambient;
+  J.AMBIENT_NAMES = Object.keys(AMB).concat(Object.keys(AMB_SPECIAL));
+
   // ======================= LIQUIDS =======================
+  // palettes: [deep, body, light, foam]
   const LIQ = {
     water: ['#1e5ab0', '#2e7ad0', '#5ab0f0', '#c8f0ff'], sea: ['#1a4a9a', '#2a74c8', '#52a8ec', '#d0f4ff'],
     lava: ['#8a1408', '#d0380e', '#ff7a1e', '#ffd860'], swamp: ['#1e3a22', '#2e5a2e', '#4a8a3a', '#a0d070'], acid: ['#2a6a12', '#4aa01e', '#8ad83a', '#e0ff8a'],
+    choco: ['#3a1c10', '#5e3018', '#8a5028', '#f0dcb0'], poison: ['#2e1048', '#5a1e8a', '#9a4ad8', '#e8b0ff'], ink: ['#08060e', '#16102a', '#3a2a6a', '#8a6ae0'],
   };
-  J.drawLiquid = (ctx, room, x0, y0, x1, y1, cx, cy, t) => {
-    const th = J.tiles.THEMES[room.theme];
-    const pal = LIQ[room.def.liquid || th.liquid] || LIQ.water;
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      const tt = room.tileAt(tx, ty);
-      if (tt !== T.LIQUIDTOP && tt !== T.LIQUID) continue;
-      const X = tx * TS - cx, Y = ty * TS - cy;
-      if (tt === T.LIQUID) { ctx.fillStyle = pal[0]; ctx.fillRect(X, Y, TS, TS); if ((tx + ty) % 3 === 0) { ctx.fillStyle = pal[1]; ctx.fillRect(X + ((t * 0.3 + tx * 5) % 16 | 0), Y + 6, 3, 1); } continue; }
-      ctx.fillStyle = pal[1]; ctx.fillRect(X, Y + 4, TS, 12);
-      ctx.fillStyle = pal[0]; ctx.fillRect(X, Y + 12, TS, 4);
-      for (let px = 0; px < TS; px++) {
-        const wx = tx * TS + px;
-        const h = Math.round(Math.sin(wx * 0.35 + t * 0.08) * 1.5 + Math.sin(wx * 0.13 - t * 0.05) * 1);
-        ctx.fillStyle = pal[2]; ctx.fillRect(X + px, Y + 3 + h, 1, 2);
-        ctx.fillStyle = pal[3]; ctx.fillRect(X + px, Y + 2 + h, 1, 1);
-      }
-      if (pal === LIQ.lava && J.hash(tx, Math.floor(t / 40), 7) < 0.08) { ctx.fillStyle = pal[3]; ctx.fillRect(X + 6, Y + 6 + (t % 40) / 8, 2, 2); }
+  const LIQ_GLOW = { lava: '#ff5a10', acid: '#6ad020', poison: '#8a30d0' };
+  J.LIQ = LIQ;
+  // which liquid a room holds: the room's own, else the theme's wish, else the theme's default
+  J.liquidOf = (room) => {
+    const th = J.tiles.THEMES[room.theme] || {};
+    const d = room.def.liquid;
+    return LIQ[d] ? d : LIQ[th.liquidWanted] ? th.liquidWanted : LIQ[th.liquid] ? th.liquid : 'water';
+  };
+  const liqGlowCache = {};
+  function liqGlow(color) { // 16 x 14 strip of rising light, dithered, for emissive liquids
+    let c = liqGlowCache[color];
+    if (c) return c;
+    c = liqGlowCache[color] = J.makeCanvas(16, 14);
+    const rgb = J.hex(color), img = c.ctx.createImageData(16, 14), d = img.data;
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 16; x++) {
+      const q = Math.pow((y + 1) / 14, 1.5) * 4; let k = q | 0;
+      if (q - k > (B4[(y & 3) * 4 + (x & 3)] + 0.5) / 16) k++;
+      const i = (y * 16 + x) * 4; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = k * 24;
     }
+    c.ctx.putImageData(img, 0, 0);
+    return c;
+  }
+  J.drawLiquid = (ctx, room, x0, y0, x1, y1, cx, cy, t) => {
+    const name = J.liquidOf(room), pal = LIQ[name], thick = name === 'lava' || name === 'choco' || name === 'ink';
+    const sp = thick ? 0.5 : 1; // syrupy liquids roll slower
+    let surfY = null;
+    for (let ty = y0; ty <= y1; ty++) {
+      const Y = ty * TS - cy;
+      for (let tx = x0; tx <= x1; tx++) {
+        const tt = room.tileAt(tx, ty);
+        if (tt !== T.LIQUIDTOP && tt !== T.LIQUID) continue;
+        let rx = tx; // merge the run of like tiles into wide fills
+        while (rx < x1 && room.tileAt(rx + 1, ty) === tt) rx++;
+        const X = tx * TS - cx, W = (rx - tx + 1) * TS;
+        if (tt === T.LIQUID) {
+          ctx.fillStyle = pal[0]; ctx.fillRect(X, Y, W, TS);
+          const under = room.tileAt(tx, ty - 1) === T.LIQUIDTOP;
+          ctx.fillStyle = pal[1];
+          if (under) for (let px = (tx * TS) & 1; px < W; px += 2) ctx.fillRect(X + px, Y, 1, 1); // dithered step from body to deep
+          for (let k = tx; k <= rx; k++) { // slow drifting streaks of lighter current
+            const h = (k * 7 + ty * 13) % 5;
+            if (h < 2) ctx.fillRect((k - tx) * TS + X + ((t * 0.3 * sp + k * 5) % 13 | 0), Y + 4 + h * 5, 3 + h, 1);
+            else if (h === 4) ctx.fillRect((k - tx) * TS + X + 12 - ((t * 0.2 * sp + k * 3) % 12 | 0), Y + 11, 2, 1);
+          }
+          tx = rx; continue;
+        }
+        if (surfY === null || Y < surfY) surfY = Y;
+        ctx.fillStyle = pal[1]; ctx.fillRect(X, Y + 4, W, 12);
+        ctx.fillStyle = pal[0]; ctx.fillRect(X, Y + 13, W, 3);
+        for (let px = (tx * TS) & 1; px < W; px += 2) ctx.fillRect(X + px, Y + 12, 1, 1);
+        // rolling crest: light band with a foam cap, drawn as runs of equal height
+        const wx0 = tx * TS;
+        let runS = 0, runH = 0;
+        for (let px = 0; px <= W; px++) {
+          const wx = wx0 + px;
+          const h = px === W ? 99 : Math.round(Math.sin(wx * 0.35 + t * 0.08 * sp) * 1.5 + Math.sin(wx * 0.13 - t * 0.05 * sp) * 1);
+          if (px === 0) { runH = h; continue; }
+          if (h !== runH) {
+            ctx.fillStyle = pal[2]; ctx.fillRect(X + runS, Y + 3 + runH, px - runS, 2);
+            ctx.fillStyle = pal[3]; ctx.fillRect(X + runS, Y + 2 + runH, px - runS, 1);
+            runS = px; runH = h;
+          }
+        }
+        // surface highlights: glints sliding along the swell, and a second soft band beneath
+        for (let k = tx; k <= rx; k++) {
+          const KX = (k - tx) * TS + X, hsh = J.hash(k, ty, 11);
+          ctx.fillStyle = pal[2];
+          ctx.fillRect(KX + ((t * 0.12 * sp + hsh * 16) % 16 | 0), Y + 8 + ((k * 3) % 3), 4, 1);
+          if (hsh < 0.5) ctx.fillRect(KX + 15 - ((t * 0.09 * sp + hsh * 40) % 16 | 0), Y + 10, 2, 1);
+          const g = (t + ((hsh * 97) | 0)) % 97;
+          if (!thick && g < 10) { ctx.fillStyle = '#ffffff'; const gx = KX + ((hsh * 12) | 0), gy = Y + 3 + Math.round(Math.sin((k * TS + 8) * 0.35 + t * 0.08) * 1.5); ctx.fillRect(gx, gy, g < 3 || g > 7 ? 1 : 3, 1); if (g >= 3 && g <= 7) ctx.fillRect(gx + 1, gy - 1, 1, 1); }
+          if (thick) { // slow bubbles swell and burst on the skin
+            const cyc = Math.floor(t / 64 + hsh * 3), bt = (t + ((hsh * 192) | 0)) % 64;
+            if (J.hash(k, cyc, 7) < 0.3) {
+              const bx = KX + 3 + ((J.hash(cyc, k, 2) * 9) | 0);
+              ctx.fillStyle = pal[3];
+              if (bt < 40) { const r = bt < 14 ? 1 : 2; ctx.fillRect(bx, Y + 5 - (r >> 1), r + 1, 1); ctx.fillStyle = pal[2]; ctx.fillRect(bx - 1, Y + 6, r + 3, 1); }
+              else if (bt < 46) { ctx.fillRect(bx - 2, Y + 3, 1, 1); ctx.fillRect(bx + 3, Y + 3, 1, 1); ctx.fillRect(bx, Y + 1, 1, 1); }
+            }
+          }
+        }
+        const gc = LIQ_GLOW[name];
+        if (gc) { // emissive liquids light the air just above them
+          const g = liqGlow(gc), op = ctx.globalCompositeOperation;
+          ctx.globalCompositeOperation = 'lighter';
+          for (let k = tx; k <= rx; k++) ctx.drawImage(g, (k - tx) * TS + X, Y - 10 + ((t >> 4) + k & 1));
+          ctx.globalCompositeOperation = op;
+        }
+        tx = rx;
+      }
+    }
+    return surfY;
   };
+
+  // ======================= SHARED LOOK-UPS =======================
+  const DUST = ['#fff6e0', '#e8dcc8', '#c8b8a8'], SPARKLE = ['#ffffff', '#fff0a0', '#ffe060'];
+  const shadowCache = {};
+  function shadowSprite(w) { // 3-row dithered ellipse: checkered rim, solid heart
+    let c = shadowCache[w];
+    if (c) return c;
+    c = shadowCache[w] = J.makeCanvas(w, 3);
+    const x = c.ctx; x.fillStyle = 'rgba(24,10,36,0.42)';
+    const row = (y, a, b) => { for (let i = a; i < w - a; i++) if ((i >= b && i < w - b) || ((i + y) & 1)) x.fillRect(i, y, 1, 1); };
+    row(0, Math.round(w * 0.2), Math.round(w * 0.34));
+    x.fillRect(w > 6 ? 1 : 0, 1, w > 6 ? w - 2 : w, 1);
+    row(2, Math.round(w * 0.1), Math.round(w * 0.24));
+    return c;
+  }
+  // darkness: ambient tops out at 80 %, in three steps (ABGR words for the image buffer)
+  const DARK_B4 = J.BAYER4 || (J.BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16));
+  const DARK_A = [0, Math.round(0.8 * 255 / 3), Math.round(0.8 * 255 * 2 / 3), Math.round(0.8 * 255)].map((al) => ((al << 24) | (16 << 16) | (3 << 8) | 6) >>> 0);
+  let causticCanvas = null;
+  function causticTile() { // 64 x 64 tileable net of wavering light lines
+    if (causticCanvas) return causticCanvas;
+    const c = causticCanvas = J.makeCanvas(64, 64), x = c.ctx, K = Math.PI * 2 / 64;
+    x.fillStyle = '#c8f4ff';
+    for (let yy = 0; yy < 64; yy++) for (let xx = 0; xx < 64; xx++) {
+      const a = Math.sin(xx * K * 2 + Math.sin(yy * K * 3) * 1.6) + Math.sin(yy * K * 3 + Math.sin(xx * K * 2) * 1.8);
+      if (Math.abs(a) < 0.16) x.fillRect(xx, yy, 1, 1);
+    }
+    return c;
+  }
+  J.shadowSprite = shadowSprite;
 
   // ======================= LEVEL =======================
   class Level {
@@ -300,7 +796,10 @@
       this.index = index;
       this.def = J.LEVELS[index - 1];
       this.rooms = {};
-      this.particles = new Particles();
+      this.particles = new Particles(this);
+      this.amb = new Ambient(this);
+      this.wind = 0; this.flashFx = null; this.slowT = 0;
+      this.coinArrive = (q) => { this.particles.add({ type: 'star', x: q.x, y: q.y - 3, life: 10, color: '#ffe27a', size: 2 }); };
       this.cam = new Camera();
       this.t = 0;
       this.freeze = 0;
@@ -337,7 +836,18 @@
       p.x = at.x - p.w / 2; p.y = at.y - p.h; p.vx = 0; p.vy = 0;
       this.refreshSolids();
       this.cam.snap(this, p);
+      this.setAmbient();
       J.audio.playSong(this.room.def.music || this.def.music);
+    }
+    // Ambient layers for the current room: room.def.ambient (string / list; '' for none) wins,
+    // else the background style's `particles` (not indoors). Swim rooms always get bubbles.
+    setAmbient() {
+      const room = this.room, d = room.def;
+      const th = J.tiles.THEMES[room.theme] || {};
+      let names = d.ambient !== undefined ? d.ambient : d.indoor ? null : (J.bg.get(d.bg || th.bg) || {}).particles;
+      names = !names ? [] : Array.isArray(names) ? names.slice() : String(names).split(/[\s,+|]+/);
+      if (d.swim && !names.includes('bubbles')) names.push('bubbles');
+      this.amb.set(names);
     }
     refreshSolids() { this.solids = this.room.entities.filter((e) => (e.solid || e.platform) && !e.dead); }
     get entities() { return this.room.entities; }
@@ -345,21 +855,32 @@
     // ----- effects -----
     shake(a, f) { this.cam.kick(a, f); }
     hitstop(n) { this.freeze = Math.max(this.freeze, n); }
-    popScore(x, y, amount, color = '#fff6d0') { this.score += amount; J.session.score += amount; this.particles.add({ type: 'text', text: String(amount), x, y, life: 40, color }); }
+    popScore(x, y, amount, color = '#fff6d0') { if (!amount) return; this.score += amount; J.session.score += amount; this.particles.add({ type: 'text', text: String(amount), x, y, life: 40, color }); }
+    // full-screen impact flash: colour, frames, peak alpha (steps down, never a smooth fade)
+    flash(color = '#ffffff', frames = 6, alpha = 0.6) { if (!this.flashFx || this.flashFx.t >= this.flashFx.dur || alpha >= this.flashFx.a) this.flashFx = { color, t: 0, dur: frames, a: alpha }; }
+    // brief global slow motion (half speed) for big moments
+    slowMotion(frames) { this.slowT = Math.max(this.slowT, frames); }
     popText(x, y, text, color = '#ffe27a') { this.particles.add({ type: 'text', text, x, y, life: 60, color }); }
-    dust(x, y, n = 4, dir = 0) { this.particles.burst(x, y, n, { color: ['#fff6e0', '#e8dcc8', '#c8b8a8'], speed: 1.2, angle: dir ? (dir > 0 ? 0 : Math.PI) : -Math.PI / 2, spread: dir ? 1.2 : Math.PI, life: 18, size: 2, fade: true, drag: 0.9, g: -0.02 }); }
-    sparkle(x, y, n = 6, color = ['#ffffff', '#fff0a0', '#ffe060']) { this.particles.burst(x, y, n, { color, speed: 2, life: 24, size: 1, fade: true, drag: 0.92 }); }
+    dust(x, y, n = 4, dir = 0) { this.particles.burst(x, y, n, { type: 'smoke', color: DUST, speed: 1.2, angle: dir ? (dir > 0 ? 0 : Math.PI) : -Math.PI / 2, spread: dir ? 1.2 : Math.PI, life: 20, size: 2, drag: 0.9, g: -0.02 }); }
+    sparkle(x, y, n = 6, color = SPARKLE) {
+      const stars = (n + 1) >> 1;
+      this.particles.burst(x, y, stars, { type: 'star', color, speed: 1.6, life: 26, size: n > 8 ? 2 : 1, fade: true, drag: 0.9 });
+      if (n - stars > 0) this.particles.burst(x, y, n - stars, { color, speed: 2, life: 24, size: 1, fade: true, drag: 0.92 });
+    }
     addCoin(x, y, n = 1) {
       this.coins += n; J.session.coins += n;
       this.popScore(x, y - 8, 10 * n);
       J.audio.play('coin');
+      // the coin itself flies up to the HUD counter
+      this.particles.add({ type: 'fly', sprite: 'coin_s', x: x - 3, y: y + 4, vx: J.rr(-2.5, 2.5), vy: J.rr(-3.5, -1.5), tx: (J.view.safeL || 0) + 38, ty: (J.view.safeT || 0) + 13, life: 70, onDone: this.coinArrive });
       while (J.session.coins >= 100) { J.session.coins -= 100; J.session.lives++; J.audio.play('oneup'); this.popText(this.player.x + 6, this.player.y - 16, '1UP', '#9be466'); }
     }
     collectGem(i, x, y) {
       if (!this.gemsThisRun[i]) { this.gemsThisRun[i] = 1; this.gems[i] = 1; J.save.gems[this.index] = this.gems.slice(); J.writeSave(); }
       J.audio.play('gem'); this.hitstop(6);
       this.popScore(x, y, 1000, '#8ee0ff');
-      this.particles.burst(x, y, 20, { color: ['#ffffff', '#8ee0ff', '#3a8ee8'], speed: 3, life: 40, size: 2, fade: true, drag: 0.9 });
+      this.particles.burst(x, y, 14, { color: ['#ffffff', '#8ee0ff', '#3a8ee8'], speed: 3, life: 40, size: 2, fade: true, drag: 0.9 });
+      J.fx.gemBurst(this, x, y);
       this.flashMessage('STAR GEM ' + (this.gems.reduce((a, b) => a + b, 0)) + '/3');
     }
     foundSecret(id, x, y) {
@@ -379,7 +900,13 @@
       const x = tx * TS + 8, y = ty * TS;
       const p = by;
       const kill = () => { for (const e of room.entities) if (e.enemy && !e.dead && e.x < x + 10 && e.x + e.w > x - 10 && Math.abs(e.y + e.h - y) < 4) e.hit && e.hit('bump', by); };
-      const bump = () => { room.bumps.push({ tx, ty, t: 0 }); kill(); };
+      const bump = () => {
+        room.bumps.push({ tx, ty, t: 0 }); kill();
+        // a puff off each top corner and a little grit knocked loose underneath
+        this.particles.add({ type: 'smoke', x: x - 6, y: y - 1, vx: -0.7, vy: -0.8, life: 14, size: 2, color: '#fff6e0' });
+        this.particles.add({ type: 'smoke', x: x + 6, y: y - 1, vx: 0.7, vy: -0.8, life: 14, size: 2, color: '#fff6e0' });
+        this.particles.add({ type: 'pow', x, y: y + 16, size: 2, color: '#ffe27a' });
+      };
       if (t === T.LUCKY || t === T.LUCKYITEM || t === T.HIDDEN) {
         const meta = room.meta.get(i) || {};
         room.setTile(tx, ty, T.USED); bump();
@@ -387,7 +914,7 @@
         if (t === T.HIDDEN) { this.foundSecret('hidden-' + room.name + '-' + i, x, y); }
         if (it === 'coin') { this.addCoin(x, y); this.add(new J.CoinPop(this, x, y)); }
         else if (it === 'vine') { J.audio.play('vine'); this.growVine(tx, ty - 1); }
-        else { J.audio.play('sprout'); this.add(J.makeItem(this, it, x, y + 8, { emerge: true })); }
+        else { J.audio.play('sprout'); this.add(J.makeItem(this, it, x, y + 8, { emerge: true })); this.sparkle(x, y - 2, 6); }
         return true;
       }
       if (t === T.COINBRICK) {
@@ -412,6 +939,10 @@
       const x = tx * TS + 8, y = ty * TS + 8;
       const pal = t === T.CRACKED ? J.tiles.THEMES[room.theme].bodyPal : J.tiles.THEMES[room.theme].brick;
       for (let k = 0; k < 4; k++) this.particles.add({ type: 'debris', x: x + (k % 2 ? 4 : -4), y: y + (k > 1 ? 4 : -4), vx: (k % 2 ? 1.5 : -1.5) * J.rr(0.7, 1.3), vy: (k > 1 ? -3 : -5) * J.rr(0.8, 1.1), g: 0.3, life: 60, color: pal[2], color2: pal[0] });
+      const pp = this.particles;
+      pp.burst(x, y, 6, { type: 'shard', color: [pal[2], pal[1] || pal[2], pal[3] || pal[2]], color2: pal[0], speed: 3.2, speedMin: 1.2, angle: -Math.PI / 2, spread: 2.6, g: 0.28, life: 44, size: 3, fade: true });
+      pp.burst(x, y, 4, { type: 'smoke', color: DUST, speed: 1, life: 22, size: 3, drag: 0.9 });
+      pp.add({ type: 'pow', x, y, size: 3, color: pal[3] || '#ffffff' });
       J.audio.play('break');
       this.shake(2, 6);
       this.popScore(x, y - 8, 50);
@@ -447,28 +978,42 @@
       setTimeout(() => J.audio.playSong('clear'), 600);
       this.state = 'win'; this.stateT = 0;
       this.shake(2, 10);
-      this.particles.burst(p.cx, p.y, 30, { color: ['#ffe27a', '#ffffff', '#ff9ad8', '#8ee0ff'], speed: 3.5, life: 50, size: 2, fade: true, drag: 0.95 });
+      this.particles.burst(p.cx, p.y, 16, { color: ['#ffe27a', '#ffffff', '#ff9ad8', '#8ee0ff'], speed: 3.5, life: 50, size: 2, fade: true, drag: 0.95 });
+      this.particles.burst(p.cx, p.y, 14, { type: 'star', color: ['#ffe27a', '#ffffff', '#ff9ad8', '#8ee0ff'], speed: 3, life: 44, size: 2, fade: true, drag: 0.94 });
+      this.flash('#fff6d0', 5, 0.35);
     }
     onPlayerDeath() { if (!this.over) { this.over = 'dead'; } }
     // ----- main update -----
     update() {
+      // global slow motion: every other tick is skipped (button presses on a skipped tick are kept)
+      if (this.slowT > 0 && (--this.slowT & 1)) {
+        const pr = J.input.pressed, pd = this.pend || (this.pend = {});
+        for (const k in pr) if (pr[k]) { pd[k] = true; this.pendAny = true; }
+        this.cam.updateShake();
+        return;
+      }
+      if (this.pendAny) { const pr = J.input.pressed, pd = this.pend; for (const k in pd) if (pd[k]) { pr[k] = true; pd[k] = false; } this.pendAny = false; }
       if (this.state === 'play' || this.state === 'boss') this.time++;
       this.t++;
+      if (this.flashFx && ++this.flashFx.t >= this.flashFx.dur) this.flashFx = null;
+      this.wind = Math.sin(this.t * 0.004) * 0.45 + Math.sin(this.t * 0.0113 + 1) * 0.3 + (this.room.def.wind || 0);
       for (const m of this.messages) m.t++;
       this.messages = this.messages.filter((m) => m.t < 120);
-      if (this.freeze > 0) { this.freeze--; this.particles.update(); if (J.input.pressed.jump && this.player) this.player.buffer = J.PHYS.BUFFER; return; } // keep jump presses during hit-stop
+      if (this.freeze > 0) { this.freeze--; this.particles.update(); this.cam.updateShake(); if (J.input.pressed.jump && this.player) this.player.buffer = J.PHYS.BUFFER; return; } // keep jump presses during hit-stop
       if (this.state === 'win') { this.stateT++; if (this.stateT > 300 && !this.over) this.over = 'win'; }
       if (this.transition) { this.updateTransition(); this.particles.update(); this.cam.update(this, this.player); return; }
       const room = this.room;
       const p = this.player;
       if (this.slowmo > 0) this.slowmo--;
       p.update();
+      this.wetCheck(p, room);
       const slow = this.slowmo > 0;
       for (const e of room.entities) {
         if (e.dead) continue;
         if (slow && e.enemy && (this.t % 5 < 3)) { if (e.anim) e.anim(); continue; }
         if (!e.awake) { if (e.x + e.w > this.cam.x - 48 && e.x < this.cam.x + J.view.w + 48 && e.y < this.cam.y + J.view.h + 64 && e.y + e.h > this.cam.y - 96) e.awake = true; else if (!e.alwaysAwake) continue; }
         e.update();
+        if (e.vy > 0.5 || e._wet) this.wetCheck(e, room);
         if (e.enemy && e.y > room.pxH + 64) e.dead = true;
       }
       if (room.entities.some((e) => e.dead)) { room.entities = room.entities.filter((e) => !e.dead); this.refreshSolids(); }
@@ -484,19 +1029,35 @@
       this.ambient();
       this.cam.update(this, p);
     }
+    // things dropping into (or bursting out of) a liquid throw up a splash column
+    wetCheck(e, room) {
+      const tx = Math.floor((e.x + e.w / 2) / TS), ty = Math.floor((e.y + e.h - 3) / TS);
+      const t = room.tileAt(tx, ty), wet = t === T.LIQUIDTOP || t === T.LIQUID;
+      if (wet === !!e._wet) return;
+      e._wet = wet;
+      if (e.noSplash || e.projectile && !wet) return;
+      let sy = ty; while (sy > ty - 3 && room.tileAt(tx, sy) === T.LIQUID) sy--;
+      if (wet && room.tileAt(tx, sy) !== T.LIQUIDTOP) return; // deep under water: no surface to break
+      if (!wet) { const b = room.tileAt(tx, ty + 1); if (b !== T.LIQUIDTOP && b !== T.LIQUID) return; sy = ty + 1; }
+      J.fx.splash(this, e.x + e.w / 2, sy * TS + 4, J.liquidOf(room), wet ? J.clamp((e.w + Math.abs(e.vy || 0) * 3) / 22, 0.5, 1.6) : 0.5);
+    }
+    // per-frame atmosphere: wind-blown ambient layers, and life on any liquid in view
     ambient() {
-      const st = J.bg.get(J.tiles.THEMES[this.room.theme].bg).particles;
-      if (this.room.def.indoor) return;
-      const vw = J.view.w, vh = J.view.h, cx = this.cam.x, cy = this.cam.y;
-      const r = Math.random();
-      if (st === 'snow' && r < 0.5) this.particles.add({ x: cx + Math.random() * (vw + 100), y: cy - 4, vx: -0.4 + Math.random() * 0.3, vy: 0.5 + Math.random() * 0.4, life: 400, color: Math.random() < 0.5 ? '#ffffff' : '#d6e6ff', size: Math.random() < 0.3 ? 2 : 1 });
-      else if (st === 'embers' && r < 0.25) this.particles.add({ x: cx + Math.random() * vw, y: cy + vh + 4, vx: Math.random() * 0.4 - 0.2, vy: -0.4 - Math.random() * 0.6, life: 300, color: J.pick(['#ff7a2a', '#ffb040', '#ff4a1a']), size: 1, fade: true });
-      else if (st === 'leaves' && r < 0.05) this.particles.add({ x: cx + Math.random() * (vw + 80), y: cy - 4, vx: -0.3 - Math.random() * 0.3, vy: 0.4, life: 500, color: J.pick(['#5cbc48', '#a0e070', '#e8a040']), size: 2, wob: true });
-      else if (st === 'dust' && r < 0.08) this.particles.add({ x: cx + Math.random() * vw, y: cy + Math.random() * vh, vx: Math.random() * 0.2 - 0.1, vy: -0.05, life: 240, color: J.pick(['#7ae0ff', '#c890ff', '#ffffff']), size: 1, fade: true });
-      else if (st === 'sand' && r < 0.15) this.particles.add({ x: cx + vw + 4, y: cy + Math.random() * vh, vx: -2 - Math.random() * 2, vy: 0.1, life: 300, color: '#ffe0a0', size: 1 });
-      else if (st === 'sparkle' && r < 0.04) this.particles.add({ x: cx + Math.random() * vw, y: cy + Math.random() * vh * 0.7, life: 50, type: 'sprite', sprite: 'spark1', fade: true });
-      else if (st === 'pollen' && r < 0.03) this.particles.add({ x: cx + Math.random() * vw, y: cy + Math.random() * vh, vx: 0.2, vy: -0.1, life: 300, color: '#fff6c0', size: 1, fade: true });
-      else if (st === 'sparks' && r < 0.04) this.particles.burst(cx + Math.random() * vw, cy + Math.random() * vh * 0.4, 5, { color: ['#ffe070', '#ffffff'], speed: 2, g: 0.15, life: 30, size: 1 });
+      this.amb.update();
+      const room = this.room;
+      if ((this.t & 7) !== 0) return;
+      // pick a random column on screen; if it holds a liquid surface, let it do something
+      const tx = Math.floor((this.cam.x + Math.random() * J.view.w) / TS);
+      const y0 = Math.max(0, Math.floor(this.cam.y / TS)), y1 = Math.min(room.h - 1, Math.floor((this.cam.y + J.view.h) / TS));
+      for (let ty = y0; ty <= y1; ty++) {
+        if (room.tileAt(tx, ty) !== T.LIQUIDTOP) continue;
+        const name = J.liquidOf(room), pal = LIQ[name], x = tx * TS + Math.random() * 16, y = ty * TS + 4, pp = this.particles;
+        if (name === 'lava') { pp.add({ type: 'ember', x, y, vx: J.rr(-0.3, 0.3), vy: J.rr(-1.6, -0.6), g: -0.005, life: 50 + Math.random() * 40, size: Math.random() < 0.3 ? 2 : 1 }); if (Math.random() < 0.25) pp.add({ type: 'smoke', x, y: y - 2, vy: -0.5, life: 40, size: 3, color: '#4a2a30', g: -0.01 }); }
+        else if (name === 'acid' || name === 'poison') pp.add({ type: 'bubble', x, y: y - 1, vy: -0.4, life: 40 + Math.random() * 30, size: Math.random() < 0.5 ? 1 : 2, color: pal[3] });
+        else if (name === 'choco' || name === 'ink' || name === 'swamp') { if (Math.random() < 0.4) pp.add({ type: 'bubble', x, y: y - 1, vy: -0.2, life: 26, size: 2, color: pal[2] }); }
+        else if (Math.random() < 0.5) pp.add({ type: 'star', x, y: y - 2, life: 16, color: pal[3], size: 1 });
+        break;
+      }
     }
     // ----- drawing -----
     draw(ctx) {
@@ -505,8 +1066,10 @@
       const th = J.tiles.THEMES[room.theme];
       const maxCamY = Math.max(0, (room.baseH || room.h) * TS - J.view.h); // parallax anchored to the authored map
       J.bg.draw(ctx, room.def.bg || th.bg, cx, cy, maxCamY, this.t / 60);
-      const bgInfo = J.bg.get(room.def.bg || th.bg);
+      const bgInfo = J.bg.get(room.def.bg || th.bg) || {};
+      if (bgInfo.heat) this.shimmer(ctx, Math.round(J.view.h * 0.42), Math.round(J.view.h * 0.86), 2); // hot air over the far scenery
       if (bgInfo.shafts) this.drawShafts(ctx);
+      this.amb.draw(ctx, cx, cy, true);
       // terrain back + front (prerendered)
       ctx.drawImage(room.backCanvas, cx, cy, J.view.w, J.view.h, 0, 0, J.view.w, J.view.h);
       // entities behind terrain (vines, doors, decor)
@@ -571,18 +1134,110 @@
           default: break;
         }
       }
-      J.drawLiquid(ctx, room, x0, y0, x1, y1, cx, cy, this.t);
+      const surfY = J.drawLiquid(ctx, room, x0, y0, x1, y1, cx, cy, this.t);
       // entities
+      this.drawShadows(ctx, cx, cy);
       for (const e of room.entities) if (e.layer !== 'back' && e.layer !== 'front' && !e.dead) e.draw(ctx, cx, cy);
       this.player.draw(ctx, cx, cy);
       for (const e of room.entities) if (e.layer === 'front' && !e.dead) e.draw(ctx, cx, cy);
+      if (!room.dark) this.drawGlows(ctx, cx, cy, 1);
       this.particles.draw(ctx, cx, cy);
-      if (room.dark) this.drawDarkness(ctx, cx, cy);
+      this.amb.draw(ctx, cx, cy, false);
+      // heat haze rising off lava
+      if (surfY !== null && J.liquidOf(room) === 'lava') this.shimmer(ctx, Math.max(0, surfY - 44), Math.min(J.view.h, surfY + 2), 1);
+      if (room.def.swim) this.drawUnderwater(ctx, cx, cy);
+      if (room.dark) { this.drawDarkness(ctx, cx, cy); this.drawGlows(ctx, cx, cy, 0.7); }
       // frame areas outside a room narrower than the screen
       if (cx < 0) { ctx.fillStyle = '#140c1c'; ctx.fillRect(0, 0, -cx, J.view.h); ctx.fillStyle = '#2a1631'; ctx.fillRect(-cx - 2, 0, 2, J.view.h); }
       if (cx + J.view.w > room.pxW) { const x = room.pxW - cx; ctx.fillStyle = '#140c1c'; ctx.fillRect(x, 0, J.view.w - x, J.view.h); ctx.fillStyle = '#2a1631'; ctx.fillRect(x, 0, 2, J.view.h); }
       if (this.slowmo > 0) { ctx.fillStyle = 'rgba(80,120,255,0.12)'; ctx.fillRect(0, 0, J.view.w, J.view.h); }
-      if (bgInfo.heat && (this.t % 2 === 0)) { /* subtle heat shimmer handled by palette */ }
+      const fl = this.flashFx;
+      if (fl) { // impact flash: full strength for the first third, then two steps down
+        const u = fl.t / fl.dur;
+        ctx.globalAlpha = fl.a * (u < 0.34 ? 1 : u < 0.67 ? 0.55 : 0.25);
+        ctx.fillStyle = fl.color; ctx.fillRect(0, 0, J.view.w, J.view.h); ctx.globalAlpha = 1;
+      }
+    }
+    // Heat shimmer: rows y0..y1 of what is on screen so far are re-drawn a pixel left or right in a
+    // rolling wave. One copy of the band to a scratch canvas, then cheap row blits from it.
+    shimmer(ctx, y0, y1, step) {
+      const vw = J.view.w, h = y1 - y0;
+      if (h < 4) return;
+      let s = this.shimCanvas;
+      if (!s || s.width < vw || s.height < h) s = this.shimCanvas = J.makeCanvas(vw, Math.max(h, 64));
+      s.ctx.drawImage(ctx.canvas, 0, y0, vw, h, 0, 0, vw, h);
+      const t = this.t;
+      for (let y = 0; y < h; y += step) {
+        const d = Math.round(Math.sin(y * 0.55 - t * 0.12) * 0.75 + Math.sin(y * 0.21 + t * 0.07) * 0.5);
+        if (d) ctx.drawImage(s, 0, y, vw, step, d, y0 + y, vw, step);
+      }
+    }
+    // Soft contact shadows: a small dithered ellipse on the ground under Jamie, foes and items,
+    // shrinking as they rise. Cached per width.
+    drawShadows(ctx, cx, cy) {
+      const room = this.room, vw = J.view.w, vh = J.view.h;
+      const one = (e, force) => {
+        const ex = e.x + e.w / 2 - cx;
+        if (ex < -20 || ex > vw + 20) return;
+        const bottom = e.y + e.h;
+        let gy = -1;
+        if (e.onGround) gy = bottom;
+        else {
+          const tx = Math.floor((e.x + e.w / 2) / TS), ty0 = Math.floor((bottom - 1) / TS);
+          for (let k = 1; k <= 5; k++) { const t = room.tileAt(tx, ty0 + k); if (SOLID.has(t) || t === T.ONEWAY) { gy = (ty0 + k) * TS; break; } if (t === T.LIQUIDTOP || t === T.LIQUID) break; }
+          if (gy < 0 && !force) return;
+        }
+        if (gy < 0) return;
+        const hgt = gy - bottom; if (hgt > 80 || hgt < -2) return;
+        const Y = gy - cy; if (Y < 0 || Y > vh) return;
+        const wd = Math.max(4, Math.min(40, Math.round((e.shadowW || e.w) * 0.95 * (1 - hgt / 110)))) & ~1;
+        const s = shadowSprite(wd);
+        ctx.drawImage(s, Math.round(ex) - (wd >> 1), Y);
+      };
+      for (const e of room.entities) {
+        if (e.dead || e.noShadow) continue;
+        if (e.enemy) { if ((e.gravity || e.shadow) && !e.dying && !e.flatT) one(e); }
+        else if (e.shadow || (e.kind === 'item' && !e.emerge) || e.loose) one(e);
+      }
+      const p = this.player;
+      if (p.state !== 'dead' && !p.swimming && !(p.iframes > 0 && Math.floor(p.iframes / 3) % 2 === 0)) one(p);
+    }
+    // Emissive things bloom: an additive, pre-rendered, dithered halo keyed by e.light (radius),
+    // e.lightColor (default warm) and e.glow === false to opt out.
+    drawGlows(ctx, cx, cy, k) {
+      const vw = J.view.w, vh = J.view.h, fl = (this.t >> 2) & 1;
+      const op = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const e of this.room.entities) {
+        if (!e.light || e.dead || e.glow === false) continue;
+        const ex = Math.round(e.x + (e.w || 0) / 2 - cx), ey = Math.round(e.y + (e.h || 0) / 2 - cy);
+        if (ex < -40 || ey < -40 || ex > vw + 40 || ey > vh + 40) continue;
+        const r = Math.max(6, Math.min(40, Math.round(e.light * 0.5))) + fl;
+        const g = J.art.glow(r, e.lightColor || '#ffb24a', k);
+        ctx.drawImage(g, ex - r, ey - r);
+      }
+      const p = this.player;
+      if (p.lantern) { const g = J.art.glow(60 + fl, '#ffcf6a', 0.5); ctx.drawImage(g, Math.round(p.x + 6 - cx) - (g.width >> 1), Math.round(p.y + 10 - cy) - (g.height >> 1)); }
+      ctx.globalCompositeOperation = op;
+    }
+    // Swim rooms: a cool tint over everything and a band of rippling caustic light near the top.
+    drawUnderwater(ctx, cx, cy) {
+      const vw = J.view.w, vh = J.view.h, t = this.t;
+      const pal = LIQ[J.liquidOf(this.room)];
+      ctx.globalAlpha = 0.2; ctx.fillStyle = pal[0]; ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1;
+      const c = causticTile(), op = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = 'lighter';
+      const top = Math.max(0, -cy), band = Math.round(vh * 0.3); // fixed to the top of the room, or the screen when deeper
+      for (let k = 0; k < 2; k++) {
+        const ox = ((((cx * (0.8 + k * 0.3) + t * (k ? -0.21 : 0.3)) | 0) % 64) + 64) % 64, oy = ((((cy * 0.5 + t * 0.08 * (k + 1)) | 0) % 64) + 64) % 64;
+        ctx.globalAlpha = k ? 0.1 : 0.16;
+        const h = k ? band * 2 : band;
+        for (let y = -oy; y < h; y += 64) for (let x = -ox; x < vw; x += 64) {
+          const sy = Math.max(0, -y), dh = Math.min(64, h - y) - sy;
+          if (dh > 0) ctx.drawImage(c, 0, sy, 64, dh, x, top + y + sy, 64, dh);
+        }
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = op;
     }
     drawShafts(ctx) {
       ctx.save();
@@ -636,9 +1291,8 @@
       }
       for (const pt of this.particles.list) if (pt.glow) light(pt.x - cx, pt.y - cy, 14, 0.6);
       // quantise: 0..3 bands of darkness, ordered dither between bands
-      const AMB = 0.8, B4 = J.BAYER4 || (J.BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16));
+      const B4 = DARK_B4, A = DARK_A;
       const pix = this.darkPix, bx0 = (cx - ox) / 2, by0 = (cy - oy) / 2;
-      const A = [0, Math.round(AMB * 255 / 3), Math.round(AMB * 255 * 2 / 3), Math.round(AMB * 255)].map((al) => ((al << 24) | (16 << 16) | (3 << 8) | 6) >>> 0);
       for (let yy = 0; yy < gh; yy++) {
         const brow = ((yy + by0) & 3) * 4, row = yy * gw;
         for (let xx = 0; xx < gw; xx++) {
@@ -651,13 +1305,6 @@
       this.darkCanvas.ctx.putImageData(this.darkImg, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(this.darkCanvas, -ox, -oy, gw * 2, gh * 2);
-      // warm lantern tint
-      if (p.lantern) {
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.08;
-        const g = ctx.createRadialGradient(p.x + 6 - cx, p.y + 10 - cy, 4, p.x + 6 - cx, p.y + 10 - cy, 110);
-        g.addColorStop(0, '#ffcf6a'); g.addColorStop(1, 'rgba(255,207,106,0)');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, J.view.w, J.view.h); ctx.restore();
-      }
     }
   }
   J.Level = Level;
