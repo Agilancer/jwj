@@ -210,9 +210,14 @@
       J.audio.stopSong(); J.audio.play('bosshit'); L.hitstop(30); L.shake(6, 40);
       L.popScore(this.cx, this.y, 10000, '#ffe27a');
       if (this.fx) this.fx.flash('#ffffff', 0.7);
-      // the fight is over: every boss shot, wave and falling rock still in the air goes poof
+      // the win counts from this hit: a death during the defeat scene respawns Jamie at the goal
+      // (not into the fight again), and nothing the boss left behind hurts him any more
+      const c = L.checkpoint, room = this.room || L.room;
+      if (c && c.fight && c.room === room.name) { c.beaten = true; if (c.boss) c.boss.beaten = true; }
+      L.bossBeaten = true;
+      // the fight is over: every boss shot, wave, falling rock and hazard (e.bossHazard) goes poof
       for (const e of L.room.entities) {
-        if (e.dead || !(e.enemyShot || e instanceof J.Shockwave || e instanceof RockDrop)) continue;
+        if (e.dead || !(e.enemyShot || e.bossHazard || e instanceof J.Shockwave || e instanceof RockDrop)) continue;
         e.dead = true;
         L.particles.burst(e.cx, e.cy, 6, { color: ['#ffffff', '#ffe27a'], speed: 1.5, life: 16, size: 2, fade: true });
       }

@@ -26,7 +26,8 @@
     for (let ty = Math.max(0, Math.floor(y / TS)); ty < room.h; ty++) { const t = room.tileAt(tx, ty); if (SOLID.has(t) || t === T.ONEWAY) return ty * TS; }
     return room.pxH;
   };
-  const hurtBox = (p, b) => { if (alive(p) && p.iframes === 0 && !(p.invincible > 0) && J.overlap(b, p)) p.hurt(b); };
+  // (nothing hurts once the boss is beaten: a vine still rising, a note or a cannonball in the air)
+  const hurtBox = (p, b) => { if (alive(p) && p.iframes === 0 && !(p.invincible > 0) && !p.level.bossBeaten && J.overlap(b, p)) p.hurt(b); };
   const star = (ctx, x, y, c = '#ffe27a') => { ctx.fillStyle = '#2a1631'; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5); ctx.fillStyle = c; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); };
   // whole-pixel line (Bresenham) and dotted line, for batons, wires and aim lines
   const pxLine = (ctx, x0, y0, x1, y1, dot = 0, ph = 0) => {
@@ -133,7 +134,7 @@
   A.variant('th_p3', { p: '#2a1050', q: '#5a2aa0', r: '#9a5ae8', s: '#d0a8ff', t: '#f4e8ff' });
 
   class ThornVine extends J.Ent {
-    constructor(level, x, gy, delay, height, warn = 50) { super(level, x - 6, gy, 12, 0); this.gx = x; this.gy = gy; this.delay = delay; this.H = height; this.warn = warn; this.alwaysAwake = true; this.k = 0; }
+    constructor(level, x, gy, delay, height, warn = 50) { super(level, x - 6, gy, 12, 0); this.gx = x; this.gy = gy; this.delay = delay; this.H = height; this.warn = warn; this.alwaysAwake = true; this.k = 0; this.bossHazard = true; }
     update() {
       this.t++; const L = this.level, t = this.t - this.delay;
       if (t < 0) return;
@@ -162,7 +163,7 @@
 
   // biting bud: sprouts from a seed pod, toddles after Jamie, wilts after a while. One stomp.
   class BitingBud extends J.ent.Walker {
-    constructor(l, x, y, o = {}) { super(l, x, y, { kind: 'thornbud', w: 14, h: 14, frames: ['th_bud1', 'th_bud2', 'th_bud1', 'th_bud3'], animRate: 8, flat: 'th_bud_flat', speed: 0.5, score: 200 }); this.life = (o && o.life) || 0; this.noBob = true; this.grow = 0; }
+    constructor(l, x, y, o = {}) { super(l, x, y, { kind: 'thornbud', w: 14, h: 14, frames: ['th_bud1', 'th_bud2', 'th_bud1', 'th_bud3'], animRate: 8, flat: 'th_bud_flat', speed: 0.5, score: 200 }); this.life = (o && o.life) || 0; this.noBob = true; this.grow = 0; this.bossHazard = true; }
     think() {
       if (this.grow < 16) { this.grow++; this.fall(); return; }
       if (this.t % 50 === 1) this.facePlayer();
@@ -180,7 +181,7 @@
 
   class SeedPod extends J.Ent {
     constructor(level, x, y, tx, frames, boss) {
-      super(level, x - 5, y - 5, 10, 10); this.alwaysAwake = true; this.boss = boss;
+      super(level, x - 5, y - 5, 10, 10); this.alwaysAwake = true; this.boss = boss; this.bossHazard = true;
       this.ty = floorBelow(level.room, tx, y); this.tx = tx; this.g = 0.11;
       this.vx = (tx - x) / frames; this.vy = (this.ty - 6 - y) / frames - 0.5 * this.g * frames;
     }
@@ -205,7 +206,7 @@
   }
 
   class PollenCloud extends J.Ent {
-    constructor(level, x, y, tx, ty) { super(level, x - 8, y - 7, 16, 14); this.alwaysAwake = true; this.sx = x; this.sy = y; this.tx = tx; this.ty = ty; this.life = 400; this.ph = Math.random() * 6; }
+    constructor(level, x, y, tx, ty) { super(level, x - 8, y - 7, 16, 14); this.alwaysAwake = true; this.sx = x; this.sy = y; this.tx = tx; this.ty = ty; this.life = 400; this.ph = Math.random() * 6; this.bossHazard = true; }
     update() {
       this.t++; const L = this.level, k = Math.min(1, this.t / 260), e = J.ease.outQuad(k);
       this.x = lerp(this.sx, this.tx, e) - 8 + Math.sin(this.t * 0.04 + this.ph) * 10; this.y = lerp(this.sy, this.ty, e) - 7 + Math.sin(this.t * 0.07 + this.ph) * 6;
@@ -548,7 +549,7 @@
     constructor(level, boss, x, y, vx, vy, kind) {
       const s = kind === 'gold' ? 14 : kind === 'high' ? 14 : 10;
       super(level, x - s / 2, y - s / 2, s, kind === 'high' ? 10 : s);
-      this.boss = boss; this.vx = vx; this.vy = vy; this.kindN = kind; this.alwaysAwake = true; this.light = kind === 'gold' ? 34 : 22; this.life = 520;
+      this.boss = boss; this.vx = vx; this.vy = vy; this.kindN = kind; this.alwaysAwake = true; this.light = kind === 'gold' ? 34 : 22; this.life = 520; this.bossHazard = true;
     }
     update() {
       this.t++; const L = this.level, p = this.p, B = this.boss;
@@ -1165,7 +1166,7 @@
 
   // a juggling pin thrown in a straight line
   class JgPin extends J.Ent {
-    constructor(level, x, y, vx, vy) { super(level, x - 5, y - 5, 10, 10); this.vx = vx; this.vy = vy; this.alwaysAwake = true; this.light = 18; }
+    constructor(level, x, y, vx, vy) { super(level, x - 5, y - 5, 10, 10); this.vx = vx; this.vy = vy; this.alwaysAwake = true; this.light = 18; this.bossHazard = true; }
     update() {
       this.t++; const L = this.level, p = this.p;
       this.x += this.vx; this.y += this.vy;
@@ -1260,7 +1261,7 @@
   // a confetti cannonball: high arc onto a marked spot, bursts on landing. A shot from a cannon
   // Jamie has turned flies at Jangles instead (harmless to Jamie on the way) and knocks him off.
   class JgCball extends J.Ent {
-    constructor(level, boss, x0, y0, x1, y1, T, h, atBoss) { super(level, x0 - 6, y0 - 6, 12, 12); this.boss = boss; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.T = T; this.hh = h; this.atBoss = atBoss; this.alwaysAwake = true; this.light = 24; this.q = 0; }
+    constructor(level, boss, x0, y0, x1, y1, T, h, atBoss) { super(level, x0 - 6, y0 - 6, 12, 12); this.boss = boss; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.T = T; this.hh = h; this.atBoss = atBoss; this.alwaysAwake = true; this.light = 24; this.q = 0; this.bossHazard = true; }
     update() {
       this.t++; const L = this.level, p = this.p, q = this.q = Math.min(1, this.t / this.T);
       if (this.atBoss && this.boss.canKnock()) { const tg = this.boss.target(this.T - this.t); this.x1 = lerp(this.x1, tg.x, 0.2); this.y1 = lerp(this.y1, tg.y + 7, 0.2); } // homes in on him
