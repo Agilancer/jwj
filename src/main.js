@@ -10,6 +10,10 @@
       this.fade = { t: 0, dur: 18, then: () => this.setScene(name, arg) };
     },
     setScene(name, arg) {
+      // remembered for the game over screen (CONTINUE replays a shooter stage or a level)
+      this.prevScene = this.sceneName;
+      if (name === 'shmup' && arg && arg.n) this.lastShmup = arg.n;
+      if (this.sceneName === 'play' || this.sceneName === 'shmup' || this.sceneName === 'minigame') J.writeSave(); // keeps the play-time stat
       this.sceneName = name;
       this.scene = name === 'play' ? playScene : ui[name];
       // scenes that are played with the d-pad and buttons set `touch: true` to keep them on screen
@@ -27,7 +31,7 @@
     startLevel(i) {
       if (!J.LEVELS[i - 1]) { console.warn('level ' + i + ' is not built yet'); this.go('map'); return; } // guard: unbuilt levels
       this.levelIndex = i; this.lastLevel = i;
-      this.checkpoint = null; this.secrets = [];
+      this.checkpoint = null; this.secrets = []; this.hurtThisRun = false;
       J.session.hearts = 3;
       this.go('intro', { index: i });
     },
@@ -36,10 +40,12 @@
       this.setScene('play');
       if (document.hidden) this.pause(); // backgrounded during the fade: come back paused
     },
-    restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; J.session.power2 = null; this.go('intro', { index: this.levelIndex, retry: true }); },
+    restartLevel() { this.checkpoint = null; this.secrets = []; this.hurtThisRun = false; J.session.power = null; J.session.power2 = null; this.go('intro', { index: this.levelIndex, retry: true }); },
     resume() { this.sceneName = 'play'; this.scene = playScene; document.body.classList.remove('menu'); J.audio.duck(false); J.input.clear(); },
     // fade straight back into play (retry after a miss: no title card, ~1.5 s total)
     retry() { if (this.fade) return; this.fade = { t: 0, dur: 14, then: () => this.beginPlay() }; },
+    // the intro card hands over to play with a short fade
+    playFromCard() { if (this.fade) return; this.fade = { t: 0, dur: 14, then: () => this.beginPlay() }; },
     pause() { if (this.sceneName !== 'play') return; this.setScene('pause'); },
   };
   J.game = game;
@@ -50,12 +56,16 @@
       const L = game.level;
       if (J.input.pressed.pause && L.state !== 'win' && L.player.state !== 'dead') { game.pause(); return; }
       L.update();
+      // no-damage bonus on the results screen: any hit (or miss) this run loses it
+      if (L.player.state === 'hurt' || L.player.state === 'dead') game.hurtThisRun = true;
+      if (ui.syncTouchButtons) ui.syncTouchButtons(L.player);
       if (J.isTouch) { // fade the touch controls while Jamie is behind them
         const p = L.player, k = J.view.scale / (J.view.dpr || 1), dpr = J.view.dpr || 1;
         J.input.overlap((p.x - L.cam.ix) * k + J.view.letterbox / dpr, (p.y - L.cam.iy) * k + (J.view.letterboxY || 0) / dpr, p.w * k, p.h * k);
       }
       if (L.over === 'dead' && !game.fade) {
         J.session.lives--;
+        J.save.misses = (J.save.misses || 0) + 1;
         game.checkpoint = L.checkpoint; game.secrets = Array.from(L.secretsFound);
         J.session.hearts = 3;
         if (J.session.lives <= 0) game.go('gameover');
@@ -115,6 +125,8 @@
       if (game.fade.t >= game.fade.dur * 2) game.fade = null;
       if (game.fade && game.fade.t < game.fade.dur) { if (game.sceneName === 'play' && game.level && game.level.player.state !== 'dead') { /* freeze during fade-out */ } return; }
     }
+    // play time for the ending's stats (saved on the next scene change)
+    if (game.sceneName === 'play' || game.sceneName === 'shmup' || game.sceneName === 'minigame') J.save.playFrames = (J.save.playFrames || 0) + 1;
     game.scene.update();
   }
   function render() {
