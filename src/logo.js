@@ -14,7 +14,10 @@
       const sh = J.makeCanvas(a.w, a.h); // dark silhouette for the drop shadow
       sh.ctx.drawImage(img, 0, 0); sh.ctx.globalCompositeOperation = 'source-in';
       sh.ctx.fillStyle = '#1a0c24'; sh.ctx.fillRect(0, 0, a.w, a.h);
-      o.mask = m; o.shadow = sh; o.ready = true;
+      // top surface: for each column the first opaque row (or -1), so actors can stand on the logo
+      const d = m.ctx.getImageData(0, 0, a.w, a.h).data, top = new Int16Array(a.w).fill(-1);
+      for (let cx = 0; cx < a.w; cx++) for (let cy = 0; cy < a.h; cy++) if (d[(cy * a.w + cx) * 4 + 3] > 0) { top[cx] = cy; break; }
+      o.mask = m; o.shadow = sh; o.top = top; o.ready = true;
     };
     img.src = a.src;
     return o;
@@ -42,6 +45,13 @@
     const k = (t - 36) / 12; return -Math.round(Math.sin(k * Math.PI) * 3);
   };
   const sparks = [];
+  // a damped spring the title show can kick (e.g. Jamie landing on the logo): ui.logoNudge(px)
+  const spring = { y: 0, v: 0, t: -1 };
+  ui.logoNudge = (px) => { spring.v += px * 0.35; };
+  /* Where the logo is right now (after drop-in, bob and spring), in view pixels:
+     { x, y, w, h, surfaceY(viewX) -> view y of the logo's top edge at that column (null off the art),
+       settled: true once the drop-in has finished }. Null until the art has decoded. */
+  ui.logoPos = null;
   ui.logo = (ctx, cx, y, t, scale) => {
     const a = pick();
     if (!a) { fontLogo(ctx, cx, y, t, scale); return; }
@@ -49,7 +59,13 @@
     const x = Math.round(cx - a.w / 2);
     const top = Math.max(4, Math.round(J.view.h * 0.035));
     const bob = t >= 48 ? Math.round(Math.sin((t - 48) * 0.05) * 1.5) : 0;
-    const ly = top + dropY(t) + bob;
+    if (spring.t !== t) { // integrate once per title frame
+      spring.t = t; spring.v += -spring.y * 0.18; spring.v *= 0.82; spring.y += spring.v;
+      if (Math.abs(spring.y) < 0.05 && Math.abs(spring.v) < 0.05) { spring.y = 0; spring.v = 0; }
+    }
+    const ly = top + dropY(t) + bob + Math.round(spring.y);
+    ui.logoPos = { x, y: ly, w: a.w, h: a.h, settled: t >= 48,
+      surfaceY: (vx) => { const c = Math.round(vx) - x; return c < 0 || c >= a.w || a.top[c] < 0 ? null : ly + a.top[c]; } };
     // soft drop shadow on the scenery
     ctx.save(); ctx.globalAlpha = 0.3; ctx.drawImage(a.shadow, x + 3, ly + 4); ctx.restore();
     ctx.drawImage(a.img, x, ly);
