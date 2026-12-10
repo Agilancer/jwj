@@ -562,7 +562,7 @@
       this.inLiquid = t === T.LIQUID || (t === T.LIQUIDTOP && py >= ty * TS + 4);
       this.swimming = this.inLiquid && this.liquidSafe && this.state !== 'dead';
     }
-    liquidColors() { const k = this.liquidKind; return k === 'lava' ? ['#ffd860', '#ff7a1e', '#ffffff'] : k === 'swamp' ? ['#a0d070', '#4a8a3a', '#e8ffc0'] : k === 'acid' ? ['#e0ff8a', '#8ad83a', '#ffffff'] : k === 'chocolate' || k === 'choco' ? ['#c88a5a', '#8a4a22', '#f0d0a0'] : ['#ffffff', '#8ee0ff', '#c8f0ff']; }
+    liquidColors() { const k = this.liquidKind; return k === 'lava' ? ['#ffd860', '#ff7a1e', '#ffffff'] : k === 'swamp' ? ['#8a7c3a', '#5a4e22', '#c8bc78'] : k === 'acid' ? ['#e0ff8a', '#8ad83a', '#ffffff'] : k === 'chocolate' || k === 'choco' ? ['#c88a5a', '#8a4a22', '#f0d0a0'] : ['#ffffff', '#8ee0ff', '#c8f0ff']; }
     splash(n) { this.level.particles.burst(this.cx, this.surfaceY !== undefined && Math.abs(this.surfaceY - this.y) < 40 ? this.surfaceY : this.y + this.h / 2, n, { color: this.liquidColors(), speed: 3, angle: -Math.PI / 2, spread: 1.4, g: 0.2, life: 28, size: 2 }); }
     // top of the liquid column under Jamie's centre (px), or undefined
     findSurface() {
