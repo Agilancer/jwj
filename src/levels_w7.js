@@ -136,12 +136,13 @@
     m.fill(152, 7, 153, 11, '#'); kelp(151, 6, 8); // a rock to rest on
     // gem 3 (STONE LOCK): a clam rock on the sea floor. Only a statue is heavy enough to press the
     // plate beside it, and the plate opens the clam's door for good.
-    m.fill(163, 12, 168, 14, '#'); wet(m, 163, 13, 167, 14);
-    m.e(163, 14, 'gate:g:2');
+    // The door is three gates deep and the back wall three tiles thick, so a blink can't skip the plate.
+    m.fill(163, 12, 170, 14, '#'); wet(m, 163, 13, 167, 14);
+    for (let x = 163; x <= 165; x++) m.e(x, 14, 'gate:g:2');
     m.e(160, 14, 'plate:g');
-    m.set(166, 14, '3'); m.set(165, 14, '+'); m.coins(164, 11, 4);
-    m.e(172, 12, 'angler:2');
-    m.coins(169, 11, 6);
+    m.set(167, 14, '3'); m.set(166, 14, '+'); m.coins(164, 11, 6);
+    m.e(173, 12, 'angler:2');
+    m.coins(171, 11, 4);
     m.fill(177, 8, W - 1, 14, '#'); kelp(176, 6, 8);
     m.set(184, 7, '#'); m.e(190, 7, 'crab:edge'); // the bell's guard, penned in by a rock
     current(m, 187, 2, 2, 6, 3, -16); // a last updraft: strike the bell high
@@ -569,6 +570,157 @@
     J.addLevel(34, {
       name: "Titan's Spine", short: "34 TITAN'S SPINE", theme: 'ruins', music: 'abyss', tagline: "DON'T LOOK DOWN!", secrets: 4, par: 300,
       rooms: { main, vault },
+    });
+  })();
+  // ============================================================
+  // LEVEL 35 - LEVIATHAN'S LAIR (boss level: the world's exam)
+  // Idea: light the abyss lamp by lamp to reach Captain Krakenbeard.
+  // The lair theme is dark: every lamp Jamie touches lights the next stretch (its faint glow marks
+  // the landing before he lights it). Exam beats: rock stacks under a Gusty (33), a bridge
+  // block race over the sea (blocks), Ferryback across the open sea (32), the Drowned Gallery swim
+  // pocket with a current, Zapeel, Gloomgill and an Inkling (31/33), CP1, twin ropes (34), a
+  // Slingstar trench (34), CP2, heart block, fire, the captain's door.
+  // ============================================================
+  (() => {
+    const W = 176, H = 17, SEA = 15; // the sea sits two rows under the floors, so it is always in view
+    const m = new R(W, H);
+    pool(m, 0, SEA, W - 1, H - 1);
+    m.fill(0, 0, W - 1, 1, '#'); // the cave roof
+    for (const [x0, x1, y1] of [[24, 26, 3], [44, 47, 2], [70, 73, 3], [100, 103, 2], [148, 150, 3]]) m.fill(x0, 2, x1, y1, '#'); // stalactites
+
+    // ---------- the mouth: a lit lamp, the first unlit one at the edge ----------
+    m.fill(0, 13, 19, H - 1, '#');
+    m.set(2, 12, '@');
+    m.e(4, 12, 'lamp:110:on');
+    m.str(6, 10, '?'); m.lucky(8, 10, 'muffin'); m.str(10, 10, '?');
+    // secret: a faint glimmer up in the dark past the blocks is an unlit lamp by the hoard door
+    m.fill(12, 7, 17, 7, '#'); m.e(13, 6, 'lamp:90');
+    m.set(10, 9, 'o'); m.set(11, 8, 'o'); m.coins(14, 6, 2);
+    m.door(16, 6, { to: 'hoard', door: 0, secret: true, hidden: true });
+    m.e(17, 12, 'lamp');
+
+    // ---------- rock stacks over the sea, a Gusty guarding the last gap ----------
+    for (const [px, top] of [[23, 12], [29, 11], [35, 12]]) m.fill(px, top, px + 2, H - 1, '#');
+    m.e(30, 10, 'lamp');
+    m.coins(20, 10, 3, -1); m.coins(26, 9, 3, -1); m.coins(32, 9, 3, -1); m.coins(38, 9, 2);
+    m.e(44, 8, 'gusty:8:l'); // over the far ledge: it breathes in (streaks curl toward it), then blows across the last gap
+
+    // ---------- the bridge block: bonk it, climb on, race the plank over the sea ----------
+    m.fill(40, 13, 49, H - 1, '#');
+    m.e(41, 12, 'lamp');
+    m.e(49, 10, 'bridgeblock:r:9');
+    m.coins(51, 8, 7);
+    m.fill(59, 11, 61, H - 1, '#'); m.fill(62, 13, 63, H - 1, '#'); m.fill(64, 14, 65, H - 1, '#');
+    m.e(60, 10, 'lamp');
+
+    // ---------- Ferryback across the open sea (a lone coin over the route hides a 1UP block) ----------
+    m.e(66, 14, 'turtle:0');
+    m.coins(67, 14, 12);
+    m.hidden(72, 11, '1up'); m.set(72, 10, 'o');
+    m.fill(80, 14, 81, H - 1, '#'); m.fill(82, 13, 93, H - 1, '#');
+    m.e(84, 12, 'lamp');
+    // the gallery door: the wall runs from the sea floor to the roof
+    m.door(88, 12, { to: 'gallery', door: 0 });
+    m.fill(90, 2, 93, 12, '#');
+
+    // ---------- CP1, the twin altars and the sealed pit (super-secret: DRILL + STONE) ----------
+    m.fill(94, 13, 120, H - 1, '#');
+    m.door(95, 12, {});
+    m.set(97, 12, 'k');
+    m.lucky(100, 10, 'drill'); m.lucky(104, 10, 'stone');
+    m.coinCol(107, 9, 3); // the coins point down at the hard rock
+    m.e(111, 12, 'lamp');
+    // hard rock set in the floor: drill-dive through it and a hidden door waits at the bottom of the pit
+    m.e(106, 15, 'bigrock:3:3');
+    m.door(107, 15, { to: 'heart', door: 0, secret: true, hidden: true });
+    m.door(118, 12, {}); // where the Leviathan's Heart lets Jamie out
+
+    // ---------- twin ropes over the sea ----------
+    for (const [rx, ph] of [[124, 0], [132, 180]]) { m.fill(rx - 1, 2, rx + 1, 4, '#'); m.e(rx, 5, `rope:6:50:${ph}`); m.set(rx, 11, 'o'); }
+    m.set(128, 8, 'o');
+
+    // ---------- the Slingstar trench: too wide to jump, so drop in; it flings itself across at you ----------
+    m.fill(136, 13, 144, H - 1, '#');
+    m.e(138, 12, 'lamp');
+    m.fill(145, 15, 152, H - 1, '#');
+    m.e(152, 14, 'star:16');
+    m.coins(146, 14, 4);
+    m.fill(153, 13, W - 1, H - 1, '#');
+
+    // ---------- CP2, heart, fire, the captain's door ----------
+    m.set(155, 12, 'k');
+    m.e(158, 10, 'heartblock');
+    m.lucky(162, 10, 'flame'); // any shot fires a deck cannon's plunger
+    m.e(165, 12, 'lamp:110:on'); m.e(172, 12, 'lamp:110:on');
+    m.door(169, 12, { to: 'arena', door: 0 });
+    m.fill(174, 2, W - 1, 12, '#');
+    const main = m.room({});
+
+    // ---------- the Drowned Gallery: the swim pocket on the critical path ----------
+    const g = new R(56, 18);
+    g.fill(0, 0, 55, 1, '#'); g.fill(0, 16, 55, 17, '#'); g.fill(0, 0, 0, 17, '#'); g.fill(55, 0, 55, 17, '#');
+    pool(g, 1, 6, 54, 15);
+    // kelp beside each ledge: grab it at the surface and climb out
+    const kelp = (x) => g.fill(x, 3, x, 5, '|');
+    g.fill(1, 5, 3, 5, '#'); g.door(2, 4, { to: 'main', door: 1 }); kelp(4);
+    g.fill(7, 2, 46, 7, '#'); // the rock roof over the channel (rows 8-15)
+    g.e(9, 15, 'lamp');
+    g.e(16, 11, 'eel:5');
+    g.fill(22, 8, 24, 10, '#'); g.fill(22, 14, 24, 15, '#'); // the squeeze
+    current(g, 25, 12, 12, 4, 10); // a current along the floor carries Jamie past the grotto mouth
+    // the lit grotto (gem 1): an air pocket over the channel, a Gloomgill under its mouth
+    g.fill(29, 3, 34, 7, '.'); pool(g, 29, 6, 34, 7); g.fill(32, 5, 34, 5, '#'); kelp(31);
+    g.e(32, 4, 'lamp'); g.set(34, 4, '1'); g.set(33, 4, '+');
+    g.coinCol(30, 6, 2);
+    g.e(31, 10, 'angler:2');
+    g.e(41, 13, 'inkling:6');
+    g.coins(38, 9, 6);
+    // the exit shaft: an upwelling lifts Jamie to the far pocket
+    current(g, 50, 8, 3, 8, 0, -10);
+    g.coinCol(51, 9, 5);
+    g.fill(51, 5, 54, 5, '#'); kelp(50); g.door(53, 4, { to: 'main', door: 2 });
+    const gallery = g.room({ theme: 'lair', swim: true, indoor: true, music: 'underwater', bgwall: 'all' });
+
+    // ---------- bonus: the Kraken's Hoard (a dark treasure room: light it lamp by lamp) ----------
+    const h = new R(32, 16);
+    h.fill(0, 0, 31, 1, '#'); h.fill(0, 13, 31, 15, '#'); h.fill(0, 0, 0, 15, '#'); h.fill(31, 0, 31, 15, '#');
+    h.door(2, 12, { to: 'main', door: 0 });
+    h.e(5, 12, 'lamp');
+    h.e(8, 12, 'chest:coins12'); h.e(11, 12, 'chest:coins12');
+    h.fill(14, 11, 15, 12, '#'); h.fill(18, 9, 19, 12, '#'); h.fill(22, 6, 29, 6, '#');
+    h.coins(14, 10, 2); h.coins(18, 8, 2); h.coins(23, 5, 3);
+    h.e(19, 8, 'lamp');
+    h.e(25, 5, 'chest:coins10');
+    h.e(16, 7, 'pinatablock:5:1up'); // the captain's treasure sack: bonk it till it bursts
+    h.set(28, 5, '2');
+    h.coins(6, 7, 10, -2);
+    const hoard = h.room({ theme: 'lair', indoor: true, bgwall: 'all' });
+
+    // ---------- super-secret: the Leviathan's Heart (behind the hard rock; the plate needs STONE) ----------
+    // Jamie arrives on a high ledge and can only drop. A statue landing on the plate opens three gates
+    // to gem 3. The exit door is always open, so a Jamie without STONE just walks out (and may come back).
+    const hr = new R(18, 16);
+    hr.fill(0, 0, 17, 1, '#'); hr.fill(0, 13, 17, 15, '#'); hr.fill(0, 0, 0, 15, '#'); hr.fill(17, 0, 17, 15, '#');
+    hr.fill(1, 5, 4, 12, '#'); hr.door(2, 4, { to: 'main', door: 3 }); hr.e(3, 4, 'lamp:120');
+    hr.fill(10, 2, 16, 9, '#'); hr.fill(16, 10, 16, 12, '#');
+    hr.e(6, 12, 'plate:h');
+    for (let x = 10; x <= 12; x++) hr.e(x, 12, 'gate:h:3');
+    hr.set(15, 12, '3'); hr.set(14, 12, '+'); hr.coins(13, 10, 3);
+    hr.coinCol(6, 6, 4); // falling coins over the plate
+    hr.door(9, 12, { to: 'main', door: 4 });
+    const heart = hr.room({ theme: 'lair', indoor: true, bgwall: 'all' });
+
+    // ---------- Captain Krakenbeard's deck ----------
+    const tempArena = () => {
+      const t = new R(34, 16, { theme: 'lair', music: 'boss2', bossGoal: [28, 11], dark: false, liquid: 'sea' });
+      t.ground(0, 33, 12); t.door(2, 11, {}); t.str(6, 8, '----'); t.str(24, 8, '----'); t.e(17, 11, 'boss:kraken');
+      return t.room();
+    };
+    const arena = J.BOSS_ARENAS && J.BOSS_ARENAS.kraken ? Object.assign(J.BOSS_ARENAS.kraken(), { music: 'boss2' }) : tempArena();
+
+    J.addLevel(35, {
+      name: "Leviathan's Lair", short: "35 LEVIATHAN'S LAIR", theme: 'lair', music: 'abyss', tagline: 'FACE CAPTAIN KRAKENBEARD!', secrets: 4, par: 260, boss: true,
+      rooms: { main, gallery, hoard, heart, arena },
     });
   })();
 })();

@@ -1,0 +1,10 @@
+# L35 rock stacks over the sea (no reachHint: reach.js simulates this). Three rock stacks, then a Gusty over the far
+# ledge blows the last gap for a second. The bot hops stack to stack (braking with LEFT in the air, like a player),
+# then waits on the third stack, out of the Gusty's sight, until it has blown and is resting, and jumps.
+# Expect: log ends with a landing at x 43, state normal.
+# run: node tools/drive.js "level=35&x=2&y=12" .scratch/L35_stacks_gusty @tools/replays/L35_stacks_gusty.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;const gu=L.room.entities.find(e=>e.kind==='gusty');const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};const plan=[[19,24.5],[25,30.5],[31,36.5],[37,43]];let i=0,st=0,w=0,log=[];window.__log=log;const iv=setInterval(()=>{w++;if(p.state==='dead'){log.push(['dead',Math.round(p.x/16*10)/10,Math.round(p.y/16*10)/10,gu.mode]);clearInterval(iv);return}const [e,c]=plan[i]||[];if(st===0){if(i===3&&p.x>35.3*16&&!(gu.mode==='idle'&&gu.cool>70)){key('ArrowRight',0);key('ArrowLeft',1);return}if(i===3&&!(gu.mode==='idle'&&gu.cool>70)){key('ArrowLeft',0);return}key('ArrowLeft',0);if(p.onGround&&p.x+p.w>=(e+1)*16-3){key('ArrowRight',1);hop(300);st=1;w=0;log.push(['jump',e,gu.mode,gu.cool])}else key('ArrowRight',1)}else if(st===1){if(p.cx>c*16-8&&p.vx>0.6){key('ArrowRight',0);key('ArrowLeft',1)}else key('ArrowLeft',0);if(w>5&&p.onGround){i++;key('ArrowLeft',0);key('ArrowRight',0);log.push(['land',Math.round(p.x/16*10)/10,gu.mode]);if(i>=plan.length){clearInterval(iv);return}st=2;w=0}}else if(st===2){if(w>12)st=0}},16)})()
+wait:12000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {x:Math.round(p.x/16*10)/10,y:p.y/16|0,state:p.state,log:window.__log}})()

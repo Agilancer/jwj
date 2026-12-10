@@ -1,0 +1,18 @@
+# L35 arena: a fireball fires a deck cannon (the punish works with the power-up placed before the door).
+# Expect: the first cannon shows a fuse or cooldown after the shot.
+# run: node tools/drive.js "level=35&room=arena&x=4&y=11&power=flame" .scratch/L35_flame_cannon @tools/replays/L35_flame_cannon.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;window.__pl=[];const iv=setInterval(()=>{const q=JSON.stringify(p.powers)+p.state+(J.session.hearts||'');if(window.__pl[window.__pl.length-1]!==q)window.__pl.push(q);},16);return 1})()
+wait:3200
+eval:(()=>{const L=J.game.level,p=L.player;const cs=L.room.entities.filter(e=>e.kind==='krakcannon');window.__c=cs;return {n:cs.length,cs:cs.map(c=>[Math.round(c.x),Math.round(c.y),c.side]),px:Math.round(p.x),powers:p.powers,pl:window.__pl}})()
+down:ArrowRight
+wait:120
+up:ArrowRight
+down:x
+wait:100
+up:x
+wait:300
+eval:(()=>{const cs=window.__c;return cs.map(c=>({fuse:c.fuse,cool:c.cool,pressed:c.pressed}))})()
+wait:600
+shot
+eval:(()=>{const p=J.game.level.player;return {cs:window.__c.map(c=>({fuse:c.fuse,cool:c.cool,pressed:c.pressed})),pl:window.__pl,x:Math.round(p.x)}})()

@@ -1,0 +1,8 @@
+# L35 CP2 to the captain's door: bonk the flame block, hop onto it for the Flame Pepper, walk to the door, UP.
+# Expect: room arena, powers ["flame", null].
+# run: node tools/drive.js "level=35&x=156&y=12" .scratch/L35_boss_door @tools/replays/L35_boss_door.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};let st=0,w=0,log=[];window.__log=log;key('ArrowRight',1);const iv=setInterval(()=>{w++;if(st===0){if(p.cx>=162.1*16){key('ArrowRight',0);if(Math.abs(p.vx)<0.2){hop(150);st=1;w=0}}}else if(st===1){if(w>50&&p.onGround){key('ArrowLeft',1);st=2;w=0}}else if(st===2){if(p.cx<=160.6*16){key('ArrowLeft',0)}if(p.cx<=160.6*16&&Math.abs(p.vx)<0.2){key('ArrowRight',1);hop(250);st=3;w=0}}else if(st===3){if(w>14&&p.onGround){log.push(['powers',L.room.entities.filter(e=>e.kind==='item').map(e=>e.item+'@'+Math.round(e.x/16)+','+Math.round(e.y/16)).join(';'),JSON.stringify(p.powers),Math.round(p.x/16*10)/10]);key('ArrowRight',1);st=5;w=0}}else if(st===5){if(p.cx>=168.7*16){key('ArrowRight',0);st=6;w=0}}else if(st===6){if(w===25){key('ArrowUp',1);setTimeout(()=>key('ArrowUp',0),150)}if(w===120){log.push(['room',L.room.name]);clearInterval(iv)}}},16)})()
+wait:6000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {room:L.room.name,x:Math.round(p.x/16*10)/10,powers:p.powers,log:window.__log}})()

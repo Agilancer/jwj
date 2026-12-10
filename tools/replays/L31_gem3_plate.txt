@@ -8,7 +8,7 @@ eval:(()=>{const L=J.game.level,p=L.player,pl=L.room.entities.find(e=>e.isLock&&
 wait:2500
 eval:(()=>{const L=J.game.level,p=L.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,locks:L.room.entities.filter(e=>e.isLock).map(e=>[e.need,e.done?1:0])}})()
 down:ArrowRight
-wait:1200
+wait:2000
 up:ArrowRight
 wait:300
 shot
