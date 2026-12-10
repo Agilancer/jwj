@@ -80,7 +80,7 @@
   // level (or a restart from the menu) clears it.
   const bossCheckpoint = (b, kind, phase, done = false) => {
     const L = b.level;
-    L.checkpoint = { room: L.room.name, x: 4 * TS + 8, y: b.ckY, boss: kind, phase, done };
+    L.checkpoint = { room: L.room.name, x: 4 * TS + 8, y: b.ckY, fight: true, boss: kind, phase, done };
   };
   const bossResume = (level, kind) => { const c = level.checkpoint; return c && c.boss === kind ? c : null; };
   // text hints are shown once, and only after Jamie has missed the opening twice
@@ -354,7 +354,8 @@
     startIntro() {
       super.startIntro();
       if (!this.resume) bossCheckpoint(this, 'zorb', 1);
-      if (this.phase === 3) { this.setMode('trans2'); this.mt = 200; return; } // stands straight up out of the wreck
+      // a phase-3 retry: he is already standing in the wreck (no roar) and walks 38 frames later
+      if (this.phase === 3) { this.setMode('trans2'); this.mt = 252; this.wy = this.standY(); for (const f of this.feet) f.x = this.wx + f.rx; return; }
       this.sx = this.mid; this.sy = -70;
     }
     act() {
@@ -366,11 +367,12 @@
       const hoverY = 80 + Math.sin(this.t * 0.05) * 3;
       switch (this.mode) {
         case 'intro': {
-          const quick = !!this.resume, k = Math.min(1, this.mt / (quick ? 50 : 90));
+          // a retry warps straight in (no roar) and is hovering 32 frames later; first attack ~30 after
+          const quick = this.retry, k = Math.min(1, this.mt / (quick ? 30 : 90));
           this.sy = J.lerp(-70, 80, J.ease.outBack(k)); this.sx = this.mid;
           if (this.mt === 1) sfx('warp');
-          if (this.mt === 80) { sfx('roar2'); sfx('laugh'); L.shake(4, 30); }
-          if (this.mt > (quick ? 70 : 150)) { if (this.phase === 2) this.launchOrbiters(); this.setMode('hover'); if (quick) this.mt = -40; }
+          if (this.mt === 80 && !quick) { sfx('roar2'); sfx('laugh'); L.shake(4, 30); }
+          if (this.mt > (quick ? 32 : 150)) { if (this.phase === 2) this.launchOrbiters(); this.setMode('hover'); if (quick) this.mt = (this.phase === 2 ? 46 : 64) - 30; }
           break;
         }
         case 'hover':
@@ -832,7 +834,7 @@
         let px = a.x0, py = a.y0;
         for (let k = 1; k <= 7; k++) { const nx = J.lerp(a.x0, tx, k / 7) + (k < 7 ? (rnd() - 0.5) * 16 : 0), ny = J.lerp(a.y0, ty, k / 7) + (k < 7 ? (rnd() - 0.5) * 10 : 0); line(ctx, px - cx, py - cy, nx - cx, ny - cy, 1); px = nx; py = ny; }
       }
-      if (this.flashScreen > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (this.flashScreen / 14).toFixed(2) + ')'; ctx.fillRect(0, 0, J.view.w, J.view.h); }
+      if (this.flashScreen > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (Math.min(1, this.flashScreen / 14) * J.flashK()).toFixed(2) + ')'; ctx.fillRect(0, 0, J.view.w, J.view.h); }
     }
     drawEyes(ctx, X, Y, look, o = {}) {
       // X, Y = brain anchor (bottom centre) on screen; sockets at (+-8, -12)
@@ -1513,15 +1515,15 @@
       if (!this.front && this.mode !== 'lungeTell') this.dir = p.cx < this.hx ? -1 : 1;
       switch (this.mode) {
         case 'intro': {
-          // a retry (phase checkpoint) gets the short version
-          const quick = !!this.resume, k = Math.min(1, this.mt / (quick ? 50 : 100));
+          // a retry gets the short version: no name card, no roar; he is up 32 frames after the
+          // respawn and the first attack comes ~30 frames later
+          const quick = this.retry, k = Math.min(1, this.mt / (quick ? 30 : 100));
           this.hy = J.lerp(D + 140, this.backY(), J.ease.outBack(k));
           if (this.mt === 1) sfx('splash');
-          if (this.mt % 5 === 0 && this.mt < (quick ? 50 : 110)) splash(L, this.hx + J.rr(-50, 50), 168, 4);
-          if (this.mt === (quick ? 40 : 70)) { sfx('roar'); L.shake(5, 40); this.roar = 40; }
+          if (this.mt % 5 === 0 && this.mt < (quick ? 30 : 110)) splash(L, this.hx + J.rr(-50, 50), 168, 4);
+          if (this.mt === 70 && !quick) { sfx('roar'); L.shake(5, 40); this.roar = 40; }
           if (!quick && this.mt === 130) sfx('laugh');
-          // after a retry, hold the first attack until the name card has gone
-          if (this.mt > (quick ? 70 : 160)) { this.setMode('idle'); if (quick) this.mt = -50; }
+          if (this.mt > (quick ? 32 : 160)) { this.setMode('idle'); if (quick) this.mt = [0, 50, 40, 32][this.phase] - 30; }
           break;
         }
         case 'idle':
@@ -1985,7 +1987,7 @@
         if (k < 0.75 || t % 6 < 3) { ctx.fillStyle = '#ff4a52'; ellRing(ctx, X, Y, r, r); ctx.fillRect(X - r - 3, Y, 5, 1); ctx.fillRect(X + r - 1, Y, 5, 1); ctx.fillRect(X, Y - r - 3, 1, 5); ctx.fillRect(X, Y + r - 1, 1, 5); }
         ctx.globalAlpha = 0.25 + 0.35 * k; ctx.fillStyle = '#140c1c'; ellFill(ctx, X, D - cy, 6 + Math.round(6 * k), 2); ctx.globalAlpha = 1;
       }
-      if (this.bolt > 6) { ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1; }
+      if (this.bolt > 6) { ctx.globalAlpha = 0.18 * J.flashK(); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1; }
     }
   }
   J.registerBoss('kraken', Kraken);

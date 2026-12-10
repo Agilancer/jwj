@@ -68,10 +68,25 @@
     setMode(m) { this.mode = m; this.mt = 0; }
     facePlayer() { this.dir = this.p.cx < this.cx ? -1 : 1; }
     fall() { this.vy = Math.min(this.vy + 0.35, 7); J.phys.moveY(this, this.level.room, this.level); }
+    // A retry (the 2nd and later attempts in one level visit) respawns Jamie by the arena door: the
+    // level checkpoint the fight left in this room (fight: true) marks it. A retry gets no name
+    // card and no roar, and the boss is active within 40 frames of the respawn: the wait ends at
+    // once and every intro checks this.retry to cut itself short. Read before the first startIntro.
+    get retry() {
+      if (this._retry === undefined) { const c = this.level.checkpoint, r = this.room || this.level.room; this._retry = !!(c && c.fight && r && c.room === r.name); }
+      return this._retry;
+    }
+    // the checkpoint a fight sets when it begins (and at each phase): by the arena door
+    arenaCheckpoint(extra) {
+      const L = this.level, room = this.room || L.room, d = room.doors && room.doors[0];
+      const at = d ? { x: d.x * TS + 8 + 22, y: (d.y + 1) * TS } : { x: TS * 3 + 8, y: this.y + this.h };
+      L.checkpoint = Object.assign({ room: room.name, x: at.x, y: at.y, fight: true }, extra || {});
+      return L.checkpoint;
+    }
     startIntro() {
       const L = this.level;
       L.boss = this; L.bossMode = true;
-      if (!this.cardAt) L.bossCard = { name: this.name, sub: this.sub, t: 0 };
+      if (!this.cardAt && !this.retry) L.bossCard = { name: this.name, sub: this.sub, t: 0 };
       if (!this.fx) { this.fx = new BossFx(L, this); L.add(this.fx); }
       J.audio.playSong('boss');
       this.setMode('intro');
@@ -79,6 +94,7 @@
     // the name card slams in on the boss's roar (subclasses set cardAt)
     showCard() {
       const L = this.level;
+      if (this.retry) return;
       L.bossCard = { name: this.name, sub: this.sub, t: 8 };
       if (this.fx) this.fx.flash('#ffffff', 0.35);
     }
@@ -91,7 +107,12 @@
       const L = this.level;
       if (L.bossCard) { L.bossCard.t++; if (L.bossCard.t > 150) L.bossCard = null; }
       this.cinematic = this.mode === 'intro' || this.mode === 'dead';
-      if (this.mode === 'wait') { this.fall(); if (this.p.cx > this.level.room.pxW * 0.12 || this.t > 40) this.startIntro(); return; }
+      if (this.mode === 'wait') {
+        this.fall();
+        if (this.retry && this.level.checkpoint.beaten) { this.dead = true; this.spawnGoal(); return; } // beaten already, Jamie died before the bell
+        if (this.retry || this.p.cx > this.level.room.pxW * 0.12 || this.t > 40) this.startIntro();
+        return;
+      }
       if (this.mode === 'intro' && this.cardAt && this.mt === this.cardAt && L.boss === this) this.showCard();
       if (this.mode === 'dead') { this.updateDeath(); return; }
       this.act();
@@ -243,6 +264,7 @@
       this.spawnGoal();
       this.dead = true;
       L.bossMode = false; L.boss = null;
+      const c = L.checkpoint; if (c && c.fight && c.room === L.room.name) c.beaten = true;
       J.audio.playSong(this.level.def.music);
     }
     spawnGoal() {
@@ -618,6 +640,8 @@
       this.debris = ['bdeb_shell1', 'bdeb_shell2', 'bdeb_shell3', 'bdeb_leg', 'bdeb_gem'];
     }
     get rage() { return this.maxHp - this.hp; } // 0..2
+    // the first attempt sets the arena checkpoint; a retry skips the roar and walks 30 frames later
+    startIntro() { super.startIntro(); if (this.retry) this.mt = 100; else this.arenaCheckpoint(); }
     update() {
       super.update();
       if (this.mode === 'wait') this.pickFrame();
@@ -667,10 +691,12 @@
             if (this.mt === 2) { const h = this.markPos(this.frame, 'horn'); if (h) this.glint(h.x, h.y); }
             break;
           }
-          if (this.mt === KING_HOP) { this.vy = -7.2; this.vx = J.clamp((p.cx - this.cx) / 48, -2.8, 2.8); this.onGround = false; J.audio.play('jump2'); L.dust(this.x + 8, this.y + this.h, 4, -1); L.dust(this.x + this.w - 8, this.y + this.h, 4, 1); }
+          // he drops through the one-way ledges: a hop that ended on a ledge lost its floor waves and
+          // turned the next charge into a fall onto Jamie's jump
+          if (this.mt === KING_HOP) { this.vy = -7.2; this.vx = J.clamp((p.cx - this.cx) / 48, -2.8, 2.8); this.onGround = false; this.dropThrough = true; J.audio.play('jump2'); L.dust(this.x + 8, this.y + this.h, 4, -1); L.dust(this.x + this.w - 8, this.y + this.h, 4, 1); }
           J.phys.moveX(this, L.room, L); this.fall();
           if (this.onGround && this.mt > KING_HOP + 6) {
-            this.vx = 0; L.shake(7, 22); J.audio.play('pound'); L.hitstop(4);
+            this.vx = 0; this.dropThrough = false; L.shake(7, 22); J.audio.play('pound'); L.hitstop(4);
             L.dust(this.x, this.y + this.h, 8, -1); L.dust(this.x + this.w, this.y + this.h, 8, 1);
             L.particles.add({ type: 'ring', x: this.cx, y: this.y + this.h, r0: 8, r1: 50, life: 14, color: '#fff6e0' });
             this.waves = 8; this.crown.hop(4);
@@ -861,6 +887,8 @@
       return super.hitByPower(kind, dmg, src);
     }
     update() { super.update(); if (this.mode === 'wait') this.pickFrame(); }
+    // the first attempt sets the arena checkpoint; a retry skips the roar and walks 28 frames later
+    startIntro() { super.startIntro(); if (this.retry) this.mt = 112; else this.arenaCheckpoint(); }
     immuneTo(kind) { return kind === 'fire'; } // he is made of the stuff: fireballs only feed his glow
     deflect(kind, immune) {
       super.deflect(kind, immune);

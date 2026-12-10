@@ -80,7 +80,7 @@
     saveCheckpoint(phase) {
       const L = this.level, room = this.room || L.room, d = room.doors && room.doors[0];
       const at = d ? { x: d.x * TS + 8 + 22, y: (d.y + 1) * TS } : room.start ? { x: room.start.x, y: room.start.y } : { x: TS * 3 + 8, y: this.y + this.h };
-      L.checkpoint = { room: room.name, x: at.x, y: at.y, boss: { kind: this.bossKind, phase } };
+      L.checkpoint = { room: room.name, x: at.x, y: at.y, fight: true, boss: { kind: this.bossKind, phase } };
     }
     startIntro() {
       const L = this.level, cp = L.checkpoint && L.checkpoint.boss && L.checkpoint.boss.kind === this.bossKind ? L.checkpoint.boss : null;
@@ -89,9 +89,11 @@
       // the arena's song (e.g. 'boss2') carries on through the intro card instead of switching to 'boss'
       const s = L.room.def.music; if (s && s !== 'boss' && J.audio.SONGS && J.audio.SONGS[s]) J.audio.playSong(s);
       if (cp && cp.phase) {
+        // a retry: no name card, no roar; resume() starts the act loop so the first attack comes
+        // about 40 frames after the respawn
         L.bossCard = null;
         this.hp = cp.phase === 3 ? 2 : cp.phase === 2 ? 4 : 6; this.shown = cp.phase; this.seq = 0;
-        this.flash = 16; J.audio.play('roar'); L.shake(4, 16);
+        this.flash = 16;
         this.resume(cp.phase);
       } else this.saveCheckpoint(1);
     }
@@ -243,7 +245,7 @@
     powerDmg(kind, dmg) { return kind === 'fire' ? 2 : super.powerDmg(kind, dmg); }
     resume(ph) {
       if (ph === 3) this.rooted = false;
-      this.hy = this.gy - 60; this.setMode('idle'); this.mt = -50;
+      this.hy = this.gy - 60; this.setMode('idle'); this.mt = (ph === 1 ? 46 : 40) - 40;
     }
     fall() {}
     rest() { return [this.bx + this.dir * 20 + Math.sin(this.t * 0.031) * 7, this.gy - (this.rooted ? 86 : 94) + Math.sin(this.t * 0.057) * 4]; }
@@ -740,7 +742,7 @@
     resume(ph) {
       this.setUpStage(); this.alpha = 1; this.fy = this.floorY - 104;
       if (ph === 3) { const L = this.level; L.room.dark = true; this.spots = [L.add(new PhSpot(L, this.p, this.floorY)), L.add(new PhSpot(L, this, this.floorY))]; }
-      this.setMode('float'); this.mt = -50;
+      this.setMode('float'); this.mt = (ph === 1 ? 40 : ph === 2 ? 36 : 30) - 40;
     }
     get canKO() { return this.mode === 'chandelier' && !this.gone; }
     get exposed() { return this.mode === 'bow' || this.mode === 'stunned' || this.mode === 'hurt' || this.mode === 'dead'; }
@@ -1448,7 +1450,7 @@
         const W = this.level.room.pxW;
         this.ballGone = true; this.rope.ext = 1; this.riding = 'uni'; this.wheel = 'ride'; this.ux = W / 2 + 40; this.form = 'mount';
       }
-      this.tada = 40; this.setMode('roll'); this.mt = -60; this.mount(); this.pose(); this.sync();
+      this.tada = 40; this.setMode('roll'); this.mt = (ph === 1 ? 70 : ph === 2 ? 50 : 40) - 40; this.mount(); this.pose(); this.sync();
     }
     // a Bomb Bag blast knocks him off whatever he rides, just like his own bombs (no damage by itself)
     hitByPower(kind, dmg, src) {
