@@ -2361,6 +2361,7 @@
   };
 
   // ======================= DEBUG =======================
+  TS._vigs = VIGS;
   TS.list = () => VIGS.map((v, i) => i + ': ' + v.name + (v.logo ? ' [logo]' : '') + (v.calm ? ' [calm]' : '') + ' - ' + v.desc);
   TS.info = () => ({ i: S.i, name: S.v && S.v.name, t: S.t, mode: D.mode, count: D.count, actors: LIST.length, particles: W.particles.list.length });
   // advance the title n frames right now (update + draw), for screenshots at exact moments
