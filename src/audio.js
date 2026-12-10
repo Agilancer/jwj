@@ -113,6 +113,8 @@
     jump: (t) => { osc('p25', t, 0.16, 300, 720, 0.16); },
     jump2: (t) => { osc('p25', t, 0.16, 420, 980, 0.14); noise(t, 0.12, 0.12, 3000, null, 'highpass'); },
     land: (t) => { noise(t, 0.05, 0.1, 700, null, 'lowpass'); },
+    click: (t) => { osc('p25', t, 0.025, 1800, 0, 0.1); noise(t, 0.02, 0.12, 4000, null, 'highpass'); },
+    chain: (t) => { for (let i = 0; i < 4; i++) { noise(t + i * 0.05, 0.04, 0.14, 2600 + i * 300, null, 'bandpass'); osc('tri', t + i * 0.05, 0.03, 900 + (i % 2) * 260, 0, 0.06); } },
     coin: (t) => { osc('p50', t, 0.06, freq('B5'), 0, 0.12); osc('p50', t + 0.06, 0.22, freq('E6'), 0, 0.12); },
     stomp: (t) => { osc('p50', t, 0.12, 520, 90, 0.2); noise(t, 0.08, 0.2, 1200); },
     kick: (t) => { osc('tri', t, 0.12, 300, 60, 0.35); noise(t, 0.06, 0.2, 2000); },
