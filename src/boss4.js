@@ -39,6 +39,26 @@
   function polyLine(ctx, pts, close, w = 1) { for (let i = 0; i + 1 < pts.length; i++) pxLine(ctx, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w); if (close) pxLine(ctx, pts[pts.length - 1][0], pts[pts.length - 1][1], pts[0][0], pts[0][1], w); }
   // a soft-looking orb built from hard discs
   function orb(ctx, x, y, r, cols) { for (let i = 0; i < cols.length; i++) { const rr = Math.round(r * (1 - i / cols.length)); if (rr < 1 && i) break; ctx.fillStyle = cols[i]; J.pxDisc(ctx, x, y, Math.max(1, rr)); } }
+  // flat pixel ellipse outline (floor rings under telegraphs); runs are filled so the rim never breaks
+  function pxEllipse(ctx, x, y, rx, ry) {
+    x = Math.round(x); y = Math.round(y); rx = Math.max(1, Math.round(rx));
+    let prev = -1;
+    for (let dy = -ry; dy <= 0; dy++) {
+      const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / ((ry + 0.5) * (ry + 0.5)))));
+      for (const yy of dy === 0 ? [y] : [y + dy, y - dy]) {
+        if (prev < 0) ctx.fillRect(x - w, yy, 2 * w + 1, 1);
+        else if (w > prev) { ctx.fillRect(x - w, yy, w - prev, 1); ctx.fillRect(x + prev + 1, yy, w - prev, 1); }
+        else { ctx.fillRect(x - w, yy, 1, 1); ctx.fillRect(x + w, yy, 1, 1); }
+      }
+      prev = w;
+    }
+  }
+  // additive translucent column (telegraph light), drawn in whole-pixel rects
+  function glowCol(ctx, x, y0, y1, w, color, a) {
+    if (a <= 0 || y1 <= y0) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x - w / 2), Math.round(y0), Math.round(w), Math.round(y1 - y0)); ctx.restore();
+  }
   // tongue of dark flame: stacked jittering rects (pixel fire)
   function flame(ctx, x, y, w, h, t, seed, cols) {
     for (let i = 0; i < cols.length; i++) {
@@ -123,7 +143,7 @@
         for (let i = 0; i < CAPE_N; i++) {
           const a = c[Math.max(0, i - 1)], b = c[Math.min(CAPE_N - 1, i + 1)];
           let dx = b.x - a.x, dy = b.y - a.y; const dd = Math.hypot(dx, dy) || 1; dx /= dd; dy /= dd;
-          const hw = CAPE_W[i] / 2, px = c[i].x - cx, py = c[i].y - cy;
+          const hw = (CAPE_W[i] / 2) * (0.5 + 0.5 * Math.abs(dy)), px = c[i].x - cx, py = c[i].y - cy; // seen edge-on when it streams sideways
           Lp.push([px - dy * hw, py + dx * hw]); Rp.push([px + dy * hw, py - dx * hw]);
         }
         const l = Lp[CAPE_N - 1], r = Rp[CAPE_N - 1], a = c[CAPE_N - 2], b = c[CAPE_N - 1];
@@ -198,17 +218,23 @@
   }
   J.VelRig = Rig;
 
-  // Animated Velscour for the title screen, the world map and the ending: (x, y) is the hem (his feet), t in frames.
-  let cameo = null, cameoT = -1;
-  J.velscourCameo = (ctx, x, y, t, scale = 1) => {
+  // Animated Velscour for the title screen, the world map and the ending.
+  // (x, y) = the hem (his feet), t = a frame counter, scale = whole-number zoom is best.
+  // Optional o: { flip: true } faces him left, { wings: true } shows his wings, { pose: 'laugh' | 'cast' | 'raise' | 'kneel' | ... }.
+  const cameos = {};
+  J.velscourCameo = (ctx, x, y, t, scale = 1, o = {}) => {
     if (!A.defs.vel_body) return;
-    if (!cameo) cameo = new Rig();
-    const steps = cameoT < 0 || t < cameoT ? 40 : Math.min(4, Math.round(t - cameoT)) || 0;
-    for (let i = 0; i < steps; i++) cameo.step(0, 0, 1);
-    cameoT = t;
+    const d = o.flip ? -1 : 1, key = d + (o.wings ? 'w' : '');
+    let c = cameos[key];
+    if (!c) { c = cameos[key] = { rig: new Rig(), t: -1 }; }
+    const R = c.rig;
+    R.set(POSES[o.pose] ? o.pose : 'idle'); R.wingT = o.wings ? 1 : 0; R.flapSpeed = 0.1;
+    const steps = c.t < 0 || t < c.t ? 60 : Math.min(4, Math.round(t - c.t));
+    for (let i = 0; i < steps; i++) R.step(0, 0, d);
+    c.t = t;
     const bob = Math.round(Math.sin(t * 0.045) * 3);
     ctx.save(); ctx.translate(Math.round(x), Math.round(y) + bob * scale); if (scale !== 1) ctx.scale(scale, scale);
-    cameo.draw(ctx, 0, 0, 1, {});
+    R.draw(ctx, 0, 0, d, {});
     ctx.restore();
   };
 
@@ -301,14 +327,22 @@
     draw(ctx, cx, cy) {
       const X = Math.round(this.cx - cx), Y = Math.round(this.fy - cy), hw = this.w >> 1;
       if (this.t < this.warn) {
-        const k = this.t / this.warn, on = this.t % (k > 0.7 ? 4 : 8) < (k > 0.7 ? 2 : 5);
-        // sigil: a glowing rune bar + rising guide marks, brighter as the eruption nears
-        ctx.fillStyle = C.o; ctx.fillRect(X - hw - 1, Y - 3, this.w + 2, 4);
-        ctx.fillStyle = on ? '#ff5ad8' : C.sh2; ctx.fillRect(X - hw, Y - 2, this.w, 2);
-        ctx.fillStyle = on ? '#ffffff' : C.sh3; ctx.fillRect(X - 1, Y - 4, 2, 4); ctx.fillRect(X - hw, Y - 4, 2, 2); ctx.fillRect(X + hw - 2, Y - 4, 2, 2);
-        ctx.fillStyle = k > 0.7 && on ? '#ff5ad8' : C.sh2;
-        const gh = Math.round(this.h * k);
-        for (let y = 8; y < gh; y += 8) { ctx.fillRect(X - hw, Y - y - 2, 1, 3); ctx.fillRect(X + hw - 1, Y - y - 2, 1, 3); }
+        const k = this.t / this.warn, fast = k > 0.7, on = this.t % (fast ? 4 : 8) < (fast ? 2 : 5);
+        // a faint column of violet light shows the whole volume that will burn
+        const gh = Math.round(this.h * Math.min(1, 0.25 + k));
+        glowCol(ctx, X, Y - gh, Y, this.w - 2, '#8a2ad0', (0.1 + 0.16 * k) * (on ? 1 : 0.65));
+        glowCol(ctx, X, Y - gh, Y, 2, '#ff5ad8', 0.22 * k);
+        ctx.fillStyle = fast && on ? '#ff5ad8' : C.sh3;
+        for (let y = 10 - (this.t % 10); y < gh; y += 10) { ctx.fillRect(X - hw, Y - y - 2, 1, 3); ctx.fillRect(X + hw - 1, Y - y - 2, 1, 3); }
+        // the sigil: a ring on the floor with a horned rune rising out of it
+        const rx = hw + 3 + (fast ? 0 : Math.round((1 - k) * 4));
+        ctx.fillStyle = C.o; pxEllipse(ctx, X, Y - 3, rx + 1, 3);
+        ctx.fillStyle = on ? '#ff5ad8' : C.sh2; pxEllipse(ctx, X, Y - 3, rx, 2);
+        ctx.fillStyle = on ? '#ffffff' : C.sh3; ctx.fillRect(X - rx + 2, Y - 3, 2, 1); ctx.fillRect(X + rx - 3, Y - 3, 2, 1);
+        const ry = Y - 10 - Math.round(k * 5);
+        ctx.fillStyle = C.o; ctx.fillRect(X - 4, ry - 1, 9, 6);
+        ctx.fillStyle = on ? '#ffffff' : C.sh4; // the horned crown of the Dominion
+        ctx.fillRect(X - 3, ry, 1, 2); ctx.fillRect(X + 3, ry, 1, 2); ctx.fillRect(X, ry, 1, 1); ctx.fillRect(X - 3, ry + 2, 7, 1); ctx.fillRect(X - 2, ry + 3, 5, 1); ctx.fillRect(X, ry + 4, 1, 1);
         return;
       }
       const k = this.t - this.warn, grow = Math.min(1, k / 5), fade = Math.max(0, Math.min(1, (this.live - k) / 6));
@@ -343,11 +377,13 @@
     draw(ctx, cx, cy) {
       const gx = Math.round(this.gx - cx), gy = Math.round(this.gy - cy);
       const k = Math.min(1, this.t / this.warn), on = this.t % (k > 0.6 ? 4 : 8) < (k > 0.6 ? 2 : 5);
-      // target reticle closing in on the impact point
-      const r = Math.round(14 - 8 * k);
-      ctx.fillStyle = on ? '#ffd860' : '#ff5a2a';
-      ctx.fillRect(gx - r - 3, gy - 2, 4, 2); ctx.fillRect(gx + r, gy - 2, 4, 2); ctx.fillRect(gx - 1, gy - 3, 2, 3);
-      ctx.fillRect(gx - r - 3, gy - 5, 2, 3); ctx.fillRect(gx + r + 2, gy - 5, 2, 3);
+      // target ring closing in on the impact point, and the slanted path the rock will take
+      const r = Math.round(18 - 8 * k);
+      if (this.t < this.warn - 44 || this.cy < this.gy - 70) for (let i = 1; i < 9; i++) { const yy = gy - 8 - i * 12; ctx.fillStyle = on ? '#ffd860' : '#ff7a1e'; if (i * 12 < 30 + 90 * k) ctx.fillRect(Math.round(gx + (i * 12 + 8) * 0.18) - 1, yy, 2, 4); }
+      glowCol(ctx, gx, gy - 24, gy, 2 * r, '#ff7a1e', 0.08 + 0.14 * k);
+      ctx.fillStyle = C.o; pxEllipse(ctx, gx, gy - 2, r + 1, 3);
+      ctx.fillStyle = on ? '#ffd860' : '#ff5a2a'; pxEllipse(ctx, gx, gy - 2, r, 2);
+      ctx.fillStyle = on ? '#ffffff' : '#ffd860'; ctx.fillRect(gx - 3, gy - 2, 7, 1); ctx.fillRect(gx, gy - 5, 1, 5);
       if (this.t < this.warn - 44) return;
       const X = Math.round(this.cx - cx), Y = Math.round(this.cy - cy);
       flame(ctx, X + 3, Y + 2, 14, 30, this.t * 2, 2, ['#ff5a2a', '#ffb040', '#ffe27a']);
@@ -437,6 +473,22 @@
     update() { this.t++; if (this.t % 9 === 0) this.level.particles.add({ x: J.pick(this.xs) + J.rr(-10, 30), y: this.level.cam.y + J.rr(0, J.view.h * 0.7), vy: 0.25, vx: 0.1, life: 90, color: '#fff6c0', size: 1, fade: true }); }
     draw(ctx, cx) { shafts(ctx, this.xs, cx, 0.1 + 0.02 * Math.sin(this.t * 0.03), this.t); }
   }
+  // stage title, shown high on the screen so it never hides the transformation itself
+  class Caption extends J.Ent {
+    constructor(L, name, sub) { super(L, 0, 0, 1, 1); this.layer = 'front'; this.alwaysAwake = true; this.name = name; this.sub = sub; this.img = null; }
+    update() { this.t++; if (this.t > 180) this.dead = true; }
+    draw(ctx) {
+      const F = J.font, t = this.t, vw = J.view.w, y = 30;
+      if (!this.img) { const w = F.width(this.name, 2); this.img = J.makeCanvas(w + 8, 2 * F.GH + 10); F.gradient(this.img.ctx, this.name, 4, 4, 2, ['#ffffff', '#ffb0f0', '#c05aff'], '#2a1631', 2); }
+      const a = Math.max(0, Math.min(1, t / 10, (180 - t) / 24)); if (!a) return;
+      const bw = Math.round(vw * Math.min(1, t / 16)), bx = Math.round((vw - bw) / 2);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(18,6,26,0.78)'; ctx.fillRect(bx, y - 5, bw, 33);
+      ctx.fillStyle = '#c05aff'; ctx.fillRect(bx, y - 5, bw, 1); ctx.fillRect(bx, y + 27, bw, 1);
+      if (t > 8) { ctx.drawImage(this.img, Math.round(vw / 2 - this.img.width / 2), y - 4); F.draw(ctx, this.sub, vw / 2, y + 18, { align: 'center', color: '#ffd27a', outline: '#2a1631' }); }
+      ctx.globalAlpha = 1;
+    }
+  }
   function shafts(ctx, xs, cx, alpha, t) {
     const vh = J.view.h;
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff2b0';
@@ -472,8 +524,9 @@
       if (this.hp <= 0) { this.set('daze'); snd('roar'); L.popScore(this.cx, this.y - 6, 2000, '#ffe27a'); this.boss.handDazed(); }
       return true;
     }
-    hit(kind) { if (kind === 'stomp' || kind === 'pound') return 'block'; return this.damage(1) ? 'hit' : 'block'; }
-    hitByPower(kind, dmg) { return this.damage(1); }
+    // abilities bite only while the hand lies stunned on the floor, the same window as the stomp
+    hitByPower() { if (this.state !== 'rest' && this.state !== 'tired') return false; return this.damage(1); }
+    hit(kind) { if (kind === 'stomp') return 'block'; if (this.hitByPower(kind, 1)) return 'hit'; snd('bump'); return 'block'; }
     update() {
       this.t++; this.st++;
       if (this.flash > 0) this.flash--; if (this.iframes > 0) this.iframes--;
@@ -567,10 +620,16 @@
         ctx.fillRect(X - w, fyS - 2, w * 2, 2); ctx.fillRect(X - w + 3, fyS - 3, w * 2 - 6, 1);
         if (lock) jx = this.st % 4 < 2 ? 1 : -1;
       }
-      if (this.state === 'sweepGo' && this.st > 30) {
-        jx = this.st % 4 < 2 ? 1 : -1;
-        ctx.fillStyle = this.st % 8 < 4 ? '#ff5a2a' : '#ffd860'; // chevrons along the floor show the rake
-        for (let i = 1; i < 6; i++) { const ax = X - this.side * (26 + i * 22); for (let k = 0; k < 4; k++) ctx.fillRect(ax + this.side * k, fyS - 5 - k + 3, 1, 1), ctx.fillRect(ax + this.side * k, fyS - 5 + k + 3 - 6 + 3, 1, 1); }
+      if (this.state === 'sweepGo' && this.st > 20) {
+        if (this.st > 30) jx = this.st % 4 < 2 ? 1 : -1;
+        // marching chevrons along the whole rake path, from the fist to where it stops
+        const dv = -this.side, end = Math.round((this.side < 0 ? this.level.room.pxW * 0.76 : this.level.room.pxW * 0.24) - cx), len = Math.abs(end - X), on = this.st % 8 < 4;
+        ctx.fillStyle = on ? '#ff5a2a' : '#ffd860'; ctx.fillRect(Math.min(X, end), fyS - 1, len, 1);
+        for (let d = 28 + ((this.st * 2) % 18); d < len; d += 18) {
+          const ax = X + dv * d, ay = fyS - 10;
+          ctx.fillStyle = C.o; for (let k = 0; k < 4; k++) { ctx.fillRect(ax + dv * k - 1, ay + k - 1, 4, 3); ctx.fillRect(ax + dv * k - 1, ay + 6 - k - 1, 4, 3); }
+          ctx.fillStyle = on ? '#ffd860' : '#ff7a1e'; for (let k = 0; k < 4; k++) { ctx.fillRect(ax + dv * k, ay + k, 2, 1); ctx.fillRect(ax + dv * k, ay + 6 - k, 2, 1); }
+        }
       }
       // wrist fire
       if (this.spr !== 'dem_flat' && this.state !== 'dying') flame(ctx, X, Y - (this.spr === 'dem_claw' ? 40 : 30), 18, 16, this.t * 2, this.side + 2, [C.sh1, C.sh2, C.sh3]);
@@ -609,12 +668,25 @@
       this.alpha = 1; this.ghost = false; this.harm = false; this.intangible = true;
       this.throneSink = 0; this.demonRise = 1; this.screenFlash = 0; this.light = 70;
       this.trail = []; this.winHits = 0; this.drop = 0; this.jaw = 0; this.jawT = 0; this.eye = 'normal'; this.gemHits = 0;
-      this.headX = 0; this.headY = 0; this.slashT = 0; this.beam = null;
+      this.headX = 0; this.headY = 0; this.slashT = 0; this.beam = null; this.crackK = 0;
     }
     get mid() { return this.level.room.pxW / 2; }
     get rage() { return this.stage === 1 ? this.hp <= 20 : this.stage === 2 ? this.hp <= 12 : this.round > 0; }
     get hem() { return this.y + this.h; }
-    glide(tx, th, k = 0.08) { this.x += (tx - this.cx) * k; this.y += (th - this.hem) * k; }
+    // eased flight, capped so long swoops stay readable (and the cape does not turn into a flag)
+    glide(tx, th, k = 0.08) { this.x += J.clamp((tx - this.cx) * k, -6.5, 6.5); this.y += J.clamp((th - this.hem) * k, -6.5, 6.5); }
+    setMode(m) { super.setMode(m); if (m !== 'diveGo' && this.trail) this.trail.length = 0; }
+    // camera: when the arena is wider than the view, frame Jamie and the boss together
+    // (Jamie always keeps a margin from the screen edge, so the lockX clamp in player.js never bites)
+    frame() {
+      const L = this.level, p = this.p, vw = J.view.w, W = L.room.pxW;
+      if (this.mode === 'wait' || W <= vw + 2) { L.lockX = undefined; return; }
+      let fx = this.stage === 3 || this.mode === 'dead' ? this.mid : this.cx;
+      const raker = this.stage === 3 && this.hands && this.mode !== 'dead' && this.hands.find((h) => h.state === 'sweepGo' || h.state === 'sweep');
+      if (raker) fx = raker.cx; // a rake starts at the wall: keep that wall in view
+      const m = Math.min(64, vw * 0.2);
+      L.lockX = J.clamp(J.clamp((p.cx + fx) / 2 - vw / 2, p.cx - vw + m, p.cx - m), 0, W - vw);
+    }
     place(tx, th) { this.x = tx - this.w / 2; this.y = th - this.h; }
     demonUp() { return (1 - J.ease.outQuad(J.clamp(1 - this.demonRise, 0, 1))) * 170; }
     startIntro() {
@@ -634,8 +706,9 @@
         this.t++; this.mt++; this.intangible = true;
         if (this.p.cx > L.room.pxW * 0.12 || this.t > 40) this.startIntro();
       } else super.update();
+      if (this.dead) L.lockX = undefined; else this.frame();
       if (this.stage < 3 && this.mode !== 'dead') {
-        const wind = J.clamp(-(this.x - (this.lastX ?? this.x)) * 0.05, -0.6, 0.6);
+        const wind = J.clamp(-(this.x - (this.lastX ?? this.x)) * 0.04, -0.35, 0.35);
         this.rig.step(this.cx, this.hem + this.bobY(), this.dir, wind);
       }
       this.lastX = this.x;
@@ -661,8 +734,8 @@
       }
       this.setMode(this.stage === 1 ? 'idle1' : this.stage === 2 ? 'hover2' : 'idle3');
     }
-    heart() {
-      const L = this.level, x = this.p.cx < this.mid ? TS * 3.5 : L.room.pxW - TS * 3.5;
+    heart(side) {
+      const L = this.level, x = (side || (this.p.cx < this.mid ? -1 : 1)) < 0 ? TS * 3.5 : L.room.pxW - TS * 3.5;
       const it = J.makeItem(L, 'heart', x, this.floorY - 26, { emerge: false }); it.mover = false; L.add(it);
       L.particles.burst(x, this.floorY - 32, 16, { color: ['#ffffff', '#ff9ad8', '#ff5a7a'], speed: 2.4, life: 30, size: 2, fade: true });
       snd('sprout');
@@ -682,7 +755,7 @@
       snd('bosshit'); L.hitstop(stomp ? 10 : 6); L.shake(5, 16);
       L.particles.burst(this.cx, this.y + 6, 20, { color: ['#ffffff', '#ffe27a', this.hurtColor], speed: 3.5, life: 30, size: 2, fade: true });
       if (this.hp <= 0) { this.defeat(); return; }
-      if (this.stage === 3) { this.eye = 'hurt'; this.gemHits += n; if (this.hp > 0 && this.gemHits >= 6) this.setMode('revive'); return; }
+      if (this.stage === 3) { this.eye = 'hurt'; this.gemHits += n; if (this.hp > 0 && this.gemHits >= 4) this.setMode('revive'); return; }
       if (this.hp <= floor) { this.clearHazards(true); this.setMode(this.stage === 1 ? 'trans12' : 'trans23'); return; }
       if (stomp || this.winHits >= 2) this.setMode(this.stage === 1 ? 'hurt1' : 'hurt2');
     }
@@ -694,8 +767,11 @@
       L.particles.burst(this.cx, this.cy, 26, { color: ['#ffffff', '#ffe27a', '#8ee0ff'], speed: 4, life: 30, size: 2, fade: true });
       this.clearHazards(false);
       // fall onto the nearest piece of floor that still exists
+      // ...one with solid floor either side and no ledge overhead, so a plain jump reaches his head
+      const R = L.room, fty = Math.floor(this.floorY / TS);
+      const clear = (tx) => { for (let x = tx - 1; x <= tx + 1; x++) { if (!R.isSolid(x, fty)) return false; for (let y = fty - 6; y < fty; y++) if (R.tileAt(x, y) !== T.EMPTY) return false; } return true; };
       let best = this.mid, bd = 1e9;
-      for (let tx = 2; tx < L.room.w - 2; tx++) { if (!L.room.isSolid(tx, Math.floor(this.floorY / TS))) continue; if (!L.room.isSolid(tx - 1, Math.floor(this.floorY / TS)) || !L.room.isSolid(tx + 1, Math.floor(this.floorY / TS))) continue; const x = tx * TS + 8, d = Math.abs(x - this.cx); if (d < bd) { bd = d; best = x; } }
+      for (let tx = 3; tx < R.w - 3; tx++) { if (!clear(tx)) continue; const x = tx * TS + 8, d = Math.abs(x - this.cx); if (d < bd) { bd = d; best = x; } }
       this.fallX = best; this.vy = -3.5; this.setMode('fall2');
       if (!this.toldDown) { this.toldDown = true; L.flashMessage('HE IS DOWN - STOMP HIM!'); }
     }
@@ -843,9 +919,10 @@
             if (mt % 10 === 0) L.shake(2 + mt / 40, 10);
           } else {
             R.set('spread'); this.glide(this.mid, fy - 74, 0.035);
-            if (mt === 124) { this.screenFlash = 24; snd('thunder'); snd('roar'); snd('roar2'); L.shake(8, 50); L.hitstop(8); R.wingT = 1; R.wing = 0.25; L.particles.burst(this.cx, this.cy - 10, 40, { color: SHADOW.concat(['#ffffff']), speed: 5, life: 40, size: 3, fade: true, shrink: true }); this.stage = 2; this.heart(); L.bossCard = { name: 'THE WINGS OF RUIN', sub: 'THE FLOOR WILL NOT SAVE YOU', t: 0 }; }
+            if (mt === 124) { this.screenFlash = 24; snd('thunder'); snd('roar'); snd('roar2'); L.shake(8, 50); L.hitstop(8); R.wingT = 1; R.wing = 0.25; L.particles.burst(this.cx, this.cy - 10, 40, { color: SHADOW.concat(['#ffffff']), speed: 5, life: 40, size: 3, fade: true, shrink: true }); this.stage = 2; this.heart(); L.add(new Caption(L, 'THE WINGS OF RUIN', 'THE FLOOR WILL NOT SAVE YOU')); }
             // the floor cracks, then falls
             if (mt > 140 && mt < 216 && mt % 4 === 0) for (const [a, b] of this.pits) { L.particles.add({ type: 'debris', x: J.rr(a * TS, (b + 1) * TS), y: fy, vx: J.rr(-1, 1), vy: J.rr(-3, -1), g: 0.3, life: 30, color: '#5c4c84', color2: '#241a3a' }); if (mt % 16 === 0) { snd('crumble'); L.shake(3, 10); } }
+            this.crackK = mt > 132 && mt < 216 ? (mt - 132) / 84 : 0; // the doomed panels crack and glow first
             this.throneSink = mt > 150 ? Math.min(120, (mt - 150) * 1.4) : 0;
             if (mt === 216) this.collapseFloor();
             if (mt === 236) snd('laugh');
@@ -995,7 +1072,7 @@
             this.demonRise = Math.max(0, 1 - (mt - 150) / 110);
             if (mt % 10 === 0 && mt < 270) { L.shake(4, 12); snd('crumble'); }
             if (mt === 150) snd('growl');
-            if (mt === 236) { snd('roar'); snd('roar2'); L.shake(8, 60); this.jawT = 16; L.bossCard = { name: 'THE TRUE DEMON', sub: 'VELSCOUR UNBOUND', t: 0 }; }
+            if (mt === 236) { snd('roar'); snd('roar2'); L.shake(8, 60); this.jawT = 16; L.add(new Caption(L, 'THE TRUE DEMON', 'VELSCOUR UNBOUND')); }
             if (mt === 300) this.jawT = 0;
             if (mt > 330) { this.seq = 0; this.setMode('idle3'); }
           }
@@ -1075,6 +1152,7 @@
     }
     collapseFloor() {
       const L = this.level, fy = this.floorY;
+      this.crackK = 0;
       this.setFloor(T.EMPTY);
       this.lava = L.add(new LavaPits(L, this.pits, fy));
       snd('boom'); snd('break'); snd('thunder'); L.shake(9, 40); L.hitstop(6);
@@ -1092,7 +1170,7 @@
       this.stage = 3; this.round = 0; this.flash = 0; this.rig.faceOv = null;
       this.demonRise = 1; this.drop = 0; this.headX = this.mid; this.headY = fy - 80;
       this.hands = [L.add(new DemonHand(L, this, -1)), L.add(new DemonHand(L, this, 1))];
-      this.heart();
+      this.heart(-1); this.heart(1);
       this.headUpdate();
     }
     headUpdate() {
@@ -1148,7 +1226,7 @@
       }
       if (mt >= 380) {
         this.spawnGoal();
-        this.dead = true; L.bossMode = false; L.boss = null;
+        this.dead = true; L.bossMode = false; L.boss = null; L.lockX = undefined;
         J.audio.playSong(L.def.music);
       }
     }
@@ -1160,6 +1238,7 @@
     drawLord(ctx, cx, cy) {
       const R = this.rig, X = Math.round(this.cx - cx), bob = this.bobY(), Y = Math.round(this.hem - cy) + bob, fyS = Math.round(this.floorY - cy), d = this.dir, m = this.mode, mt = this.mt;
       const o = { cx, cy };
+      if (this.crackK > 0) this.drawCracks(ctx, cx, fyS);
       // --- telegraphs under him ---
       if (m === 'ghost' || m === 'plungeGhost') {
         const on = mt % 6 < 3;
@@ -1205,11 +1284,13 @@
         ctx.globalAlpha = 1; return;
       }
       if (this.alpha < 1) ctx.globalAlpha = this.alpha;
-      if (kneel) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, J.view.w, fyS); ctx.clip(); }
+      const sunk = kneel || this.hem > this.floorY + 1; // knelt, or still climbing out of a kneel: nothing shows through the floor
+      if (sunk) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, J.view.w, fyS); ctx.clip(); }
       if (whiteFlash) o.sil = '#ffffff';
       if (m === 'stuck' || m === 'plunge' || (m === 'unstick' && mt < 10)) o.swordClipY = fyS + 1;
-      if (kneel) { R.draw(ctx, X + (m === 'stuck' && mt % 26 < 6 ? d : 0), Y, d, o); ctx.restore(); if (m === 'stuck') { /* the buried blade glints */ ctx.fillStyle = '#ffffff'; if (mt % 30 < 4) ctx.fillRect(X + d * 9, fyS - 9, 1, 5), ctx.fillRect(X + d * 9 - 2, fyS - 7, 5, 1); } }
-      else R.draw(ctx, X, Y, d, o);
+      R.draw(ctx, X + (m === 'stuck' && mt % 26 < 6 ? d : 0), Y, d, o);
+      if (sunk) ctx.restore();
+      if (m === 'stuck' && mt % 30 < 4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(X + d * 9, fyS - 9, 1, 5); ctx.fillRect(X + d * 9 - 2, fyS - 7, 5, 1); } // the buried blade glints
       ctx.globalAlpha = 1;
       if (this.vulnerable) stars(ctx, X + d * 4, Math.round(this.y - cy) - 12, this.t, 13);
       // --- slash crescent ---
@@ -1239,6 +1320,22 @@
       if (m === 'fan' || m === 'volley') { const [px, py] = R.palmPos(X, Y, d); orb(ctx, Math.round(px), Math.round(py) - 8, 3 + Math.min(5, mt / 12) + (mt % 6 < 3 ? 1 : 0), [C.sh2, C.sh3, C.sh4]); }
       if (m === 'trans12' && mt > 44 && mt < 124) orbGlow(ctx, X, Y - 30, Math.round((mt - 44) / 5));
       if (m === 'trans23' && mt > 40) orbGlow(ctx, X, Y - 30, Math.round((mt - 40) / 3));
+    }
+    // glowing seams and spreading cracks on the floor panels that are about to fall into the lava
+    drawCracks(ctx, cx, fyS) {
+      const k = this.crackK, on = this.t % (k > 0.6 ? 4 : 8) < (k > 0.6 ? 2 : 4);
+      for (const [a, b] of this.pits) {
+        const x0 = a * TS - cx, x1 = (b + 1) * TS - cx, sh = Math.round(3 + 13 * k);
+        ctx.fillStyle = on ? '#ffd860' : '#ff7a1e';
+        ctx.fillRect(x0, fyS, 1, sh); ctx.fillRect(x1 - 1, fyS, 1, sh);
+        if (k > 0.5) ctx.fillRect(x0, fyS, x1 - x0, 1);
+        for (let tx = a; tx <= b; tx++) for (let c = 0; c < 1 + Math.floor(k * 3); c++) {
+          let x = tx * TS - cx + 2 + Math.floor(J.hash(tx, c, 5) * 12);
+          const len = Math.round((5 + J.hash(tx, c, 9) * 11) * Math.min(1, k * 1.6));
+          ctx.fillStyle = c % 2 ? '#ff7a1e' : on ? '#ffd860' : '#ff5a2a';
+          for (let i = 0; i < len; i++) { ctx.fillRect(x, fyS + i, 1, 1); if (J.hash(tx * 7 + c, i, 2) > 0.55) x += J.hash(tx, i, c + 3) > 0.5 ? 1 : -1; }
+        }
+      }
     }
     drawDemon(ctx, cx, cy) {
       const m = this.mode, mt = this.mt, fyS = Math.round(this.floorY - cy);

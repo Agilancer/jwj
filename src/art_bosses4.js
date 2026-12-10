@@ -161,8 +161,9 @@
       dots(S, 'o', [[16, 16], [17, 17], [18, 17], [19, 18], [20, 18], [21, 19], [23, 18], [24, 17], [24, 16]]);
       dots(S, 'z', [[19, 19], [20, 19], [23, 19]]); dots(S, 'y', [[20, 20], [21, 20], [23, 20]]);
       dots(S, 'a', [[22, 22]]);
-      fill(S, poly([[16, 24], [24, 23], [24, 26], [16, 27]]), 't', flat(0), 'o'); // bared teeth
-      dots(S, 'o', [[18, 25], [20, 25], [22, 25], [18, 24], [20, 24], [22, 24]]);
+      fill(S, poly([[16, 23], [24.5, 22], [24, 27], [20, 28], [16, 27]]), 'l', flat(0), 'o'); // snarl
+      hline(S, 17, 23, 23, 't'); dots(S, 't', [[18, 24], [22, 24], [22, 25]]); // upper teeth, two fangs
+      dots(S, 'n', [[19, 26], [20, 26], [21, 26]]);
     } else if (expr === 'hurt') {
       dots(S, 'o', [[17, 17], [18, 16], [19, 16], [20, 16], [23, 16], [24, 16]]);
       dots(S, 't', [[18, 18], [19, 18], [20, 18], [18, 19], [20, 19], [18, 20], [19, 20], [20, 20], [23, 18], [23, 19], [23, 20]]); dots(S, 'o', [[19, 19]]);
@@ -401,7 +402,9 @@
   // ---------------- shoulders / chest silhouette that looms behind the floor line ----------------
   (() => {
     const W = 220, H = 96, S = grid(W, H), cx = 110;
-    fill(S, poly([[cx, 6], [150, 10], [186, 24], [210, 50], [218, 95], [2, 95], [10, 50], [34, 24], [70, 10]]), 'AB', (x, y) => (y < 30 + Math.abs(x - cx) / 3 ? 0.8 : 0.2), null);
+    // hide: lit from above, so the light falls off in arcs that follow the shoulders
+    fill(S, poly([[cx, 6], [150, 10], [186, 24], [210, 50], [218, 95], [2, 95], [10, 50], [34, 24], [70, 10]]), 'ABC', (x, y) => 1.18 - Math.hypot((x - cx) / 150, (y + 30) / 96), null);
+    for (const sgn of [-1, 1]) fill(S, tube(curve([[cx + sgn * 8, 36], [cx + sgn * 36, 31], [cx + sgn * 66, 35]], 6), 3, 1.5), 'BC', flat(0.6), null); // collarbones
     // ribs of fire
     for (let r = 0; r < 4; r++) for (const s of [-1, 1]) {
       const pts = curve([[cx + s * 8, 44 + r * 12], [cx + s * 30, 40 + r * 12], [cx + s * 52, 48 + r * 12]], 8);
@@ -409,8 +412,10 @@
       for (let i = 2; i < pts.length - 2; i += 3) put(S, Math.round(pts[i][0]), Math.round(pts[i][1]), 'I');
     }
     for (let y = 40; y < 94; y++) put(S, cx, y, y % 4 < 2 ? 'I' : 'C');
+    // the furnace heart behind the breastbone
+    fill(S, ell(cx, 47, 3, 4), 'IK', ball(cx, 47, 3, 4, 0, -0.6), 'A'); // the ember heart behind the breastbone
     // shoulder spikes
-    for (const s of [-1, 1]) for (const [x, y, l] of [[70, 14, 18], [84, 9, 12], [56, 22, 14]]) fill(S, poly([[cx + s * (x - 5), y + 6], [cx + s * (x + 5), y + 2], [cx + s * (x + 4), y - l]]), 'BC', flat(0.6), null);
+    for (const s of [-1, 1]) for (const [x, y, l] of [[70, 14, 18], [84, 9, 12], [56, 22, 14]]) fill(S, poly([[cx + s * (x - 5), y + 6], [cx + s * (x + 5), y + 2], [cx + s * (x + 4), y - l]]), BONE, (px, py) => 0.2 + (y + 6 - py) / (l + 8), null);
     finish(S, 'dem_torso', cx, 96, { outline: 'A' });
   })();
 })();
