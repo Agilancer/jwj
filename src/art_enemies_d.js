@@ -695,21 +695,33 @@
   peeper('ed_peeper_shy1', 0, 'shy'); peeper('ed_peeper_shy2', 1, 'shy'); peeper('ed_peeper_peek', 0, 'peek'); peeper('ed_peeper_hurt', 0, 'x');
 
   // ---------- Grumblerock: living meteor ----------
+  // a cool space-stone with magma seams (not brown: it should read as a rock from the sky, not a critter)
+  const MSTONE = ramp('#b8b4d0', '#7c7898', '#4e4a6a', '#2c2840');
   function meteor(name, ph, mode) {
     mk(name, 24, 24, (g) => {
       const cx = 12, bob = mode === 'walk' && ph % 2 ? -1 : 0, cy = 11 + bob + (mode === 'walk' ? 0 : 1);
-      // stubby feet
-      if (mode === 'walk' || mode === 'x') { const f = [[1, 0], [0, 0], [0, 1], [0, 0]][ph]; for (const k of [0, 1]) g.part((p) => p.ell(cx - 4 + k * 8, 21.5 - f[k], 2.6, 1.8, BRN[k ? 3 : 2])); }
+      // ember flecks trailing off the top (it is still hot from the fall)
+      if (mode !== 'x') g.part((p) => { const e = [[cx - 6, 1], [cx + 3, 0], [cx + 7, 2], [cx - 2, 0]][ph]; p.set(e[0], e[1] + 1, ORG[1]).set(cx + 6 - ph * 3, 3, ORG[0]); });
+      // two chunky rock legs (angular, not round feet)
+      if (mode === 'walk' || mode === 'x') { const f = [[1, 0], [0, 0], [0, 1], [0, 0]][ph]; for (const k of [0, 1]) g.part((p) => p.rect(cx - 6 + k * 8, 19 - f[k], 4, 3, MSTONE[k ? 3 : 2]).rect(cx - 6 + k * 8, 19 - f[k], 4, 1, MSTONE[1])); }
       g.part((p) => {
-        p.blob(cx, cy, (a) => 8.6 + Math.sin(a * 3 + 1) * 0.9 + Math.sin(a * 5) * 0.6, BRN);
+        p.blob(cx, cy, (a) => 8.6 + Math.sin(a * 4 + 1) * 1.1 + Math.sin(a * 7) * 0.5, MSTONE);
         // craters
-        p.ell(cx - 4, cy - 4, 2, 1.6, BRN[2]).set(cx - 5, cy - 5, BRN[3]).set(cx - 4, cy - 5, BRN[3]);
-        p.ell(cx + 5, cy + 4, 1.6, 1.4, BRN[3]); p.set(cx - 6, cy + 3, BRN[2]).set(cx + 2, cy - 6, BRN[0]);
-        // glowing cracks
-        p.line(cx - 7, cy + 1, cx - 5, cy + 2, ORG[1]); p.line(cx + 5, cy - 5, cx + 6, cy - 3, ORG[1]);
+        p.ell(cx - 4, cy - 4, 2, 1.6, MSTONE[2]).set(cx - 5, cy - 5, MSTONE[3]).set(cx - 4, cy - 5, MSTONE[3]);
+        p.ell(cx + 5, cy + 4, 1.6, 1.4, MSTONE[3]); p.set(cx - 6, cy + 3, MSTONE[2]).set(cx + 2, cy - 6, MSTONE[0]);
+        // glowing magma seams across the body
+        p.line(cx - 8, cy + 1, cx - 5, cy + 3, ORG[1]); p.line(cx - 5, cy + 3, cx - 3, cy + 6, ORG[2]);
+        p.line(cx + 4, cy - 7, cx + 7, cy - 3, ORG[1]); p.set(cx + 5, cy - 6, ORG[0]);
+        p.line(cx + 6, cy + 1, cx + 8, cy + 2, ORG[2]);
         if (mode === 'x') { p.st(EYEX, cx - 3, cy - 2).st(EYEX, cx + 2, cy - 2); p.rect(cx - 1, cy + 3, 4, 1, 'e'); }
         else if (mode === 'dizzy') { p.st(['eee', 'e.e', 'eee'], cx - 3, cy - 2).st(['eee', 'e.e', 'eee'], cx + 2, cy - 2); p.st(['e.e.e', '.e.e.'], cx - 1, cy + 3); }
-        else { p.st(['e...', 'ee..', '1ee.', '11e.'], cx - 3, cy - 3, [YEL]).st(['...e', '..ee', '.ee1', '.e11'], cx + 1, cy - 3, [YEL]); p.set(cx - 2, cy, 'W').set(cx + 4, cy, 'W'); p.st(['eeeeee', 'eWeWWe', '.eeee.'], cx - 2, cy + 3); }
+        else {
+          // glowing magma eyes in deep sockets, a jagged lava grin (no fangs)
+          p.rect(cx - 4, cy - 2, 3, 3, 'e').rect(cx + 2, cy - 2, 3, 3, 'e');
+          p.set(cx - 3, cy - 1, ORG[0]).set(cx - 3, cy, ORG[1]).set(cx + 3, cy - 1, ORG[0]).set(cx + 3, cy, ORG[1]);
+          p.line(cx - 4, cy - 4, cx - 1, cy - 3, MSTONE[3]); p.line(cx + 4, cy - 4, cx + 1, cy - 3, MSTONE[3]);
+          p.st(['e.e.e.', 'eeeeee'], cx - 2, cy + 3); p.set(cx - 1, cy + 3, ORG[1]).set(cx + 1, cy + 3, ORG[1]);
+        }
       });
     });
   }
