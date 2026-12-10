@@ -1,0 +1,27 @@
+# L31 reachHint [3,17 -> 6,11]: in the key chamber, hop onto a bubble from the vent and ride it up to the key shelf.
+# run: node tools/drive.js "level=31&x=2&y=17" .scratch/r31kb @tools/replays/L31_key_bubble.txt
+wait:2050
+down:z
+wait:250
+up:z
+down:ArrowRight
+wait:120
+up:ArrowRight
+wait:700
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,on:p.ground&&p.ground.kind}})()
+shot
+wait:1500
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,on:p.ground&&p.ground.kind}})()
+down:ArrowRight
+down:z
+wait:250
+up:z
+wait:450
+up:ArrowRight
+wait:400
+down:ArrowLeft
+wait:200
+up:ArrowLeft
+wait:300
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,keyState:J.game.level.room.entities.filter(e=>e.kind==='key').map(e=>e.state)}})()
