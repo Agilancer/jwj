@@ -99,7 +99,8 @@ Hit reactions shared by the whole set:
 ### `shygeist` Shygeist (shy ghost). Hitbox 16x17, sprite 26x26.
 * **Behaviour:** drifts after Jamie, through walls, while he faces AWAY from it. When he looks at
   it, it covers its face, freezes, turns see-through and cannot be hit. Touching it still hurts.
-  It peeks for a moment before it comes on again.
+  It peeks for a moment before it comes on again. While shy it stays at least 78% opaque, with a
+  solid outline drawn on top (`ec_shy_*_ol`), so it can still be seen against dark skies.
 * **How to beat it:** let it come in while you face away, then jump and come down on it while
   still facing away (it can't hide from what it can't see). Or just face it and walk off.
   Heavy kinds hit it even while it is shy.

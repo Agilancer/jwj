@@ -429,13 +429,15 @@
       if (!this.shy && d < 240) { this.vx = J.clamp(this.vx + dx / d * 0.05, -0.95, 0.95); this.vy = J.clamp(this.vy + dy / d * 0.05, -0.8, 0.8); }
       else { this.vx *= 0.8; this.vy *= 0.8; }
       this.x += this.vx; this.y += this.vy + Math.sin(this.t * 0.08) * 0.25;
-      this.a += ((this.shy ? 0.62 : 1) - this.a) * 0.2;
+      this.a += ((this.shy ? 0.78 : 1) - this.a) * 0.2; // see-through while shy, but never below ~78%
     }
     hit(k, s) { if (this.shy && !tough(k)) return 'pass'; return super.hit(k, s); }
     frameName() { if (this.dying) return 'ec_shy_hurt'; if (!this.shy) return super.frameName(); if (!this.looked) return 'ec_shy_peek'; return Math.floor(this.t / 14) % 2 ? 'ec_shy_hide1' : 'ec_shy_hide2'; }
     draw(ctx, cx, cy) {
       if (this.dying) return super.draw(ctx, cx, cy);
-      ctx.globalAlpha = this.a; this.drawFrame(ctx, cx, cy, this.frameName(), { oy: 3, ox: this.shy && this.looked ? (this.t % 6 < 3 ? 0 : 1) : 0 }); ctx.globalAlpha = 1;
+      const n = this.frameName(), o = { oy: 3, ox: this.shy && this.looked ? (this.t % 6 < 3 ? 0 : 1) : 0 };
+      ctx.globalAlpha = this.a; this.drawFrame(ctx, cx, cy, n, o); ctx.globalAlpha = 1;
+      if (this.a < 0.99 && !(this.flash > 0) && A.defs[n + '_ol']) this.spr(ctx, n + '_ol', cx, cy, Object.assign({ flip: this.dir < 0 }, o)); // a solid outline on top
     }
   }
 
