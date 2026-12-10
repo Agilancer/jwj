@@ -28,6 +28,12 @@
     d.ay = ay ?? d.h;
   };
   const R = (s) => s.trim().split('\n').map((r) => r.trim());
+  // overlay a block onto a copy of rows at (x, y); '_' in the block is transparent
+  const ov = (rows, x, y, block) => {
+    const g = rows.map((r) => r.split(''));
+    block.forEach((br, j) => { for (let k = 0; k < br.length; k++) if (br[k] !== '_' && g[y + j] && x + k >= 0 && x + k < g[y + j].length) g[y + j][x + k] = br[k]; });
+    return g.map((r) => r.join(''));
+  };
 
   // ================= CASTLE / LAVA =================
   // Grumble Guard: upright beetle soldier under a kettle helmet, eyes glaring from the brim's shadow
@@ -230,121 +236,150 @@
     '.....ooo.ooo..',
   ]);
 
-  // Magma Blob: molten drop that leaps out of the lava, crust cracking as it stretches
-  D('e_magma1', `
+  // Magma Blob: a furious molten ball that leaps out of the lava; it stretches as it rises, squashes at the top,
+  // and cooling crust drips off its underside (the game flips it upside down on the way back down)
+  const mBody = R(`
     .....oooo.....
-    ...ooYYyyoo...
-    ..oYWWYyy22o..
-    .oYWDYyyD221o.
-    .oYWYDyDOOOro.
-    oYYyeWyyeWOrro
-    oYyyeeyyeeOrDo
-    oyyyyyDDyOOrDo
-    oyyOOyyyOOrr2o
-    oyOO2OOOOr2r2o
-    .oOr22rrr2212o
-    .or2r212r221o.
-    ..o12o21o21o..
-    ...oo.oo.oo...
+    ...ooYYYyyoo..
+    ..oYWWYYyyyOo.
+    .oYWWYYyyyyOOo
+    .oYWYyyyyyyOro
+    oYYYyyyyyyOOro
+    oYYyyyyyyyOrro
+    oYyyyyyyyOOrDo
+    oyyyyyyyOOrrDo
+    oyyyOOOOOrrDDo
+    .oOOrrOrrrDD2o
+    .o2rr22rrD22o.
+    ..o1o2r2o12o..
+    ...o.o1o.oo...
   `);
-  D('e_magma2', `
+  const mFace = ['o_____o__', 'ooo__ooo_', 'oWeo_oWeo', '_oo___oo_', '_________', '_ooooooo_', '_oDTDTDo_', '__ooooo__'];
+  D('e_magma1', ov(mBody, 3, 3, mFace));
+  D('e_magma2', ov(R(`
     .....oooo.....
-    ....oYYyyo....
-    ...oYWWYy2o...
-    ..oYDYyyD21o..
-    ..oYWDyDyOOo..
-    .oYYeWyyeWOro.
-    .oYyeeyyeeOro.
-    .oyyyyDDyOOro.
-    .oyyOyyyOOrDo.
-    .oyOO2OOOr2Do.
-    .oyOr22rr222o.
-    ..oOr2r2r21o..
-    ..o2o12o22o...
-    ..oo.oo.o1o...
-    .........o....
-  `);
-  D('e_magma3', `
+    ....oYYYyo....
+    ...oYWWYyyo...
+    ..oYWWYyyyOo..
+    ..oYWYyyyyOo..
+    .oYYYyyyyyOro.
+    .oYYyyyyyyOro.
+    .oYyyyyyyOOro.
+    .oyyyyyyOOrDo.
+    .oyyyyyOOrrDo.
+    .oyyOOOOrrDDo.
+    ..oOrrOrrD2o..
+    ..o2r22rD22o..
+    ...o1o2r21o...
+    ...o..o1o.o...
+    ......oo......
+  `), 2, 3, mFace));
+  D('e_magma3', ov(R(`
     .....oooo.....
-    ...ooYYyyoo...
-    ..oYWWYyy22o..
-    .oYWDYyyD221o.
-    .oYWYDyDOOOro.
-    oYYyeWyyeWOrro
-    oYyyeeyyeeOrDo
-    oyyyyyDDyOOrDo
-    oyyOOyyyOOrr2o
-    oyO2OOOOOrr22o
-    .oO22rOrr2r12o
-    .oo2r2o2r21oo.
-    ..o1o.o12oo...
-    ..oo...oo.....
-  `);
-  D('e_magma4', `
+    ...ooYYYyyoo..
+    ..oYWWYYyyyOo.
+    .oYWWYYyyyyOOo
+    .oYWYyyyyyyOro
+    oYYYyyyyyyOOro
+    oYYyyyyyyyOrro
+    oYyyyyyyyOOrDo
+    oyyyyyyyOOrrDo
+    oyyyOOOOOrrDDo
+    .oOOrr2rrrDD2o
+    .o2r2r2rrD21o.
+    ..o2oo1r2o2o..
+    ..o1o.oo.o1o..
+    ...o.......o..
+  `), 3, 3, mFace));
+  D('e_magma4', ov(R(`
     ....oooooo....
-    ..ooYYYyyyoo..
-    .oYWWWYyy222o.
-    oYWDYYyDyO21ro
-    oYYyDWyDeWOrro
-    oYyyeeyyeeOrDo
-    oyyyyyDDyOOrDo
-    oyyOOyyyOOrr2o
-    oyO2OOOOOr2r2o
-    .oOr22rrr2212o
-    .o2r2112r221o.
-    ..o1oo21oo1o..
-    ...o..oo..o...
-  `);
+    ..ooYYYYyyoo..
+    .oYWWWYYyyyOo.
+    oYWWYYyyyyyOOo
+    oYWYyyyyyyyOro
+    oYYyyyyyyyOOro
+    oYyyyyyyyOOrDo
+    oyyyyyyOOOrrDo
+    oyyOOOOOrrrD2o
+    .oOrr2rrrD222o
+    ..o12o2r2o1o..
+    ...oo.oo..o...
+  `), 3, 2, mFace));
 
-  // Shade: hooded indigo ghost; lantern eyes, a reaching claw and a tattered hem that curls as it drifts
-  const shadeTop = R(`
-    .....ooo........
-    ....o334oooo....
-    ...o334444455o..
-    .o334444444555o.
-    .o344oooooo4555o
-    o3444o666666o55o
-    o3444o6YW6YWo55o
-    o3444o6Yy6Yyo55o
-    o34444o6666o555o
-    o344444oooo5555o
+  // falling frames: upright, glaring down at the lava, flames streaming off the top. Used instead of the
+  // upside-down rising frames once Magma.draw picks them (see docs/roster/enemyart_b.md)
+  const magmaFallBall = R(`
+    ..oYYYYyyyOo..
+    .oYWWYYyyyyOo.
+    .oYWYYyyyyyOOo
+    oYWYyyyyyyyOro
+    oYYYyyyyyyOOro
+    oYYyyyyyyyOrro
+    oYyyyyyyyOOrDo
+    oyyyyyyyOOrrDo
+    .oyyyOOOOrrDo.
+    ..ooOrrrrDoo..
+    ....oooooo....
   `);
-  D('e_shade1', [...shadeTop,
-    '.o4444445555o33o',
-    '.o444445555ooo..',
-    '..o44455556o....',
-    '..o4455566o.....',
-    '.o45o5566o......',
-    '.oo.o566o.......',
-    '....ooo.........',
-  ]);
-  D('e_shade2', [...shadeTop,
-    '.o444444555o33o.',
-    '.o444445555oo...',
-    '..o44455556o....',
-    '...o4455566o....',
-    '..o4o555566o....',
-    '..oo.o5566o.....',
-    '......oooo......',
-  ]);
-  D('e_shade3', [...shadeTop,
-    '.o4444445555o33o',
-    '.o444445555ooo..',
-    '..o44455556o....',
-    '...o4455566o....',
-    '....o455566o....',
+  const mFaceDown = ['o_____o__', 'ooo__ooo_', 'oWWo_oWWo', 'oeWo_oeWo', '_oo___oo_', '__ooooo__', '__oDTDo__', '___ooo___'];
+  D('e_magma_fall1', ov([...R(`
+    ...Q.....Q....
+    ..QOQ...QyQ...
+    ..QyOQ.QOyQ.Q.
+    .QOyOQQOYyOQOQ
+    .QyYOOyYYyOOyQ
+  `), ...magmaFallBall], 3, 4, mFaceDown));
+  D('e_magma_fall2', ov([...R(`
+    ....Q....Q....
+    ...QOQ..QOQ...
+    .Q.QyQ.QyOQ...
+    QOQOyOQOYyOQQ.
+    QyOOyYOyYyOOyQ
+  `), ...magmaFallBall], 3, 4, mFaceDown));
+
+  // Shade: a hooded wraith. The hood's peak flops back as it drifts, lantern eyes burn in the hollow,
+  // a bony claw reaches for Jamie and the tattered hem ripples below its hitbox (frames 2-3 bob the hood up a pixel)
+  const shadeHood = R(`
+    .oo.............
+    o33o............
+    o344o.oooo......
+    .o34oo33344oo...
+    .o3444444444o...
+    o3444ooooo445o..
+    o344o666666o45o.
+    o34o66666666o5o.
+    o34o6YW66YW6o5o.
+    o34o6yY66yY6o5o.
+    o344o666666o55o.
+    o3444oooooo555oo
+  `);
+  const shadeClaw = ['.o44444455555oSo', '..o444455555oSSo', '...o44455556oSoS'];
+  D('e_shade1', [...shadeHood, ...shadeClaw,
+    '...o4455566o.o.o',
+    '..o44o55566o....',
+    '.o44o.o566o.....',
+    '.ooo...ooo......',
+  ], 8, 16);
+  D('e_shade2', [...shadeHood, ...shadeClaw,
+    '....o455566o.o.o',
+    '...o4o55566o....',
+    '..o4o.o566o.....',
+    '..oo..o56o......',
+    '.......oo.......',
+  ], 8, 17);
+  D('e_shade3', [...shadeHood, ...shadeClaw,
+    '...o4455566o.o.o',
     '...o4o5556o.....',
-    '...oo.oooo......',
-  ]);
-  D('e_shade4', [...shadeTop,
-    '.o44444455555o33',
-    '.o444445555oooo.',
-    '..o44455556o....',
-    '..o44555566o....',
+    '..o44o566o......',
+    '..o4o.o56o......',
+    '..oo...oo.......',
+  ], 8, 17);
+  D('e_shade4', [...shadeHood, ...shadeClaw,
+    '...o4455566o.o.o',
     '..o4o555566o....',
-    '..oo.o5566o.....',
-    '......oooo......',
-  ]);
+    '.o4o.o5566o.....',
+    '.oo...ooo.......',
+  ], 8, 16);
 
   // ================= SNOW =================
   // Penguin: waddles with a red scarf trailing behind, then belly-slides at Jamie
@@ -386,78 +421,85 @@
     .......oooooooo.....
   `);
 
-  // Yetling: shaggy little snow yeti with a heavy brow and an underbite; lobs snowballs overhand
+  // Yetling: shaggy little snow yeti with a periwinkle face, a heavy brow and tusks in an underbite.
+  // Long arms swing as it lumbers (frames 2/4 are the raised passing pose, hands lagging a pixel behind);
+  // it lobs snowballs two-handed over its head.
+  const YP = Object.assign({}, P, { '+': '#a8c4f4', '=': '#6f8ad8', '-': '#43509e' });
   const yetiHead = R(`
     ......oo..oo......
-    .....oWWooWWo.....
-    ...ooWWWWWWWWoo...
-    ..oWWWWWWWWWWCCo..
-    ..oWWCooooooCCCo..
-    .oWWCodccccccoCco.
-    .oWCodooccoocdoco.
-    .oWCodWeccWecdoco.
-    .oWCodccccccddoco.
-    .oWCCodWdWdWdoCco.
-    oWWCCCooooooCCCcco
-    oWWWCccccccccCCcco
-    oWWCWCCCWCCcCCccco
+    ....ooWWooWWoo....
+    ...oWWWWWWWWWCo...
+    ..oWWWWWWWWWCCCo..
+    ..oWWWWWCCCCCCCco.
+    .oWWWWCoooCCoooCco
+    .oWWWCo+WWo+WW=oco
+    .oWWCCo+We++We=oco
+    oWWWCCo++++==--oco
+    oWWWCCo+=eeeee=-oo
+    oWWCCCo=eTeeeTe-oo
+    oWWCCCCo==---=-oo.
+    oWCcoCCCoooooooWCo
+    oWCcoCCCCCCCCCoCco
+    oCcdoCCCCCCCccoCco
   `);
   D('e_yeti1', [...yetiHead,
-    'oWCCoWCCcCCWCcoCco',
-    'oWCcoCWCCCcCccoCco',
-    'oddcoCCcCCCcccoddo',
-    '.ooooCCCcccccoooo.',
-    '...ocCCco.occcdo..',
-    '..oCWWCdo.oCWWCdo.',
-    '..ooooooo.ooooooo.',
-  ]);
-  D('e_yeti2', ['..................', ...yetiHead,
-    'oWCCoWCCcCCWCcoCco',
-    'oWCcoCWCCCCCCcoddo',
-    'oWCcoCCCCCCCccoooo',
-    'oddoocCCcccccco...',
-    '.oooCWWCdoCWWCdo..',
-    '...oooooooooooo...',
-  ]);
+    'o+=-oCCCCCCcccocdo',
+    '.ooo.oCCCCcccdo+-o',
+    '....ocddo.oCCCdooo',
+    '...ocddo...oWWCdo.',
+    '...ooooo...oooooo.',
+  ], 9, undefined, YP);
+  const yetiPass = [
+    'oCcdoCCCCCCcccocdo',
+    'o+=-oCCCCCccccocdo',
+    '.ooo.ocCCcocddo+-o',
+    '......oCCoocddooo.',
+    '.....oWWCdocddo...',
+    '.....oooooooooo...',
+  ];
+  D('e_yeti2', [...yetiHead, ...yetiPass], 9, undefined, YP);
   D('e_yeti3', [...yetiHead,
-    'oWCCoWCCcCCWCcoCco',
-    'oWCcoCWCCCcCccoCco',
-    'oddcoCCcCCCcccoddo',
-    '.ooooCCCcccccoooo.',
-    '...ocCCco.occcdo..',
-    '..oCWWCdo.oCWWCdo.',
-    '..ooooooo.ooooooo.',
-  ]);
-  D('e_yeti4', ['..................', ...yetiHead,
-    'oWCCoWCCcCCWCcoCco',
-    'oddcoCWCCCCCCcoCco',
-    'ooooCCCCCCCCccoCco',
-    '...ocCCCccccccoddo',
-    '..oCWWCdoCWWCdooo.',
-    '..oooooooooooo....',
-  ]);
+    'o+=-oCCCCCCcccocdo',
+    '.ooo.oCCCCcccdo+-o',
+    '....oCCCo.occdoooo',
+    '...oWWCdo..occddo.',
+    '...ooooo...oooooo.',
+  ], 9, undefined, YP);
+  D('e_yeti4', [...yetiHead, ...yetiPass.slice(0, 3),
+    '.....ocCCoocddoo..',
+    '.....oCCdoWWCdo...',
+    '.....oooooooooo...',
+  ], 9, undefined, YP);
+  // wind-up: both fists hoist a snowball overhead, mouth wide in a roar
   D('e_yeti_throw', `
-    ......oooooo......
-    .oo.oWWWWCCco.oo..
-    oWCooWWWCCCcooCco.
-    oWCcoWCCCCccdoCCco
-    oWWCooCCccddooCCco
-    oWWCWWooooooWCCcco
-    .oWWWWWWWWWWWCCco.
-    .oWWCooooooooCCco.
-    .oWCodccccccdoCco.
-    .oWCodooccoocdoco.
-    .oWCodWeccWecdoco.
-    .oWCodccccccddoco.
-    .oWCCodWdWdWdoCco.
-    .oWCCCooooooCCCco.
-    .oWCWCCCWCCCCccco.
-    ..oCCWCCCCCCCcco..
-    ..ocCCCCCccccddo..
-    ...ocCCco.occcdo..
-    ..oCWWCdo.oCWWCdo.
-    ..ooooooo.ooooooo.
-  `);
+    ........oooooo........
+    .......oWWWWCCo.......
+    ......oWWWWCCCco......
+    ..oooooWWCCCCcdooooo..
+    .o+==+oCCCCcccdo+==-o.
+    .o=+==ooCccdddoo-==-o.
+    .oo=-o..oooooo..o--oo.
+    .oWCo...oo..oo...oCco.
+    .oWCo.ooWWooWWoo.oCco.
+    .oWCooWWWWWWWWWCooCco.
+    .oWCoWWWWWWWWWCCCoCco.
+    .oWCoWWWWWCCCCCCCoCco.
+    .oWCoWWWCoooCCooooCco.
+    .oWCoWWCo+WWo+WW=oCco.
+    .oWCoWCCo+We++We=oCco.
+    .oWCoWCCo++++==--oCco.
+    .oWCoWCCo+eeeeee-oCco.
+    .oWCoCCCo=eTDDDTeoCco.
+    ..oWoCCCCo==---=-oco..
+    ..oWCCCCCCoooooooCco..
+    ..oWCCCCCCCCCCCCcCco..
+    ...oWCCCCCCCCCCcccco..
+    ....oCCCCCCCCccccdo...
+    .....oCCCCCCCcccdo....
+    ......ocCCcoccddoo....
+    ......oWWCdoWWCdo.....
+    ......ooooooooooo.....
+  `, 11, undefined, YP);
   D('e_snowball', `
     ..oooo..
     .oWWWCo.
@@ -502,13 +544,6 @@
     ....oo....
     ....oo....
   `, 5, 0);
-
-  // overlay a block onto a copy of rows at (x, y); '_' in the block is transparent
-  const ov = (rows, x, y, block) => {
-    const g = rows.map((r) => r.split(''));
-    block.forEach((br, j) => { for (let k = 0; k < br.length; k++) if (br[k] !== '_' && g[y + j] && x + k >= 0 && x + k < g[y + j].length) g[y + j][x + k] = br[k]; });
-    return g.map((r) => r.join(''));
-  };
 
   // ================= BEACH / SEA =================
   // Snapjaw Crab: scuttles sideways on tiptoe; frames 3-4 are the claws-up snap it does when it stops
@@ -597,7 +632,7 @@
   D('e_puffer3', ov(pufferBase, 0, 2, tailC));
   D('e_puffer4', ov(ov(pufferBase, 0, 2, tailB), 7, 5, finUp));
   {
-    // the inflated ball is lathed in code so the sphere shading stays clean, then given a face by hand
+    // the inflated ball is lathed in code so the sphere shading stays clean, then given a scowl, pursed lips and a tail by hand
     const N = 22, c = 10.5, g = Array.from({ length: N }, () => Array(N).fill('.'));
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
@@ -616,17 +651,17 @@
       g[my][mx] = 'T'; g[by][bx] = 'T';
     }
     const face = R(`
-      _ooo_ooo_
-      oWWWoWWWo
-      oWWeoWWeo
-      oWWWoWWWo
-      _ooo_ooo_
-      _________
-      O__ooo___
-      ___oRo___
-      ____o____
+      oo_____oo_
+      _ooo__ooo_
+      _oWWo_oWWo
+      _oWeo_oWeo
+      __oo___oo_
+      __________
+      _____ooo__
+      ____oDDDo_
+      _____ooo__
     `);
-    D('e_puffer_big', ov(g.map((r) => r.join('')), 8, 5, face));
+    D('e_puffer_big', ov(ov(g.map((r) => r.join('')), 8, 5, face), 0, 8, ['oo__', 'oGo_', 'oyGo', 'oGo_', 'oo__']));
   }
 
   // Seagull: grumpy brow, black wing tips; a four-beat flap (up, level, down, level)
@@ -647,7 +682,8 @@
     ......................
     ......................
   `);
-  D('e_gull1', ov(gullBody, 0, 0, R(`
+  const G = (name, rows) => D(name, rows, 11, 13); // hitbox (9 tall) centred on the body; the down-stroke wing hangs below it
+  G('e_gull1', ov(gullBody, 0, 0, R(`
     ____ooo
     ___oeeso
     ___oesSso
@@ -657,13 +693,13 @@
     ______oosSSSso
     _______wosssoW
   `)));
-  D('e_gull2', ov(gullBody, 0, 4, R(`
+  G('e_gull2', ov(gullBody, 0, 4, R(`
     ___oooooo
     __oeessSSoooo
     ___ooosSSSSsso
     ______oossssoW
   `)));
-  D('e_gull3', ov(gullBody, 0, 8, R(`
+  G('e_gull3', ov(gullBody, 0, 8, R(`
     ________osssoW
     ________osSSso
     _______osSSSso
@@ -672,7 +708,7 @@
     _____oeeo
     ______oo
   `)));
-  D('e_gull4', ov(gullBody, 0, 6, R(`
+  G('e_gull4', ov(gullBody, 0, 6, R(`
     ________ooooo_
     ____ooooSSSsso
     __ooessSSSssoW
@@ -742,7 +778,7 @@
   `);
 
   // ================= SKY / FACTORY =================
-  // Nimbo: grumpy storm cloud glowering down at Jamie; frame 2 is the lit-from-within flash before a bolt
+  // Nimbo: grumpy storm cloud glowering down at Jamie; frame 2 is the lit-from-within flash before a bolt, frame 3 a blink
   const nimbo = R(`
     ............oooooo............
     ..........ooSSSSS0oo..........
@@ -761,7 +797,7 @@
     ......ooo..ooooo..oooo........
   `);
   D('e_nimbo1', nimbo);
-  D('e_nimbo3', ov(ov(nimbo, 6, 7, ['WeW', 'WeW']), 17, 7, ['WeW', 'WeW']));
+  D('e_nimbo3', ov(ov(nimbo, 6, 7, ['000', 'ooo']), 17, 7, ['000', 'ooo'])); // slow, sullen blink (needs a frameName change to show)
   D('e_nimbo2', ov(nimbo.map((r) => r.replace(/S/g, 'W').replace(/0/g, 'Y').replace(/9/g, 'y')), 10, 9, ['_ooooo_', 'oeeeeeo', '_ooooo_']));
 
   // Gearbot: wind-up tin robot; the key turns on its back and the antenna bobbles as it marches
@@ -860,24 +896,32 @@
   `);
 
   // ================= DESERT HAZARD =================
-  // Dust Devil: a squinting funnel of sand. Lathed in code so its bands spin smoothly over six frames.
+  // Dust Devil: a scowling funnel of sand. Lathed in code so its bands spin smoothly over six frames;
+  // the face holds still while the sand streams round beneath it.
   for (let f = 0; f < 6; f++) {
     const W = 18, H = 24, g = Array.from({ length: H }, () => Array(W).fill('.'));
-    for (let y = 0; y < H; y++) {
-      const t = y / (H - 1);
-      const hw = 8.4 - 6.6 * Math.pow(t, 0.75);
+    for (let y = 1; y < H; y++) {
+      const t = (y - 1) / (H - 2);
+      const hw = 8.2 - 6.4 * Math.pow(t, 0.75);
       const cx = 8.5 + Math.sin(y * 0.5 - f * Math.PI / 3) * 1.3 * Math.min(1, t * 2.5);
       const x0 = Math.round(cx - hw), x1 = Math.round(cx + hw);
       for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
-        if (x === x0 || x === x1 || y === 0) { g[y][x] = x === x0 && y > 0 && y < H - 2 ? 'j' : 'o'; continue; }
+        if (x === x0 || x === x1 || y === 1) { g[y][x] = 'o'; continue; }
         const u = J.clamp((x - cx) / hw, -1, 1);
         const sAng = Math.asin(u) / Math.PI * 5 + y * 0.42 + f * 0.5;
         let b = ((Math.floor(sAng) % 3) + 3) % 3; // 0 light, 1 mid, 2 dark
-        if (u > 0.5) b = Math.min(3, b + 1); else if (u < -0.55) b = Math.max(0, b - 1);
+        if (u > 0.45) b = Math.min(3, b + 1); else if (u < -0.6) b = Math.max(0, b - 1);
+        if (y === 2) b = Math.max(0, b - 1); // the lip catches the light
         g[y][x] = 'xzuj'[b];
       }
     }
+    { // round off the rim so it reads as a swirling lip rather than a lid
+      const r1 = g[1].join(''), a = r1.indexOf('o'), b = r1.lastIndexOf('o');
+      g[0] = g[0].map((c, x) => (x > a + 1 && x < b - 1 ? 'o' : c));
+      g[1] = g[1].map((c, x) => (x === a || x === b ? '.' : x === a + 1 || x === b - 1 ? 'o' : x > a + 1 && x < b - 1 ? (x < a + 6 ? 'x' : x < b - 4 ? 'z' : 'u') : c));
+      g[2][a] = '.'; g[2][a + 1] = 'o';
+    }
     g[H - 1] = g[H - 1].map((c) => (c === '.' ? '.' : 'o'));
-    D('e_devil' + (f + 1), ov(g.map((r) => r.join('')), 4, 6, ['oo______oo', '_ooo__ooo_', '_jWWe_jWWe', '_jWWe_jWWe']));
+    D('e_devil' + (f + 1), ov(g.map((r) => r.join('')), 4, 6, ['_o______o_', 'oooo__oooo', '_oWWo_oWWo', '_oWeo_oWeo', '__oo___oo_']));
   }
 })();
