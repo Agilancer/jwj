@@ -155,8 +155,10 @@
       this.ox = x; this.oy = y; this.dx = dx; this.dy = dy; this.len = len; this.alwaysAwake = true; this.light = Math.min(150, 70 + len * 0.5); this.lightA = 1; this.layer = 'front';
       for (let d = 8; d < len; d += 20) level.particles.add({ x: x + dx * d, y: y + dy * d, life: 12, color: '#fff7c8', size: 1, glow: true, fade: true });
     }
-    update() { this.t++; if (this.t > 11) this.dead = true; }
+    // the bolt itself lasts 12 frames; its light lingers and fades, so a dark cave stays lit for a moment
+    update() { this.t++; this.lightA = this.t < 12 ? 1 : Math.max(0, 1 - (this.t - 12) / 48); if (this.t > 60) this.dead = true; }
     draw(ctx, cx, cy) {
+      if (this.t > 11) return;
       const X = Math.round(this.ox - cx), Y = Math.round(this.oy - cy), k = this.t / 12;
       if (this.t < 3) { ctx.fillStyle = 'rgba(255,255,220,0.16)'; ctx.fillRect(0, 0, J.view.w, J.view.h); }
       const seed = this.t >> 1, pass = this.t < 8 ? [['#4a6af0', 2], ['#fff27a', 1], ['#ffffff', 0]] : [['#4a6af0', 1], ['#a8c8ff', 0]];
@@ -275,19 +277,34 @@
       L.particles.burst(x, y, 10, { color: ['#5a5272', '#8a84a4', '#3a3350'], speed: 1.6, life: 44, size: 3, fade: true, shrink: true, g: -0.03, drag: 0.94 });
       L.particles.add({ type: 'ring', x, y, r0: 6, r1: R + 10, life: 14, color: '#ffffff' });
     }
-    update() { this.t++; if (this.t > 18) this.dead = true; }
+    update() { this.t++; this.lightA = Math.max(0, 1 - this.t / 30); if (this.t > 30) this.dead = true; }
+    // a cluster of shaded fire puffs: white flash -> yellow -> orange -> red rims -> grey smoke that drifts up
     draw(ctx, cx, cy) {
-      const X = Math.round(this.cx - cx), Y = Math.round(this.cy - cy), k = this.t / 18, R = this.R;
-      if (this.t < 2) { ctx.fillStyle = 'rgba(255,240,200,0.2)'; ctx.fillRect(0, 0, J.view.w, J.view.h); }
-      const r = R * J.ease.outQuad(Math.min(1, this.t / 7));
-      if (this.t < 12) {
-        ctx.fillStyle = this.t < 3 ? '#ffffff' : '#ff7a1e'; J.pxDisc(ctx, X, Y, r);
-        ctx.fillStyle = this.t < 3 ? '#fff7c8' : '#ffd060'; J.pxDisc(ctx, X, Y, r * (0.78 - k * 0.5));
-        if (this.t > 4) { ctx.fillStyle = '#ffffff'; J.pxDisc(ctx, X - 2, Y - 2, Math.max(0, r * (0.45 - k * 0.6))); }
+      const X = Math.round(this.cx - cx), Y = Math.round(this.cy - cy), t = this.t, R = this.R;
+      if (t < 2) { ctx.fillStyle = 'rgba(255,240,200,0.22)'; ctx.fillRect(0, 0, J.view.w, J.view.h); }
+      if (t < 3) { ctx.fillStyle = '#ffffff'; J.pxDisc(ctx, X, Y, R * (0.35 + t * 0.2)); return; }
+      const grow = J.ease.outQuad(Math.min(1, t / 8));
+      for (let i = 0; i < BLAST_PUFFS.length; i++) {
+        const [a, d, s] = BLAST_PUFFS[i], age = t - i * 0.6, smoke = age > 14;
+        if (smoke && i % 2) continue; // half the puffs burn out, the rest turn to smoke
+        const rise = Math.max(0, t - 12) * (0.7 + d * 0.6);
+        const px = X + Math.round(Math.cos(a) * d * R * grow * (smoke ? 0.8 : 1)), py = Y + Math.round(Math.sin(a) * d * R * grow - rise);
+        const r = s * R * (0.5 + grow * 0.5) * (smoke ? Math.max(0, 0.8 - (age - 14) / 18) : 1);
+        if (r < 1) continue;
+        const rim = smoke ? '#5a5272' : age < 6 ? '#ffb040' : age < 10 ? '#e8501a' : '#a02a1a';
+        const body = smoke ? '#8a84a4' : age < 6 ? '#ffe27a' : age < 10 ? '#ff8a2a' : '#d0481a';
+        const core = smoke ? '#c4c0d8' : age < 6 ? '#ffffff' : age < 10 ? '#ffd060' : '#ff8a2a';
+        if (smoke) ctx.globalAlpha = Math.max(0.25, 0.85 - (age - 14) / 24);
+        ctx.fillStyle = rim; J.pxDisc(ctx, px, py, r);
+        ctx.fillStyle = body; J.pxDisc(ctx, px - 1, py - 1, r - 1.5);
+        if (r > 4) { ctx.fillStyle = core; J.pxDisc(ctx, px - Math.round(r * 0.3), py - Math.round(r * 0.3), r * 0.45); }
+        ctx.globalAlpha = 1;
       }
-      if (this.t >= 6) { ctx.globalAlpha = Math.max(0, 1 - (this.t - 6) / 12); ctx.fillStyle = '#5a5272'; J.pxRing(ctx, X, Y, r + (this.t - 6)); J.pxRing(ctx, X, Y, r + (this.t - 6) - 1); ctx.globalAlpha = 1; }
     }
   }
+  // puff layout: [angle, distance (x R), radius (x R)]
+  const BLAST_PUFFS = [[0, 0, 0.5], [-0.4, 0.55, 0.34], [1.2, 0.5, 0.3], [2.3, 0.58, 0.33], [3.3, 0.5, 0.3], [4.3, 0.6, 0.32], [5.3, 0.5, 0.3], [-1.57, 0.78, 0.26]];
+  J.Blast = Blast; // new J.Blast(level, x, y, radius): area blast (hits foes, breaks bricks / cracked walls)
   class Bomb extends E.Proj {
     constructor(level, p, vx, vy) { super(level, p.cx + p.facing * 4, p.y + 8, 10, 10); this.kind = 'bomb'; this.owner = p; this.vx = vx; this.vy = vy; this.fuse = 100; this.alwaysAwake = true; this.light = 22; }
     update() {
@@ -691,11 +708,11 @@
     }
   }
   class Gust extends E.Ent {
-    constructor(level, p) { const w = 84, h = 46; super(level, p.facing > 0 ? p.cx + 2 : p.cx - 2 - w, p.y + p.h / 2 - h / 2 - 4, w, h); this.dir = p.facing; this.alwaysAwake = true; this.layer = 'front'; this.first = new Set(); }
+    constructor(level, p) { const w = 96, h = 46; super(level, p.facing > 0 ? p.cx + 2 : p.cx - 2 - w, p.y + p.h / 2 - h / 2 - 4, w, h); this.dir = p.facing; this.alwaysAwake = true; this.layer = 'front'; this.first = new Set(); }
     update() {
       this.t++;
-      const L = this.level, k = 1 - this.t / 18;
-      if (this.t > 18) { this.dead = true; return; }
+      const L = this.level, k = 1 - this.t / GUST_LIFE;
+      if (this.t > GUST_LIFE) { this.dead = true; return; }
       for (const e of L.entities) {
         if (e.dead || e === this || !J.overlap(this, e)) continue;
         if (e.enemyShot) { e.dead = true; L.add(new Reflected(L, e, this.dir)); sfx('reflect'); L.particles.add({ type: 'ring', x: e.cx, y: e.cy, r0: 2, r1: 10, life: 8, color: '#ffffff' }); continue; }
@@ -714,21 +731,35 @@
         J.phys.moveX(e, L.room, L); e.vx = keep; e.dir = this.dir;
       }
     }
+    // crescent wind fronts rolling out of the horn plus curling streaks; each pixel gets a teal
+    // shadow under it so the gust reads on bright skies as well as in caves
     draw(ctx, cx, cy) {
-      const k = this.t / 18, X0 = Math.round((this.dir > 0 ? this.x : this.x + this.w) - cx), Y0 = Math.round(this.y - cy);
-      ctx.fillStyle = '#ffffff';
-      for (let i = 0; i < 7; i++) {
-        const yy = Y0 + 4 + i * 6 + Math.round(Math.sin(this.t * 0.6 + i * 1.7) * 2), spread = (i - 3) * k * 3;
-        const d0 = (k * 70 + i * 13) % 84, len = 10 + (i * 5) % 12;
-        ctx.globalAlpha = Math.max(0, (1 - k) * (0.5 + (i % 3) * 0.2));
-        ctx.fillRect(Math.round(X0 + this.dir * d0 - (this.dir < 0 ? len : 0)), Math.round(yy + spread), len, 1);
-        // curled tip
-        const tx = Math.round(X0 + this.dir * (d0 + len)), ty = Math.round(yy + spread);
-        ctx.fillRect(tx, ty - 1, 2, 1); ctx.fillRect(tx + this.dir * 2, ty - 2, 1, 2);
+      const t = this.t, d = this.dir, k = t / GUST_LIFE;
+      const ox = Math.round((d > 0 ? this.x : this.x + this.w) - cx), oy = Math.round(this.cy - cy);
+      const dot = (x, y, w, h, c) => { ctx.fillStyle = '#167a78'; ctx.fillRect(x, y + 1, w, h); ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+      for (let f = 0; f < 3; f++) {
+        const age = t - f * 4, kk = age / GUST_LIFE;
+        if (age < 0 || kk >= 1) continue;
+        const r = 5 + age * 4.4, span = Math.min(0.42 + kk * 0.4, Math.asin(Math.min(1, 24 / r))), n = Math.max(6, Math.round(r * span * 2.4)); // a cone as tall as the gust's reach
+        ctx.globalAlpha = Math.min(1, (1 - kk) * 1.4);
+        for (let i = 0; i <= n; i++) {
+          const a = -span + (i / n) * span * 2, edge = Math.abs(a) / span;
+          dot(ox + d * Math.round(Math.cos(a) * r), oy + Math.round(Math.sin(a) * r * 0.95), 1, edge > 0.75 ? 1 : 2, edge > 0.6 ? '#b0ffe0' : '#ffffff');
+        }
+      }
+      for (let i = 0; i < 6; i++) {
+        const yy = oy - 15 + i * 6 + Math.round(Math.sin(t * 0.6 + i * 1.7) * 2) + Math.round((i - 2.5) * k * 4);
+        const d0 = 6 + ((k * 80 + i * 17) % 80), len = 8 + (i * 5) % 10;
+        ctx.globalAlpha = Math.max(0, (1 - k) * (0.6 + (i % 3) * 0.15));
+        const x0 = Math.round(ox + d * d0 - (d < 0 ? len : 0));
+        dot(x0, yy, len, 1, '#ffffff');
+        const tx = Math.round(ox + d * (d0 + len)); // curled tip
+        dot(tx, yy - 1, 2, 1, '#ffffff'); dot(tx + d * 2, yy - 3, 1, 2, '#ffffff'); dot(tx + d, yy - 4, 1, 1, '#b0ffe0');
       }
       ctx.globalAlpha = 1;
     }
   }
+  const GUST_LIFE = 22;
   POWERS.gale = {
     action: true,
     ground(p) { p.galeHop = false; },
@@ -926,6 +957,13 @@
       this.t++; this.stT++;
       const L = this.level, p = this.owner;
       if (!p.has('buddy') || p.buddy !== this) { this.dead = true; L.particles.burst(this.cx, this.cy, 8, { color: ['#3a8ee8', '#8ee0ff', '#ffffff'], speed: 1.6, life: 20, size: 2, fade: true, g: 0.05 }); return; }
+      if (p.state === 'win') { // circles over Jamie's head while he celebrates
+        const a = this.t * 0.09, tx = p.cx + Math.cos(a) * 16, ty = p.y - 14 + Math.sin(a * 2) * 4;
+        this.vx = J.clamp((tx - this.cx) * 0.2, -4, 4); this.vy = J.clamp((ty - this.cy) * 0.2, -4, 4); this.x += this.vx; this.y += this.vy;
+        if (Math.abs(this.vx) > 0.2) this.dirF = J.sign(this.vx);
+        if (this.t % 50 === 0) sfx('chirp');
+        return;
+      }
       if (!alive(p)) { this.y += Math.sin(this.t * 0.2) * 0.3; return; }
       if (this.peckT > 0) this.peckT--;
       let tx = p.cx - p.facing * 15, ty = p.y - 9 + Math.sin(this.t * 0.11) * 3, spd = 0.14, maxV = 5;
@@ -976,6 +1014,116 @@
       if (!p.buddy || p.buddy.dead || p.buddy.room !== L.room) { p.buddy = L.add(new Buddy(L, p)); if (L.t > 10) sfx('chirp'); }
     },
     off(p) { if (p.buddy) { p.buddy.owner = p; p.buddy = null; } },
+  };
+
+  // ======================= HUD: THE TWO ABILITY SLOTS =======================
+  // ui.drawHUD calls J.hudSlots.draw(ctx, L, x, y): two boxes, each tagged with the button that
+  // fires it (B / C on touch, X / C on keys, the pad's own face buttons), with pop / tumble
+  // animations on pickup and loss and a clockwise cooldown sweep.
+  const GL = { // 5x5 glyphs for the button chips
+    A: ['.###.', '#...#', '#####', '#...#', '#...#'], B: ['####.', '#...#', '####.', '#...#', '####.'], C: ['.####', '#....', '#....', '#....', '.####'],
+    X: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'], Y: ['#...#', '.#.#.', '..#..', '..#..', '..#..'],
+  };
+  const glyph = (ctx, ch, x, y) => { const g = GL[ch]; if (g) for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (g[r][c] === '#') ctx.fillRect(x + c, y + r, 1, 1); };
+  function chipStyle(btn) {
+    const d = J.input.lastDevice, two = btn === 'action2';
+    if (d === 'pad') {
+      const fam = J.input.padLabel('action');
+      if (fam === 'SQUARE') return { round: true, fill: '#3a2e52', ink: two ? '#52e0b0' : '#ff8ad8', shape: two ? 'tri' : 'sq' };
+      if (fam === 'Y') return { round: true, fill: '#4a4462', ink: '#ffffff', ch: two ? 'X' : 'Y' }; // Switch: Y left, X top
+      return two ? { round: true, fill: '#e8b018', ink: '#2a1631', ch: 'Y' } : { round: true, fill: '#2e6ad8', ink: '#ffffff', ch: 'X' };
+    }
+    if (d === 'keys') return { key: true, fill: '#ece4f4', ink: '#2a1631', ch: two ? 'C' : 'X' };
+    return two ? { round: true, fill: '#4cb848', ink: '#ffffff', ch: 'C' } : { round: true, fill: '#2e96e8', ink: '#ffffff', ch: 'B' };
+  }
+  function chip(ctx, x, y, btn) { // 9x9, top-left at (x, y)
+    const s = chipStyle(btn), O = '#2a1631';
+    ctx.fillStyle = O;
+    if (s.key) {
+      ctx.fillRect(x, y, 9, 9);
+      ctx.fillStyle = '#9a90b0'; ctx.fillRect(x + 1, y + 1, 7, 7);
+      ctx.fillStyle = s.fill; ctx.fillRect(x + 1, y + 1, 7, 6);
+      ctx.fillStyle = s.ink; glyph(ctx, s.ch, x + 2, y + 2);
+      return;
+    }
+    ctx.fillRect(x + 2, y, 5, 1); ctx.fillRect(x + 1, y + 1, 7, 1); ctx.fillRect(x, y + 2, 9, 5); ctx.fillRect(x + 1, y + 7, 7, 1); ctx.fillRect(x + 2, y + 8, 5, 1);
+    ctx.fillStyle = s.fill; ctx.fillRect(x + 2, y + 1, 5, 7); ctx.fillRect(x + 1, y + 2, 7, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x + 2, y + 1, 5, 1);
+    ctx.fillStyle = s.ink;
+    if (s.shape === 'sq') { ctx.fillRect(x + 2, y + 2, 5, 1); ctx.fillRect(x + 2, y + 6, 5, 1); ctx.fillRect(x + 2, y + 2, 1, 5); ctx.fillRect(x + 6, y + 2, 1, 5); }
+    else if (s.shape === 'tri') { ctx.fillRect(x + 4, y + 2, 1, 1); ctx.fillRect(x + 3, y + 3, 1, 2); ctx.fillRect(x + 5, y + 3, 1, 2); ctx.fillRect(x + 2, y + 5, 1, 1); ctx.fillRect(x + 6, y + 5, 1, 1); ctx.fillRect(x + 2, y + 6, 5, 1); }
+    else glyph(ctx, s.ch, x + 2, y + 2);
+  }
+  // clockwise sweep: the part of the icon still cooling down is shaded (angle per pixel cached once)
+  const SW = 20, IC = 16;
+  let ANG = null;
+  function sweep(ctx, x, y, frac) {
+    if (!ANG) { ANG = new Float32Array(IC * IC); for (let j = 0; j < IC; j++) for (let i = 0; i < IC; i++) { const a = Math.atan2(i + 0.5 - IC / 2, -(j + 0.5 - IC / 2)) / (Math.PI * 2); ANG[j * IC + i] = a < 0 ? a + 1 : a; } }
+    const lit = 1 - frac;
+    ctx.fillStyle = 'rgba(14,6,26,0.68)';
+    for (let j = 0; j < IC; j++) {
+      let run = -1;
+      for (let i = 0; i <= IC; i++) {
+        const dark = i < IC && ANG[j * IC + i] >= lit;
+        if (dark && run < 0) run = i;
+        else if (!dark && run >= 0) { ctx.fillRect(x + run, y + j, i - run, 1); run = -1; }
+      }
+    }
+    // the sweep's leading edge
+    const a = lit * Math.PI * 2;
+    ctx.fillStyle = '#fff6d8';
+    for (let r = 2; r < 8; r += 1.5) ctx.fillRect(Math.round(x + IC / 2 - 0.5 + Math.sin(a) * r), Math.round(y + IC / 2 - 0.5 - Math.cos(a) * r), 1, 1);
+  }
+  J.hudSlots = {
+    width: 2 * SW + 6,
+    draw(ctx, L, x0, y0) {
+      const p = L.player, ui = J.ui, t = L.t;
+      if (!p.hudCool) { p.hudCool = [0, 0]; p.hudReady = [-99, -99]; }
+      for (let i = 0; i < 2; i++) {
+        const kind = p.powers[i], fx = p.slotFx[i], dt = fx ? t - fx.t : 999;
+        let x = x0 + i * (SW + 6);
+        const y = y0;
+        let edge = kind ? '#c8b8e8' : '#5e4e78', fill = kind ? 'rgba(28,16,44,0.74)' : 'rgba(28,16,44,0.38)';
+        if (fx && fx.kind === 'gain' && dt < 22) edge = dt % 6 < 3 ? '#ffffff' : '#ffe27a';
+        if (fx && fx.kind === 'lose' && dt < 26) { edge = dt % 6 < 3 ? '#ff5a4a' : '#ffb0a0'; if (dt < 10) x += dt % 4 < 2 ? 1 : -1; }
+        // cooldown bookkeeping (ready blink when it runs out)
+        const frac = kind ? J.clamp(p.cooldown(kind) || 0, 0, 1) : 0;
+        if (p.hudCool[i] > 0 && frac === 0 && kind) p.hudReady[i] = t;
+        p.hudCool[i] = frac;
+        if (t - p.hudReady[i] < 8) edge = '#ffffff';
+        ui.panel(ctx, x, y, SW, SW, fill, edge);
+        const ix = x + (SW - IC) / 2, iy = y + (SW - IC) / 2;
+        if (!kind) { // empty socket
+          ctx.fillStyle = '#4a3c62'; ctx.fillRect(ix + 7, iy + 5, 2, 6); ctx.fillRect(ix + 5, iy + 7, 6, 2);
+        } else {
+          let ox = 0, oy = 0;
+          if (fx && fx.kind === 'gain' && dt < 16) oy = -Math.round(Math.sin(Math.min(1, dt / 10) * Math.PI) * 5);
+          if (fx && fx.slide && dt < 10) ox = Math.round((SW + 6) * (1 - dt / 10));
+          A.draw(ctx, J.POWER_ICON[kind], ix + IC / 2 + ox, iy + IC + oy, dt < 4 && fx.kind === 'gain' ? { sil: '#ffffff' } : {});
+          if (frac > 0) sweep(ctx, ix, iy, frac);
+          if (t - p.hudReady[i] < 8) { ctx.fillStyle = '#ffffff'; const k = t - p.hudReady[i]; ctx.fillRect(ix - 1 + k, iy - 1, 2, 1); ctx.fillRect(ix + IC - 1 - k, iy + IC, 2, 1); }
+        }
+        // pickup sparkles / the old icon tumbling out
+        if (fx && fx.kind === 'gain' && dt < 14) {
+          ctx.fillStyle = dt % 4 < 2 ? '#ffffff' : '#ffe27a';
+          const r = 8 + dt;
+          for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; ctx.fillRect(Math.round(x + SW / 2 + Math.cos(a) * r), Math.round(y + SW / 2 + Math.sin(a) * r), 2, 2); }
+        }
+        if (fx && fx.icon && dt < 34) {
+          const k = dt;
+          if (k % 4 < 3) A.draw(ctx, J.POWER_ICON[fx.icon], Math.round(ix + IC / 2 + k * 0.8), Math.round(iy + IC - k * 2.4 + k * k * 0.11), { alpha: Math.max(0.2, 1 - k / 34) });
+        }
+        // button chips: the slot's own button, or both when this is the only ability with an action
+        const btns = kind ? p.slotButtons(i) : [i ? 'action2' : 'action'];
+        if (btns) {
+          if (!kind) ctx.globalAlpha = 0.55;
+          const n = btns.length;
+          for (let b = 0; b < n; b++) chip(ctx, x + SW - 6 - (n - 1 - b) * 8, y + SW - 5, btns[b]);
+          ctx.globalAlpha = 1;
+        }
+      }
+      return x0 + 2 * (SW + 6) - 6;
+    },
   };
 
   // ======================= 15. SURF BOARD =======================

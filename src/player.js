@@ -32,14 +32,18 @@
   const SCARF_DEF = ['#a8341c', '#ef6c27', '#ffb65c'];
   const scarfOf = (kind) => { const v = kind && J.art.variants[kind]; return v && v.r ? [v.R || v.r, v.r, v.q || v.r] : SCARF_DEF; };
   // jacket from slot 1 + scarf from slot 2, as one cached palette variant
+  // (slot 2 also lends its boots / extras where slot 1 leaves them alone, e.g. Rocket Boots' glow)
+  const JACKET = ['J', 'j', 'i', 'k'], SCARF = ['R', 'r', 'q'];
   const lookOf = (a, b) => {
     if (a === 'tiny') a = null; if (b === 'tiny') b = null;
     if (!a && !b) return '';
     if (!b || a === b) return a;
     const name = (a || '') + '+' + b;
     if (!J.art.variants[name]) {
-      const va = (a && J.art.variants[a]) || {}, vb = J.art.variants[b] || {}, o = Object.assign({}, va);
-      for (const k of ['R', 'r', 'q']) if (vb[k]) o[k] = vb[k]; else delete o[k];
+      const va = (a && J.art.variants[a]) || {}, vb = J.art.variants[b] || {}, o = {};
+      for (const k in vb) if (!JACKET.includes(k) && !SCARF.includes(k)) o[k] = vb[k];
+      for (const k in va) if (!SCARF.includes(k)) o[k] = va[k];
+      for (const k of SCARF) if (vb[k]) o[k] = vb[k];
       V(name, o);
     }
     return name;
@@ -94,6 +98,7 @@
       this.dropThrough = 0;
     }
     get cx() { return this.x + this.w / 2; }
+    get cy() { return this.y + this.h / 2; }
     get bottom() { return this.y + this.h; }
     // slot 1 is also readable as `power` (older code); has() is true for either slot
     get power() { return this.powers[0]; }
@@ -136,6 +141,8 @@
       if (oldH) { this.y = oldBottom - this.h; this.x = oldCx - this.w / 2; }
     }
     // pick up an ability: fill the empty slot, or swap out the OLDER one (it pops out behind Jamie)
+    // (slotFx drives the HUD: 'gain' pops the new icon in, 'lose' tumbles `icon` out of the box,
+    //  slide: the icon now in slot 1 moved over from slot 2)
     give(kind) {
       const L = this.level, pw = this.powers.slice();
       let slot = pw[0] ? (pw[1] ? (this.age[0] <= this.age[1] ? 0 : 1) : 1) : 0;
@@ -143,20 +150,21 @@
       pw[slot] = kind; this.age[slot] = ++this.ageN;
       this.setPowers(pw[0], pw[1]);
       slot = this.slotOf(kind);
-      this.slotFx[slot] = { t: L.t, kind: 'gain' };
+      this.slotFx[slot] = { t: L.t, kind: 'gain', icon: old };
       if (old && J.DroppedPower) L.add(new J.DroppedPower(L, old, this.cx, this.y + this.h - 6, -this.facing));
       return slot;
     }
     // a hit knocks off the most recently acquired ability
     losePower() {
-      const pw = this.powers.slice();
+      const pw = this.powers.slice(), t = this.level.t;
       const slot = pw[1] && this.age[1] >= this.age[0] ? 1 : 0;
       const old = pw[slot];
       pw[slot] = null;
-      if (slot === 0 && pw[1]) { pw[0] = pw[1]; pw[1] = null; this.age[0] = this.age[1]; }
+      const slide = slot === 0 && !!pw[1];
+      if (slide) { pw[0] = pw[1]; pw[1] = null; this.age[0] = this.age[1]; }
       this.setPowers(pw[0], pw[1], true);
-      this.slotFx[pw[0] && slot === 0 ? 1 : slot] = { t: this.level.t, kind: 'lose', icon: old };
-      if (slot === 0 && pw[0]) this.slotFx[0] = { t: this.level.t, kind: 'gain' };
+      this.slotFx[slot] = { t, kind: 'lose', icon: old, slide };
+      if (slide) this.slotFx[1] = { t, kind: 'lose', icon: null };
       return old;
     }
     collect(kind, x, y) {
@@ -247,6 +255,10 @@
       const env = room.def, gm = env.gravity || 1, wind = env.wind || 0;
       const wasSwim = this.swimming;
       this.senseLiquid();
+      if (wind && L.t % 7 === 0) { // leaves and grit carried across the screen
+        const c = L.cam;
+        L.particles.add({ x: c.x + (wind < 0 ? J.view.w + 4 : -4), y: c.y + Math.random() * J.view.h, vx: wind * J.rr(3.2, 4.8), vy: J.rr(-0.3, 0.3), life: Math.round(J.view.w / (Math.abs(wind) * 3.2)) + 10, color: J.pick(['#ffffff', '#e8dcc8', '#c8e8a0']), size: J.pick([1, 1, 2]), wob: true });
+      }
       // special movement owned by an ability (grapple, drill, stone...): it drives the whole frame
       if (this.mode && this.state === 'normal') {
         if (this.mode.update(this) !== false) { if (this.state !== 'dead') this.updateScarf(); return; }
@@ -623,28 +635,31 @@
       this.vx = 0;
       if (W.land < 0) return;
       const t = this.stateT, since = t - W.land;
-      const DANCE_END = 212, THUMB = 224, BEAT = 22;
+      // the clear jingle starts ~36 frames after the bell: hops land on its beats and the thumbs-up
+      // lands on the downbeat of bar 3 (BEAT = 24 frames at 150 bpm)
+      const song = J.audio.SONGS && J.audio.SONGS.clear, BEAT = Math.round(3600 / ((song && song.bpm) || 150)), B0 = 36;
+      const THUMB = B0 + BEAT * 8, DANCE_END = THUMB - (BEAT >> 1);
       if (t >= THUMB) {
         if (W.phase !== 'thumb') {
           W.phase = 'thumb'; this.sqx = 0.8; this.sqy = 1.2; J.audio.play('select');
           L.particles.burst(this.cx + 7, this.y + 4, 10, { color: ['#ffffff', '#ffe27a', '#8ee0ff'], speed: 1.8, life: 26, size: 1, fade: true, drag: 0.92 });
         }
         if ((t - THUMB) % 26 === 13) L.particles.add({ type: 'sprite', sprite: 'spark1', x: this.cx + J.rr(-12, 12), y: this.y + J.rr(-6, 10), life: 16, fade: true });
-      } else if (t >= DANCE_END) { W.phase = 'front'; }
+      } else if (t >= DANCE_END) { if (W.phase !== 'front') { W.phase = 'front'; this.facing = 1; } }
       else if (since >= 6 && since < 40 && t < DANCE_END - 40) {
         W.phase = 'walk'; this.vx = 1.4; this.facing = 1; J.phys.moveX(this, L.room, L); this.animDist += 1.4;
         if (this.hitWall) this.vx = 0;
       } else if (since >= 40 || t >= DANCE_END - 40) {
         if (W.phase !== 'dance') { W.phase = 'dance'; W.t0 = t; }
-        const dt = t - W.t0, beat = Math.floor(dt / BEAT);
-        W.step = Math.floor(dt / (BEAT / 2)) % 4;
-        if (dt % BEAT === 0 && this.onGround) { // a hop on every beat, a turn every second one
+        const bt = Math.max(0, t - B0), beat = Math.floor(bt / BEAT);
+        W.step = Math.floor(bt / (BEAT >> 1)) % 4; // four dance poses, one per half beat
+        if (t >= B0 && bt % BEAT === 0 && this.onGround) { // a hop on every beat (lands on the off-beat), a turn every second one
           this.vy = -2.7; this.onGround = false; this.sqx = 0.82; this.sqy = 1.18;
-          if (beat % 2 === 0 && beat > 0) this.facing = -this.facing;
+          if (beat % 2 === 0 && t - W.t0 > BEAT) this.facing = -this.facing;
           L.dust(this.cx, this.bottom, 2);
           L.particles.add({ type: 'sprite', sprite: 'spark1', x: this.cx + this.facing * 10, y: this.y - 2, life: 14, fade: true });
         }
-        if (this.onGround && dt % BEAT === 9) { this.sqx = 1.16; this.sqy = 0.84; }
+        if (this.onGround && bt % BEAT === (BEAT >> 1) + 2) { this.sqx = 1.16; this.sqy = 0.84; }
       } else W.phase = 'land';
     }
     // ---------- scarf (verlet chain) ----------
@@ -765,7 +780,7 @@
           if (this.jetting) { ctx.fillStyle = L.t % 4 < 2 ? '#ffe070' : '#ff8a20'; ctx.fillRect(x - this.facing * 8 - 4, y - 12, 2, 3 + (L.t % 3)); ctx.fillRect(x - this.facing * 8 + 2, y - 12, 2, 3 + ((L.t + 1) % 3)); }
         }
         for (let i = 0; i < 2; i++) { const d = POWERS[this.powers[i]]; if (d && d.back) d.back(this, ctx, x, y, lay0, sc, flip); }
-        if (!this.stoneOn || true) this.drawScarf(ctx, cx, cy);
+        this.drawScarf(ctx, cx, cy);
         ctx.globalAlpha = 1;
       }
       if (tinyNow) {
@@ -780,8 +795,7 @@
           J.drawJamie(ctx, poseName, x, y, Object.assign({}, o, { alpha: 0.3 }));
           ctx.globalAlpha = 0.5;
         } else this.layout = J.drawJamie(ctx, poseName, x, y, o);
-        if (!['climb1', 'climb2', 'hurt', 'front', 'thumbsup'].includes(poseName) || !J.JAMIE_POSES[poseName]) this.drawScarfKnot(ctx, x, y, this.layout);
-        else if (poseName === 'front' || poseName === 'thumbsup') this.drawScarfKnot(ctx, x, y, this.layout);
+        if (!['climb1', 'climb2', 'hurt'].includes(poseName)) this.drawScarfKnot(ctx, x, y, this.layout);
       }
       // accessories in front
       const lay = this.layout || J.jamiePose('idle');
@@ -806,19 +820,21 @@
         ctx.fillStyle = this.fuel > 30 ? '#ffd040' : '#ff4a4a'; ctx.fillRect(x - 7, y - this.h - 17, Math.round(14 * this.fuel / 120), 1);
       }
     }
-    // wind streaks for rooms with room.def.wind (drawn in view space, no particles spent)
+    // wind streaks for rooms with room.def.wind (drawn in view space: a bright head and a fading tail)
     drawWind(ctx) {
       const L = this.level, wind = L.room.def.wind;
       if (!wind) return;
-      const vw = J.view.w, vh = J.view.h, sp = wind * 5, n = Math.min(14, 6 + Math.round(Math.abs(wind) * 8));
+      const vw = J.view.w, vh = J.view.h, dir = wind > 0 ? 1 : -1, sp = wind * 6, n = Math.min(18, 8 + Math.round(Math.abs(wind) * 10));
       ctx.fillStyle = '#ffffff';
       for (let k = 0; k < n; k++) {
-        const len = 8 + (k * 7) % 14, span = vw + 60;
-        const xx = (((k * 97.3 + L.t * sp * (0.7 + (k % 4) * 0.2) - L.cam.x * 0.6) % span) + span) % span - 30;
-        const yy = Math.round(((k * 53.7 - L.cam.y * 0.6) % vh + vh) % vh + Math.sin(L.t * 0.05 + k) * 3);
-        ctx.globalAlpha = 0.16 + (k % 3) * 0.08;
-        ctx.fillRect(Math.round(xx), yy, len, 1);
-        ctx.fillRect(Math.round(xx + (wind > 0 ? len : -3)), yy + (k % 2 ? 1 : -1), 3, 1);
+        const len = 12 + (k * 7) % 18, span = vw + 80;
+        const xx = Math.round((((k * 97.3 + L.t * sp * (0.7 + (k % 4) * 0.2) - L.cam.x * 0.6) % span) + span) % span - 40);
+        const yy = Math.round(((k * 53.7 - L.cam.y * 0.6) % vh + vh) % vh + Math.sin(L.t * 0.06 + k) * 3);
+        const head = dir > 0 ? xx + len - 5 : xx, a = 0.5 + (k % 3) * 0.12;
+        ctx.globalAlpha = a; ctx.fillRect(head, yy, 5, 1);
+        ctx.globalAlpha = a * 0.5; ctx.fillRect(dir > 0 ? xx + 4 : xx + 5, yy, len - 9, 1);
+        ctx.globalAlpha = a * 0.25; ctx.fillRect(dir > 0 ? xx : xx + len - 4, yy, 4, 1);
+        if (k % 4 === 0) { ctx.globalAlpha = a * 0.7; ctx.fillRect(head + (dir > 0 ? 5 : -2), yy + (Math.floor(L.t / 8 + k) % 2 ? -1 : 1), 2, 1); } // flutter at the tip
       }
       ctx.globalAlpha = 1;
     }
