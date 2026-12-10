@@ -415,4 +415,115 @@
       rooms: { main, ossuary: b.room() },
     });
   })();
+
+  // ============================================================
+  // LEVEL 38 - OBSIDIAN LABYRINTH
+  // Idea: keys open the way. Three gates, three keys, each found a different way: up a teleporter
+  // into a sealed gallery, at the top of a switch-block stair, at the end of a teleporter climb.
+  // The rooms are dark: lamps stay lit once touched, and they mark the way back.
+  // ============================================================
+  (() => {
+    const m = new R(232);
+    m.ground(0, 231);
+    // the far west: the Reliquary pocket behind a 2-thick wall of glass-rock (the world's super-
+    // secret: Blink through the wall, then Thunder the block inside). A torch marks the wall.
+    m.fill(0, 0, 1, 16, 'X'); m.fill(2, 0, 4, 9, 'X'); m.fill(5, 3, 6, 13, 'X');
+    m.door(3, 13, { to: 'reliquary', door: 0, secret: true });
+    m.set(7, 10, 'T');
+    m.set(9, 13, '@');
+    m.e(11, 13, 'lamp:120:on');
+    // -- INTRO: a Thunder Rod (it lights the dark), lamps along the floor, the Gloomhound's debut
+    m.str(14, 10, 'b!b'); m.items.push({ x: 15, y: 10, item: 'thunder' });
+    m.e(19, 13, 'lamp');
+    m.coins(21, 12, 3);
+    m.e(28, 13, 'hound');
+    m.e(36, 13, 'lamp');
+    m.coins(31, 12, 3);
+    // -- GATE 1: a corridor under a mass of obsidian, shut by a lock. A teleporter pad by the door
+    //    leads up into the sealed gallery inside the rock: key 1, the Hexmage's debut, gem 1.
+    m.fill(40, 0, 79, 8, 'X'); m.fill(44, 3, 66, 6, '.');
+    m.e(52, 13, 'tele:1'); m.e(46, 6, 'tele:1');
+    m.coins(50, 12, 2); m.coins(53, 12, 2);
+    m.e(48, 6, 'lamp');
+    m.e(57, 6, 'mage');
+    m.set(55, 4, '1'); m.coins(60, 5, 3);
+    m.e(64, 6, 'key');
+    m.e(62, 6, 'lamp');
+    m.e(72, 9, 'lock:5');
+    m.e(69, 13, 'lamp');
+    m.set(76, 13, 'k');
+    // -- GATE 2: the switch-block stair. A Blink Charm first. Bump the red switch: the stair to key 2
+    //    appears, but the red bridge over the lava goes. Climb, take the key, flip it back, cross.
+    m.str(81, 10, '!'); m.items.push({ x: 81, y: 10, item: 'blink' });
+    m.e(84, 13, 'lamp');
+    m.e(88, 10, 'switch:red');
+    for (const [x, y] of [[91, 11], [92, 11], [94, 9], [95, 9], [97, 7], [98, 7]]) m.e(x, y, 'sblock:red:off');
+    m.fill(99, 6, 104, 6, 'X');
+    m.e(101, 5, 'key'); m.set(103, 5, '2');
+    m.door(100, 5, { to: 'vault', door: 0, secret: true, hidden: true });
+    lava(m, 106, 113);
+    for (let x = 106; x <= 113; x++) m.e(x, 14, 'sblock:red:on');
+    m.coins(107, 12, 6);
+    m.door(116, 13, { hidden: true });
+    m.e(119, 13, 'lamp');
+    m.fill(118, 0, 129, 8, 'X');
+    m.e(124, 9, 'lock:5');
+    // -- TWIST, gate 3: a wall of obsidian with a slot near the top. A teleporter lifts Jamie to a
+    //    ledge; he climbs to the slot, takes key 3 there and drops down the far side to the gate.
+    m.e(131, 13, 'lamp');
+    m.e(134, 13, 'tele:2');
+    m.fill(137, 8, 143, 8, 'X'); m.e(138, 7, 'tele:2');
+    m.e(142, 7, 'lamp');
+    m.fill(145, 6, 149, 6, 'X');
+    m.fill(150, 0, 152, 13, 'X'); m.fill(150, 4, 152, 5, '.');
+    m.e(151, 5, 'key');
+    m.coins(146, 5, 3);
+    m.fill(153, 6, 155, 6, 'X'); m.coinCol(157, 7, 5);
+    m.e(162, 13, 'hound');
+    m.e(166, 13, 'lamp');
+    m.fill(168, 0, 179, 8, 'X');
+    m.e(172, 9, 'lock:5');
+    m.set(176, 13, 'k');
+    // -- SET PIECE, the hall of hexes: obsidian stepping stones over a lava hall, two Hexmages
+    //    blinking between them, lamps to light on the way, a soul gate at the end
+    lava(m, 181, 214);
+    for (const [x0, x1, y] of [[183, 185, 12], [189, 191, 10], [195, 197, 12], [201, 203, 9], [207, 209, 11], [212, 214, 12]]) m.fill(x0, y, x1, 16, 'X');
+    m.e(184, 11, 'lamp'); m.e(196, 11, 'lamp'); m.e(208, 10, 'lamp');
+    m.e(190, 9, 'mage'); m.e(202, 8, 'mage');
+    for (const [x, y] of [[187, 9], [193, 9], [199, 8], [205, 8], [210, 9]]) m.coins(x, y, 1);
+    m.e(219, 10, 'soul');
+    m.e(223, 13, 'lamp');
+    m.set(227, 13, 'E');
+    const main = m.room({
+      reachHints: [[52, 13, 46, 6], [46, 6, 52, 13], [88, 13, 99, 5], [105, 13, 114, 13], [134, 13, 138, 7]],
+    });
+
+    // the Reliquary (super-secret: Blink + Thunder). Blink through the wall at the west end; inside,
+    // a lucky block sits on the floor (nothing can bump it from below): a Thunder bolt sets it off
+    // and a vine grows up through the hole in the ceiling to the relic attic.
+    const r = new R(22, 26, { theme: 'obsidian', indoor: true, bgwall: 'all', ambient: 'motes', music: 'dominion' });
+    r.fill(0, 0, 21, 25, 'X'); r.fill(2, 4, 19, 7, '.'); r.fill(2, 11, 19, 23, '.'); r.fill(12, 8, 12, 10, '.');
+    r.door(4, 23, { to: 'main', door: 0 });
+    r.lucky(12, 23, 'vine');
+    r.e(7, 23, 'lamp:120:on');
+    r.set(5, 7, '+'); r.e(8, 7, 'chest:1up'); r.coins(14, 6, 5); r.e(17, 7, 'lamp:100:on');
+    r.e(16, 23, 'chest:coins20');
+
+    // bonus: the switch vault (mini-puzzle): the red stair takes Jamie up, but the red wall stays
+    // shut while the stair stands; flip it again from the landing to open the way to gem 3
+    const v = new R(30, 17, { theme: 'obsidian', indoor: true, bgwall: 'all', ambient: 'motes', music: 'dominion' });
+    v.ground(0, 29); v.fill(0, 0, 29, 2, 'X'); v.fill(0, 0, 1, 16, 'X'); v.fill(28, 0, 29, 16, 'X');
+    v.door(3, 13, { to: 'main', door: 2 });
+    v.e(5, 13, 'lamp:130:on');
+    v.e(7, 10, 'switch:red');
+    for (const [x, y] of [[10, 11], [13, 9], [16, 7]]) v.e(x, y, 'sblock:red:off');
+    v.fill(18, 6, 20, 6, 'X'); v.e(19, 3, 'switch:red');
+    for (let y = 3; y <= 6; y++) v.e(21, y, 'sblock:red:off');
+    v.fill(22, 6, 26, 6, 'X'); v.set(25, 5, '3'); v.coins(22, 5, 3);
+    v.coins(10, 13, 6); v.e(24, 13, 'lamp:110:on');
+    J.addLevel(38, {
+      name: 'Obsidian Labyrinth', short: '38 OBSIDIAN LABYRINTH', theme: 'obsidian', music: 'dominion', tagline: 'THREE GATES, THREE KEYS', secrets: 4, par: 300,
+      rooms: { main, reliquary: r.room({ reachHints: [[11, 23, 12, 7]] }), vault: v.room({ reachHints: [[8, 13, 19, 5], [19, 5, 25, 5]] }) },
+    });
+  })();
 })();
