@@ -60,4 +60,6 @@ tools/sheet.html        sprite sheet viewer
 
 `node tools/reach.js` checks all levels. Debug URL parameters:
 `index.html?level=7`, `?level=10&room=citadel`, `?level=3&x=60&y=10&power=lantern`
-and `?scene=map`.
+and `?scene=map`. `&power2=<ability>` fills the second slot, `&unlock=45` opens the whole map,
+and `&spawn=penguin,yeti,shade` (with `&gap=<tiles>`) drops those enemies just ahead of Jamie.
+`node tools/drive.js` plays the game headless with scripted keys and saves screenshots.
