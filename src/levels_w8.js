@@ -198,6 +198,7 @@
     // -- INTRO, storm front 1: a TAILWIND. First over a shallow trench (a miss costs nothing), then
     //    a lava gap it carries Jamie across. The coin arcs are drawn long, in the wind's shape.
     wind(m, 55, 6, 26, 8, 6);
+    m.e(53, 10, 'magnetblock:10');
     m.fill(61, 14, 65, 15, '.');
     arc(m, 60, 10, 7, 2);
     lava(m, 71, 75);
@@ -222,16 +223,19 @@
     m.coins(126, 3, 3);
     // the Dread Knight's debut: alone, on 13 flat tiles
     m.e(137, 4, 'dknight');
-    // down the far side: a coin line marks the drop; the mesa's foot hides a cracked-wall pocket
-    m.coinCol(147, 6, 6);
-    m.col(145, 12, 'xx'); m.fill(141, 12, 144, 13, '.');
-    m.set(142, 13, '2'); m.coins(143, 13, 1); m.set(141, 13, 'o');
+    // down the far side: a coin line marks the drop. The mesa's foot hides a cracked-wall pocket
+    // with gem 2, and the world's first BOMB BLOCK hangs right beside it: bonk it, RUN, and the
+    // blast opens the wall (the Hammer smashes it too).
+    m.coinCol(148, 6, 5);
+    m.col(145, 10, 'xx'); m.fill(141, 10, 144, 11, '.');
+    m.set(142, 11, '2'); m.coins(143, 11, 1); m.set(141, 11, 'o');
+    m.e(146, 10, 'bombblock');
     m.coins(148, 13, 2);
     // -- lava jets, taught on solid ground (a burn costs a heart)
-    m.e(152, 13, 'lavajet:4:150:0:50');
-    m.e(157, 13, 'lavajet:4:150:50:50');
+    m.e(154, 13, 'lavajet:4:150:0:50');
+    m.e(158, 13, 'lavajet:4:150:50:50');
     m.e(162, 13, 'lavajet:4:150:100:50');
-    m.coins(154, 11, 2); m.coins(159, 11, 2);
+    m.coins(156, 11, 1); m.coins(160, 11, 1);
     // -- TWIST: crosswinds over the lava lake. Every gap blows its own way: the long gaps are only
     //    crossable with the tailwind behind Jamie, the short ones fight him; a jet and a blob below
     lava(m, 166, 196, 14);
@@ -371,6 +375,7 @@
     m.set(211, 14, '+'); m.e(212, 14, 'chest:coins30'); m.coins(201, 13, 6);
     m.coins(196, 11, 2);
     m.set(203, 10, 'k');
+    m.e(209, 7, 'slotblock');
     m.door(207, 10, { hidden: true });
     // -- SET PIECE, the collapse: one long crumbling deck under a roof of ribs. Shards drop as Jamie
     //    passes, the deck falls away behind him (hop the hole in the second deck), and two broken spans need
@@ -391,6 +396,7 @@
     // -- CONCLUDE: the far bank and the last of the bone guard: a soul gate, then a skeleton
     m.e(273, 10, 'soul');
     m.e(278, 13, 'rattle');
+    for (let x = 264; x <= 270; x++) m.e(x, 10, x === 270 ? 'domino:a:heart' : 'domino:a');
     m.coins(265, 12, 3);
     m.set(281, 13, 'E');
     const main = m.room({
@@ -437,6 +443,7 @@
     m.e(19, 13, 'lamp');
     m.coins(21, 12, 3);
     m.e(28, 13, 'hound');
+    m.e(24, 10, 'seerblock:14');
     m.e(36, 13, 'lamp');
     m.coins(31, 12, 3);
     // -- GATE 1: a corridor under a mass of obsidian, shut by a lock. A teleporter pad by the door
@@ -484,6 +491,7 @@
     m.fill(168, 0, 179, 8, 'X');
     m.e(172, 9, 'lock:5');
     m.set(176, 13, 'k');
+    m.e(179, 10, 'frostblock');
     // -- SET PIECE, the hall of hexes: obsidian stepping stones over a lava hall, two Hexmages
     //    blinking between them, lamps to light on the way, a soul gate at the end
     lava(m, 181, 214);
@@ -502,11 +510,11 @@
     // a lucky block sits on the floor (nothing can bump it from below): a Thunder bolt sets it off
     // and a vine grows up through the hole in the ceiling to the relic attic.
     const r = new R(22, 26, { theme: 'obsidian', indoor: true, bgwall: 'all', ambient: 'motes', music: 'dominion' });
-    r.fill(0, 0, 21, 25, 'X'); r.fill(2, 4, 19, 7, '.'); r.fill(2, 11, 19, 23, '.'); r.fill(12, 8, 12, 10, '.');
+    r.fill(0, 0, 21, 25, 'X'); r.fill(2, 4, 19, 8, '.'); r.fill(2, 12, 19, 23, '.'); r.fill(11, 9, 12, 11, '.');
     r.door(4, 23, { to: 'main', door: 0 });
     r.lucky(12, 23, 'vine');
     r.e(7, 23, 'lamp:120:on');
-    r.set(5, 7, '+'); r.e(8, 7, 'chest:1up'); r.coins(14, 6, 5); r.e(17, 7, 'lamp:100:on');
+    r.set(5, 8, '+'); r.e(8, 8, 'chest:1up'); r.coins(15, 7, 4); r.e(17, 8, 'lamp:100:on');
     r.e(16, 23, 'chest:coins20');
 
     // bonus: the switch vault (mini-puzzle): the red stair takes Jamie up, but the red wall stays
@@ -523,7 +531,7 @@
     v.coins(10, 13, 6); v.e(24, 13, 'lamp:110:on');
     J.addLevel(38, {
       name: 'Obsidian Labyrinth', short: '38 OBSIDIAN LABYRINTH', theme: 'obsidian', music: 'dominion', tagline: 'THREE GATES, THREE KEYS', secrets: 4, par: 300,
-      rooms: { main, reliquary: r.room({ reachHints: [[11, 23, 12, 7]] }), vault: v.room({ reachHints: [[8, 13, 19, 5], [19, 5, 25, 5]] }) },
+      rooms: { main, reliquary: r.room({ reachHints: [[11, 23, 10, 8]] }), vault: v.room({ reachHints: [[8, 13, 19, 5], [19, 5, 25, 5]] }) },
     });
   })();
 })();

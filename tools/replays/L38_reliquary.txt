@@ -1,7 +1,7 @@
 # Level 38 super-secret (needs the PAIR Blink Charm + Thunder Rod): the Reliquary.
 # Walk left against the 2-thick wall beside the start and Blink through it into the pocket, take its door; inside, a
 # Thunder bolt sets off the lucky block on the floor (nothing else can bump it), a vine grows up
-# through the ceiling hole and Jamie climbs to the relic attic. Reach hint: reliquary [11,23 -> 12,7].
+# through the ceiling hole and Jamie climbs to the relic attic. Reach hint: reliquary [11,23 -> 10,8].
 # Run: node tools/drive.js "level=38&power=blink&power2=thunder" /tmp/l38r @tools/replays/L38_reliquary.txt
 # (x = slot 1 action = Blink, c = slot 2 action = Thunder)
 wait:600
@@ -34,12 +34,11 @@ wait:110
 up:ArrowRight
 wait:200
 up:z
-wait:4200
-up:ArrowUp
+wait:3050
 down:ArrowLeft
-wait:120
 tap:z
-wait:900
+up:ArrowUp
+wait:600
 up:ArrowLeft
 wait:300
 shot

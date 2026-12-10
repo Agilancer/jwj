@@ -1,0 +1,24 @@
+# Level 36: gem 2 behind the cracked wall at the mesa's foot (reach.js --breakable shows it).
+# Bonk the bomb block hanging beside the wall, run right, and the blast opens the wall; hop in.
+# Run: node tools/drive.js "level=36&x=147&y=13" /tmp/l36p @tools/replays/L36_bomb_pocket.txt
+wait:600
+down:ArrowLeft
+wait:120
+up:ArrowLeft
+wait:200
+tap:z
+wait:150
+down:ArrowRight
+wait:450
+up:ArrowRight
+wait:2200
+down:ArrowLeft
+wait:900
+down:z
+wait:250
+up:z
+wait:1000
+up:ArrowLeft
+wait:300
+shot
+eval:(() => { const L = J.game.level, p = L.player; return { tx: +(p.cx / 16).toFixed(1), ty: +(p.bottom / 16 - 1).toFixed(1), hearts: p.hearts, gems: L.gems, wall: L.room.tileAt(145, 10) }; })()
