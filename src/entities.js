@@ -861,7 +861,7 @@
   class Acorn extends Walker { constructor(l, x, y, o) { super(l, x, y, { kind: 'acorn', w: 14, h: 16, frames: fr('e_acorn1', 'e_acorn2'), flat: has('e_acorn_flat') ? 'e_acorn_flat' : null, speed: 0.55, shieldFront: true, edgeTurn: !!o.edge, score: 200 }); } }
   class Guard extends Walker {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'guard', w: 14, h: 24, frames: fr('e_guard1', 'e_guard2'), flat: has('e_guard_flat') ? 'e_guard_flat' : null, speed: 0.5, hp: 2, edgeTurn: true, score: 300, animRate: 12 }); void o; }
-    onHurt() { this.speed = 0.9; this.animRate = 7; this.level.particles.add({ type: 'sprite', sprite: 'acc_hardhat', x: this.cx, y: this.y, vy: -3, vx: -this.dir, g: 0.25, life: 40, fade: true }); }
+    onHurt() { this.speed = 0.9; this.animRate = 7; if (has('e_guard_bare1')) this.frames = fr('e_guard_bare1', 'e_guard_bare2', 'e_guard_bare3', 'e_guard_bare4'); this.level.particles.add({ type: 'sprite', sprite: 'acc_hardhat', x: this.cx, y: this.y, vy: -3, vx: -this.dir, g: 0.25, life: 40, fade: true }); }
   }
   class Gearbot extends Walker {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'gearbot', w: 14, h: 16, frames: fr('e_gearbot1', 'e_gearbot2'), flat: has('e_gearbot_flat') ? 'e_gearbot_flat' : null, speed: 0.5, edgeTurn: !!o.edge, score: 200 }); this.mode = 0; this.mt = 0; }
@@ -922,7 +922,7 @@
       if (this.throwT < 24 && this.throwT > 0) { this.vx = 0; this.fall(); this.facePlayer(); return; }
       if (this.throwT <= 0) {
         this.throwT = 140;
-        if (Math.abs(p.cx - this.cx) < 220) { const dx = p.cx - this.cx; L.add(new EShot(L, this.cx, this.y - 2, J.clamp(dx / 55, -3, 3), -4.8, { w: 8, h: 8, g: 0.2, sprite: has('e_snowball') ? 'e_snowball' : 'rock', trail: ['#ffffff', '#d6e6ff'] })); J.audio.play('kick'); }
+        if (Math.abs(p.cx - this.cx) < 220) { const dx = p.cx - this.cx; L.add(new EShot(L, this.cx, this.y - 8, J.clamp(dx / 55, -3, 3), -4.8, { w: 8, h: 8, g: 0.2, sprite: has('e_snowball') ? 'e_snowball' : 'rock', trail: ['#ffffff', '#d6e6ff'] })); J.audio.play('kick'); }
       }
       this.walk();
     }
@@ -1078,12 +1078,12 @@
       if (this.charge > 0) { this.charge++; if (this.charge > 50) { this.charge = 0; this.cool = 150; L.add(new Bolt(L, this.cx, this.y + this.h)); } }
       else if (this.cool === 0 && Math.abs(p.cx - this.cx) < 24 && p.y > this.y) { this.charge = 1; }
     }
-    frameName() { return this.charge > 0 && (this.charge % 6 < 3) && has('e_nimbo2') ? 'e_nimbo2' : (has('e_nimbo1') ? 'e_nimbo1' : 'bee1'); }
+    frameName() { return this.charge > 0 && (this.charge % 6 < 3) && has('e_nimbo2') ? 'e_nimbo2' : (has('e_nimbo1') ? (Math.floor(this.t / 8) % 24 === 0 && has('e_nimbo3') ? 'e_nimbo3' : 'e_nimbo1') : 'bee1'); }
   }
   class Jelly extends Enemy {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'jelly', w: 12, h: 14, frames: fr('e_jelly1', 'e_jelly2'), animRate: 18, gravity: false, stompable: false, score: 300, light: 30 }); this.oy = this.y; this.range = (+o.args[0] || 3) * TS; }
     think() { const ph = (this.t % 120) / 120; this.y = this.oy - Math.abs(Math.sin(ph * Math.PI)) * this.range; }
-    frameName() { const ph = (this.t % 120) / 120; return ph < 0.3 ? this.frames[1] || this.frames[0] : this.frames[0]; }
+    frameName() { const ph = (this.t % 120) / 120; return ph < 0.15 ? this.frames[1] || this.frames[0] : ph < 0.3 ? this.frames[2] || this.frames[0] : this.frames[0]; }
   }
   class Shade extends Enemy {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'shade', w: 12, h: 14, frames: fr('e_shade1', 'e_shade2'), animRate: 10, gravity: false, score: 400, iceproof: true }); this.ox = this.x; this.oy = this.y; void o; }
@@ -1153,6 +1153,7 @@
     }
     draw(ctx, cx, cy) {
       if (this.inLava) return;
+      if (this.vy > 0 && has('e_magma_fall1')) { this.drawFrame(ctx, cx, cy, Math.floor(this.t / 4) % 2 ? 'e_magma_fall2' : 'e_magma_fall1'); return; } // falls upright, flames trailing up
       const n = this.frameName();
       if (this.vy > 0) { const X = Math.round(this.cx - cx), Y = Math.round(this.cy - cy); ctx.save(); ctx.translate(X, Y); ctx.scale(1, -1); const d = A.defs[n]; A.draw(ctx, n, 0, d ? Math.round(d.h / 2) : 0, {}); ctx.restore(); return; }
       this.drawFrame(ctx, cx, cy, n);
