@@ -1,0 +1,17 @@
+# Level 19 main, reachHint [24,28,21,20] (the set piece): bump the Balloon Block, steer out from under
+# it, and float up the cuckoo shaft keeping away from each clock's side as it comes level (the clock on
+# the right wall: hug the right wall behind it), then drift left over the belfry floor and let go.
+# run: node tools/drive.js "level=19&x=24&y=28" .scratch/r19c @tools/replays/L19_balloon_shaft.txt
+# The steering is done by a small controller that picks the side from Jamie's height (keys only).
+# expect ["main",19..22,20,3] (in the belfry, no hits)
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+wait:700
+down:KeyZ
+wait:250
+up:KeyZ
+wait:150
+eval:window.__st=setInterval(()=>{const p=J.game.level.player;const row=(p.y+p.h)/16;let tx=row>21.0?28:20;const dx=tx*16+8-p.cx;__key("ArrowLeft",dx<-3);__key("ArrowRight",dx>3);if(p.onGround&&row<21.5){clearInterval(__st);__key("ArrowLeft",0);__key("ArrowRight",0)}},4)
+wait:5500
+eval:(()=>{clearInterval(__st);__key("ArrowLeft",0);__key("ArrowRight",0);return 1})()
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),p.hearts]})()

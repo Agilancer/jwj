@@ -367,4 +367,119 @@
       rooms: { main, library, treasury },
     });
   })();
+
+  // ============================================================
+  // LEVEL 19 - CLOCKTOWER CLIMB (ride the clockwork up the tower)
+  // A vertical level: a 30 x 80 tower of six storeys. Each storey is a girder floor with its way
+  // up at one end, alternating sides, so the climb zig-zags. Central idea: the tower's gear
+  // carriages (track platforms) carry Jamie while pendulums swing through his path.
+  //   intro    storey 0: the gear lift, alone (Cuckoo Clock debut on the floor before it)
+  //   develop  storey 2: a gear carriage over spikes under a pendulum
+  //   twist    storey 3: a fast pendulum gauntlet; the Clock Block (debut) slows it to a crawl
+  //   set piece storey 4 (after checkpoint 2): a balloon ride up the cuckoo shaft
+  //   conclude the belfry: the bell lift rides up and over the goal wall, under the swinging bell
+  // The Gale Horn debuts on storey 1: first it bats Mr. Vanish's cards back at him on open
+  // floor, then it spins the pinwheel that lifts the gates to the stair closet (forced; a refill
+  // block stands by). In the belfry a second pinwheel raises a lift to gem 3 (pinwheel lock).
+  // Rows: storey floors at 77 (ground), 65, 53, 41, 29, 21; the belfry is rows 3-20.
+  // ============================================================
+  (() => {
+    const m = new R(30, 80, { indoor: true, bgwall: 'windows', ambient: 'dust' });
+    m.fill(0, 0, 29, 2, '#'); m.ground(0, 29, 77); m.fill(0, 3, 0, 76, '#'); m.fill(29, 3, 29, 76, '#');
+    m.fill(1, 65, 23, 65, '#'); // floor A: the way up is at the right (x 24-28)
+    m.fill(5, 53, 28, 53, '#'); // floor B: the way up is the stair closet at the left
+    m.fill(1, 41, 23, 41, '#'); // floor C: right
+    m.fill(5, 29, 28, 29, '#'); // floor D: left
+    m.fill(1, 21, 22, 21, '#'); // floor E, the belfry: the balloon shaft rises at the right
+    // -- storey 0, the Works: the Cuckoo Clock alone on safe floor, its back to a pillar
+    m.set(2, 76, '@');
+    m.coins(4, 73, 4, -1);
+    m.str(7, 73, '?');
+    m.pillar(13, 75, 76); m.e(12, 76, 'cuckoo:3');
+    m.coins(16, 74, 5);
+    // the gear lift (intro): it rises through the gap in floor A and comes back down
+    m.e(26, 76, 'tplat:u12:3:0.8');
+    m.coinCol(26, 68, 5);
+    // gem 1: a shelf to the left of the lift's shaft, a long hop off the moving lift
+    m.str(18, 69, '----'); m.set(19, 68, '1'); m.set(20, 68, 'o'); m.set(21, 68, 'o');
+    m.set(23, 67, 'o');
+    // -- storey 1: the Gale Horn. Mr. Vanish alone on open floor (bat his cards back), then the
+    //    pinwheel: its gust lifts the three gates to the stair closet for 6 s
+    m.str(19, 61, 'b'); m.lucky(20, 61, 'gale'); m.str(21, 61, 'b');
+    m.e(15, 58, 'vanish:6');
+    m.coins(16, 63, 3);
+    m.str(12, 61, 'b'); m.lucky(13, 61, 'gale'); m.str(14, 61, 'b'); // refill beside the gate
+    m.e(10, 64, 'pinwheel:a:6');
+    m.fill(5, 54, 7, 61, '#'); for (const x of [5, 6, 7]) m.e(x, 64, 'gate:a:3:u');
+    m.str(1, 62, '--'); m.str(3, 59, '--'); m.str(1, 56, '--'); // the stair closet
+    m.coinCol(2, 57, 3);
+    // -- storey 2: checkpoint, then a gear carriage over the spikes, a pendulum over the carriage
+    m.set(7, 52, 'k');
+    m.fill(10, 52, 20, 52, '^');
+    m.e(9, 49, 'tplat:r10:3:1');
+    m.e(14, 42, 'pendulum:5:50:1:0');
+    m.coins(10, 46, 9, -1);
+    m.set(21, 48, 'o'); m.hidden(22, 49, '1up'); m.set(23, 48, 'o'); // a pair of coins round an empty spot
+    // the way up at the right: three girder steps; a Cuckoo Clock on the wall punches across the top one
+    m.str(25, 49, '---'); m.str(22, 46, '---'); m.str(25, 43, '---');
+    m.e(28, 44, 'cuckoo:3:0.4');
+    m.coins(25, 47, 3); m.coins(22, 44, 3);
+    // -- storey 3 (twist): three fast pendulums. The Clock Block slows them (and everything else)
+    m.e(18, 37, 'clockblock:10');
+    for (const [x, ph] of [[6, 0], [10, 120], [14, 240]]) m.e(x, 30, 'pendulum:8:18:1.8:' + ph);
+    m.coins(7, 38, 9);
+    // the Bridge Block grows a ladder to the loft nook (bonus door) in the rafters: two girder
+    // steps lead up level with its top, step across onto it and climb
+    m.e(23, 37, 'bridgeblock:u:6'); m.str(20, 39, '--'); m.str(21, 37, '--');
+    m.fill(25, 32, 28, 32, '#'); m.door(27, 31, { to: 'loft', door: 0, secret: true }); m.set(26, 30, 'T');
+    m.coins(24, 31, 2);
+    // the way up at the left: the second gear lift
+    m.e(2, 40, 'tplat:u11:3:1');
+    m.coinCol(2, 31, 6);
+    // -- storey 4: checkpoint 2, then the set piece. A balloon ride up the cuckoo shaft: the big
+    //    Cuckoo Clock's bird punches right across it (only the clock's own side is safe, or go up
+    //    while the bird is in), then the tower's great pendulum sweeps the top of the shaft; time
+    //    the drift left over the belfry floor under it (JUMP lets go of the balloons with a hop).
+    m.set(7, 28, 'k');
+    m.coins(10, 26, 8, -1);
+    m.fill(22, 22, 22, 25, '#'); // the shaft's left wall
+    m.e(24, 25, 'balloonblock');
+    m.e(28, 24, 'cuckoo:4'); m.e(26, 4, 'pendulum:13:16:1:90');
+    m.coinCol(26, 16, 6);
+    // -- the belfry: the bell lift rides up and over the goal wall, under the swinging bell
+    m.fill(7, 10, 7, 20, '#'); // the goal wall
+    m.e(10, 19, 'tplat:u10l4:3:0.9');
+    m.e(13, 3, 'pendulum:6:50:0.9:0'); // the bell
+    m.set(3, 20, 'E');
+    m.coins(7, 7, 4); m.coins(2, 17, 4);
+    // gem 3 (pinwheel lock): stand on the lift and blow the pinwheel; the lift climbs into the
+    // bell-rope nook. A refill block stands by.
+    m.str(15, 17, 'b'); m.lucky(16, 17, 'gale'); m.str(17, 17, 'b');
+    m.e(18, 20, 'pinwheel:b:6');
+    m.e(20, 20, 'gate:b:9:lift:2');
+    m.fill(19, 3, 19, 10, '#'); m.fill(23, 3, 23, 10, '#');
+    m.set(21, 10, '3'); m.set(20, 10, '+'); m.coins(20, 7, 3);
+    const main = m.room({
+      reachHints: [
+        [11, 64, 3, 64], // the gale spins the pinwheel: the closet gates lift
+        [22, 37, 25, 31], // the Bridge Block ladder to the loft nook
+        [24, 28, 21, 20], // the balloon ride up the cuckoo shaft
+        [21, 20, 21, 11], // the gale spins the belfry pinwheel: the lift climbs to gem 3
+      ],
+    });
+    // -- bonus: the Gear Loft. Ride the great gear ring round the loft; gem 2 at its crown.
+    const g = new R(30, 15, { theme: 'clocktower', indoor: true, bgwall: 'all', ambient: 'dust', music: 'spooky' });
+    g.fill(0, 0, 29, 1, '#'); g.ground(0, 29, 13); g.fill(0, 0, 0, 14, '#'); g.fill(29, 0, 29, 14, '#');
+    g.door(2, 12, { to: 'main', door: 0 });
+    g.e(8, 12, 'tplat:u8r12d8l12:3:1.1');
+    g.coinCol(7, 4, 7); g.coinCol(21, 4, 7); g.coins(9, 3, 11);
+    g.set(14, 2, '2');
+    g.e(24, 12, 'chest:coins10');
+    g.set(5, 9, 'T'); g.set(25, 9, 'T');
+    const loft = g.room();
+    J.addLevel(19, {
+      name: 'Clocktower Climb', short: '19 CLOCKTOWER CLIMB', theme: 'clocktower', music: 'spooky', tagline: 'RIDE THE CLOCKWORK UP!', secrets: 3, par: 280,
+      rooms: { main, loft },
+    });
+  })();
 })();

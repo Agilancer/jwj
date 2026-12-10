@@ -1,0 +1,55 @@
+# Level 19 main, reachHint [22,37,25,31]: bump the Bridge Block from below, its ladder grows six rungs
+# to the rafters and holds about 7 s; hop up the two girder steps beside it, step across onto the
+# block, climb, and hop right onto the loft nook, then take the bonus door.
+# run: node tools/drive.js "level=19&x=23&y=40" .scratch/r19b @tools/replays/L19_loft_ladder.txt
+# expect ["climbing",true,23..24,31..33] then ["main",25..27,31] and finally ["loft",...,1]
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{clearInterval(window.__wt);const t=window.__wt=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+wait:700
+eval:__walkTo(23*16+8)
+wait:300
+down:KeyZ
+wait:250
+up:KeyZ
+wait:500
+eval:__walkTo(20*16+8)
+wait:350
+eval:__walkTo(20*16+8)
+wait:250
+down:KeyZ
+wait:200
+up:KeyZ
+wait:350
+eval:__walkTo(21*16+8)
+wait:250
+eval:__walkTo(21*16+8)
+wait:200
+down:KeyZ
+wait:200
+up:KeyZ
+wait:400
+eval:__walkTo(23*16+8)
+wait:300
+eval:__walkTo(23*16+8)
+wait:250
+down:ArrowUp
+wait:1500
+eval:(()=>{const p=J.game.level.player;return ["climbing",!!p.climbing,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+up:ArrowUp
+wait:50
+down:ArrowRight
+tap:KeyZ
+wait:600
+up:ArrowRight
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+eval:__walkTo(27*16+8)
+wait:500
+eval:__walkTo(27*16+8)
+wait:400
+down:ArrowUp
+wait:200
+up:ArrowUp
+wait:1200
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.secretsFound.size]})()
