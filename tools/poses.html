@@ -1,14 +1,133 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#7d8ca3} canvas{image-rendering:pixelated}</style></head>
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jamie contact sheet</title>
+<style>body{margin:0;background:#3d4658;font:11px monospace;color:#fff} canvas{image-rendering:pixelated;display:block}</style></head>
 <body><canvas id="game" style="display:none"></canvas><canvas id="out"></canvas>
-<script src="../src/core.js"></script><script src="../src/font.js"></script><script src="../src/art.js"></script><script src="../src/art_jamie.js"></script>
+<script src="../src/core.js"></script><script src="../src/font.js"></script><script src="../src/art.js"></script><script src="../src/art_jamie.js"></script><script src="../src/art_things.js"></script>
 <script>
-const q = new URLSearchParams(location.search); const SC = +(q.get('s')||8); const v = q.get('v')||'';
-const names = Object.keys(J.JAMIE_POSES);
-const out = document.getElementById('out'); const per = 9; const cw = 26, ch = 36;
-out.width = per*cw*SC; out.height = Math.ceil(names.length/per)*ch*SC + 10;
+/* Jamie contact sheet. Query parameters:
+   s=6        pixel scale                      v=flame     palette variant for the big sheet
+   f=run      only poses whose name contains   flip=1      face left
+   sil=1      silhouettes                      knot=0      hide the scarf knot
+   tail=1     draw a hanging scarf tail on the static poses
+   bg=#8fd0ff background                       rows=1      add one small row per power-up variant
+   only=strip show just the 1x/2x strips + animated previews (run, idle, dance, clear routine)
+   node tools/shot.js "file://$PWD/tools/poses.html?s=6" out.png 1700 1200 */
+const q = new URLSearchParams(location.search);
+const SC = +(q.get('s') || 6), v = q.get('v') || '', filt = q.get('f') || '', flip = q.get('flip') === '1';
+const knot = q.get('knot') !== '0', sil = q.get('sil') === '1', only = q.get('only') || '';
+const bg = q.get('bg') || '#8fd0ff', tail = q.get('tail') === '1';
+// the power-up palettes live in player.js (not loaded here): mirror them so every variant can be previewed
+const V = J.art.variant;
+V('flame', { J: '#6e0e1c', j: '#c02a26', i: '#ff7a4a', k: '#460818', R: '#c07a10', r: '#ffc22a', q: '#fff27a' });
+V('frost', { J: '#4a6aa8', j: '#a6d0f4', i: '#ffffff', k: '#2a3e7a', R: '#2a6ab8', r: '#5ab0f0', q: '#c8f0ff', t: '#e8f4ff' });
+V('yoyo', { J: '#3e1a6e', j: '#7a40c0', i: '#c08af0', k: '#280e4a', R: '#c0307a', r: '#ff5aa8', q: '#ffb0d8' });
+V('rocket', { B: '#a04010', b: '#ff8a20', c: '#ffe070', w: '#fff6c0', R: '#4a4a6a', r: '#8a8ab0', q: '#d0d0f0' });
+V('gecko', { J: '#1e5222', j: '#3e9a36', i: '#9be05a', k: '#123a16', R: '#c09010', r: '#ffd02a', q: '#fff27a' });
+V('hardhat', { J: '#b85a0a', j: '#ff9a1a', i: '#ffd060', k: '#7a3a06', t: '#e8e8f0', R: '#3a3a50', r: '#6a6a8a', q: '#a0a0c0' });
+V('pogo', { J: '#9a2a6a', j: '#e04a9a', i: '#ff9ad0', k: '#6a1a4a', R: '#2a8ab0', r: '#4ac0f0', q: '#b0f0ff' });
+V('jetpack', { J: '#3a3a58', j: '#6a6a90', i: '#b0b0d8', k: '#24243a', R: '#d04a1a', r: '#ff8a2a', q: '#ffd060' });
+V('dash', { J: '#1a1a4a', j: '#2e2e7a', i: '#5a5ac0', k: '#0e0e2e', R: '#c0208a', r: '#ff4ac0', q: '#ffb0f0' });
+V('umbrella', { J: '#5a3a8a', j: '#9a70d0', i: '#d0b0ff', k: '#3a2460', R: '#e0a020', r: '#ffd040', q: '#fff4a0' });
+V('lantern', { J: '#5a4a1a', j: '#8a7a3a', i: '#c8b870', k: '#3a2e10', R: '#a0302a', r: '#e85a3a', q: '#ffa070', t: '#e8dcc0' });
+const VARS = ['', 'flame', 'frost', 'yoyo', 'rocket', 'gecko', 'hardhat', 'pogo', 'jetpack', 'dash', 'umbrella', 'lantern', 'jstone'];
+
+const names = Object.keys(J.JAMIE_POSES).filter((n) => n.includes(filt));
+const CW = 30, CH = 42, per = Math.max(1, Math.min(names.length, Math.floor(1680 / (CW * SC))));
+const sheetRows = only ? 0 : Math.ceil(names.length / per);
+const VW = 24, VH = 34;
+const varRows = q.get('rows') === '1' ? VARS.length : 0;
+const STRIP_H = 150;
+const out = document.getElementById('out');
+const W = Math.max(per * CW * SC, 1680);
+out.width = W; out.height = sheetRows * CH * SC + varRows * VH * 2 + STRIP_H * 2 + 90;
 const c = out.getContext('2d'); c.imageSmoothingEnabled = false;
-const low = J.makeCanvas(per*cw, Math.ceil(names.length/per)*ch);
-low.ctx.fillStyle = q.get('bg')||'#8fd0ff'; low.ctx.fillRect(0,0,low.width,low.height);
-names.forEach((n,i)=>{ const x = (i%per)*cw + 13, y = Math.floor(i/per)*ch + 32; low.ctx.fillStyle='#5b8a3a'; low.ctx.fillRect(x-12,y,24,4); J.drawJamie(low.ctx, n, x, y, {variant: v, flip: q.get('flip')==='1'}); J.font.draw(low.ctx, n.slice(0,4), x-11, y+ -32 + 0, {color:'#234', scale:1}); });
-c.drawImage(low,0,0,low.width*SC,low.height*SC);
+c.fillStyle = '#3d4658'; c.fillRect(0, 0, out.width, out.height);
+
+function jam(ctx, n, x, y, o = {}) {
+  const opt = Object.assign({ variant: v, flip }, o);
+  if (sil) opt.sil = '#1c1028';
+  const hasKnot = knot && !sil && !['climb1', 'climb2', 'hurt'].includes(n);
+  if (!hasKnot || (!tail && !opt.t)) delete opt.scarf; else if (opt.scarf === undefined) opt.scarf = 'hang';
+  const lay = J.drawJamie(ctx, n, x, y, opt);
+  // gameplay draws the knot over the collar (player.js): show it here too, even without a tail
+  if (hasKnot && !opt.scarf) J.drawScarfKnotAt(ctx, x, Math.round(y + (lay.neckY + 1) * (opt.scale || 1)), opt.flip ? -1 : 1, opt.scale || 1);
+  return lay;
+}
+// ---- big contact sheet ----
+if (sheetRows) {
+  const low = J.makeCanvas(per * CW, sheetRows * CH);
+  low.ctx.fillStyle = bg; low.ctx.fillRect(0, 0, low.width, low.height);
+  names.forEach((n, i) => {
+    const x = (i % per) * CW + 15, y = Math.floor(i / per) * CH + 36;
+    low.ctx.fillStyle = '#5b8a3a'; low.ctx.fillRect(x - 14, y, 28, 5);
+    low.ctx.fillStyle = 'rgba(255,255,255,.18)'; low.ctx.fillRect(x - 5, y - 22, 10, 22); // the 10x22 collision box
+    jam(low.ctx, n, x, y);
+  });
+  c.drawImage(low, 0, 0, low.width * SC, low.height * SC);
+  c.fillStyle = '#102030'; c.font = 'bold ' + Math.max(10, SC * 2) + 'px monospace';
+  names.forEach((n, i) => c.fillText(n, (i % per) * CW * SC + 4, Math.floor(i / per) * CH * SC + SC * 2 + 4));
+}
+let Y = sheetRows * CH * SC + 6;
+// ---- every power-up variant, 2x ----
+if (varRows) {
+  const low = J.makeCanvas(Math.floor(W / 2), varRows * VH);
+  const some = ['idle', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'jump', 'peak', 'fall', 'skid', 'crouch', 'climb1', 'hurt', 'win', 'wall', 'pound', 'dash', 'throw', 'dance1', 'dance2', 'dance4', 'front', 'thumbsup', 'swim1', 'swing1', 'swing2', 'hang', 'cast', 'surf', 'stone'];
+  VARS.forEach((vn, r) => {
+    low.ctx.fillStyle = r % 2 ? '#86c4f0' : '#8fd0ff'; low.ctx.fillRect(0, r * VH, low.width, VH);
+    some.forEach((n, i) => J.drawJamie(low.ctx, n, 40 + i * VW, r * VH + VH - 3, { variant: vn, scarf: ['climb1', 'hurt'].includes(n) ? undefined : 'hang' }));
+    J.font.draw(low.ctx, vn || 'base', 2, r * VH + 2, { color: '#123', scale: 1 });
+  });
+  c.drawImage(low, 0, Y, low.width * 2, low.height * 2);
+  Y += varRows * VH * 2 + 6;
+}
+// ---- strips at game size (1x, 2x, 3x) and animated previews ----
+const strip = J.makeCanvas(W, STRIP_H * 2 + 70);
+const sx = strip.ctx; sx.imageSmoothingEnabled = false;
+const SEQ = {
+  run: ['run1', 'run2', 'run3', 'run4', 'run5', 'run6'],
+  idle: ['idle', 'idle2', 'blink'],
+  dance: ['dance1', 'dance2', 'dance3', 'dance4'],
+  air: ['crouch', 'jump', 'peak', 'fall', 'skid', 'wall', 'pound', 'dash'],
+  clear: ['front', 'thumbsup', 'win', 'swim1', 'swim2', 'swing1', 'swing2', 'hang', 'cast', 'surf', 'stone'],
+};
+let T = 0;
+// the level-clear routine: a few steps past the bell, a little dance, then a look and a thumbs up
+function routine(t) {
+  t %= 330;
+  if (t < 60) return ['run' + (1 + Math.floor(t * 1.2 / 7.5) % 6), -30 + t * 0.6, false];
+  if (t < 240) { const k = Math.floor((t - 60) / 11) % 4; return ['dance' + (1 + k), 6, false, k === 1 ? 0 : -1]; }
+  if (t < 262) return ['front', 6, false];
+  return ['thumbsup', 6, false, t < 268 ? -1 : 0];
+}
+function drawStrips() {
+  sx.fillStyle = bg; sx.fillRect(0, 0, W, STRIP_H * 2 + 70);
+  sx.fillStyle = '#5b8a3a'; sx.fillRect(0, 44, W, 4); sx.fillRect(0, 118, W, 6); sx.fillRect(0, STRIP_H + 100, W, 8);
+  // 1x row: every pose, as it appears in the game
+  names.forEach((n, i) => jam(sx, n, 16 + i * 26, 44));
+  // 2x row: sequences side by side
+  let x = 20;
+  for (const k of Object.keys(SEQ)) { for (const n of SEQ[k]) { jam(sx, n, x, 118, { scale: 2 }); x += 50; } x += 16; }
+  // animated previews at game speed (3x): run, idle, dance, the clear routine; plus a 1x run on dark ground
+  const run = 'run' + (1 + Math.floor(T * 1.5 / 7.5) % 6);
+  const idle = T % 240 < 7 ? 'blink' : (Math.floor(T / 40) % 2 ? 'idle2' : 'idle');
+  const dance = 'dance' + (1 + Math.floor(T / 11) % 4);
+  const y3 = STRIP_H + 100;
+  jam(sx, run, 60, y3, { scale: 3, scarf: 'blow', t: T });
+  jam(sx, run, 180, y3, { scale: 3, flip: true, scarf: 'blow', t: T });
+  jam(sx, idle, 300, y3, { scale: 3, t: T });
+  jam(sx, dance, 420, y3 - (Math.floor(T / 11) % 4 === 1 ? 0 : 3), { scale: 3, t: T });
+  const r = routine(T);
+  jam(sx, r[0], 620 + Math.round(r[1]) * 3, y3 + (r[3] || 0) * 3, { scale: 3, t: T, scarf: r[0].startsWith('run') ? 'blow' : 'hang' });
+  jam(sx, run, 800, y3, { scarf: 'blow', t: T }); jam(sx, idle, 830, y3, { t: T }); jam(sx, dance, 860, y3, { t: T });
+  const r2 = routine(T + 40); jam(sx, r2[0], 920 + Math.round(r2[1]), y3 + (r2[3] || 0), { t: T, scarf: 'hang' });
+  // onion skin of the run cycle: checks volume consistency between frames
+  sx.globalAlpha = 0.34; for (const n of SEQ.run) J.drawJamie(sx, n, 1080, y3, { scale: 3 }); sx.globalAlpha = 1;
+  // HUD head + tiny Jamie
+  J.art.draw(sx, 'j_head', 1180, STRIP_H + 20, {}); J.art.draw(sx, 'j_head', 1210, STRIP_H + 20, { scale: 4 });
+  ['j_tiny_idle', 'j_tiny_run1', 'j_tiny_run2', 'j_tiny_jump'].forEach((n, i) => { J.art.draw(sx, n, 1300 + i * 16, y3, {}); J.art.draw(sx, n, 1390 + i * 50, y3, { scale: 4 }); });
+  ['j_head', 'j_head_blink', 'j_head_hurt', 'j_head_happy', 'j_head_up', 'j_head_grit', 'j_head_shock', 'j_head_front', 'j_head_front_blink', 'j_head_grin', 'j_head_back'].forEach((n, i) => J.art.draw(sx, n, 20 + i * 62, STRIP_H * 2 + 8, { scale: 4 }));
+  c.drawImage(strip, 0, Y);
+}
+function loop() { T++; drawStrips(); requestAnimationFrame(loop); }
+T = +(q.get('t') || 0); drawStrips(); document.title = 'ready';
+if (q.get('still') !== '1') requestAnimationFrame(loop);
 </script></body></html>
