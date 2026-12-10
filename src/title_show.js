@@ -73,8 +73,9 @@
   const AMB = new J.Ambient(W);
 
   // ---- sound: sparse and quiet. Only key beats, never two within ~8 frames, no haptics on the title ----
-  let sfxLast = -99;
-  const realPlay = (name) => { const h = J.haptic; J.haptic = null; try { J.audio.play(name); } finally { J.haptic = h; } };
+  let sfxLast = -99, playReal = null; // playReal: the game's own play() while update() has swapped in quietPlay
+  // names the main sound bank lacks (an ability's own sounds: 'drill', 'gale', 'lob'...) go to the ability synth
+  const realPlay = (name) => { if (J.sfx2 && !(J.audio.SFX && J.audio.SFX[name])) { J.sfx2(name); return; } const h = J.haptic; J.haptic = null; try { (playReal || J.audio.play)(name); } finally { J.haptic = h; } };
   const sfx = (name, gap = 8) => { if (W.t - sfxLast < gap) return; sfxLast = W.t; realPlay(name); };
   // effects called from J.fx make their own sounds; on the title only a far firework pop or thunder may pass
   let quietLast = -99;
@@ -177,7 +178,7 @@
       return spawn(Object.assign({ kind: 'spr', x, y: y ?? S.GY, frames: f, w: d ? Math.min(d.w - 2, 28) : 14, h: d ? d.h - 1 : 14, phys: y === undefined, on: y === undefined ? 'floor' : null, stompable: true, flat: has(base + '_flat') ? base + '_flat' : '', flip: x > S.cx }, o));
     },
     prop(name, x, y, o) { const d = A.defs[name]; return spawn(Object.assign({ kind: 'spr', frame: name, x, y: y ?? S.GY, w: d ? d.w : 12, h: d ? d.h : 12, lands: false }, o)); },
-    // a 16x16 block (bottom-centre anchor): look 'brick' 'lucky' 'used' 'hard' or any sprite name
+    // a 16x16 block (bottom-centre anchor): look 'brick' 'lucky' 'used' 'hard' 'cracked' or any sprite name
     block(x, y, look = 'brick', o) { return spawn(Object.assign({ kind: 'block', x, y, look, solid: true, w: 16, h: 16, lands: false, layer: 2 }, o)); },
     coin(x, y, o) { return spawn(Object.assign({ kind: 'coin', x, y, w: 12, h: 14, lands: false }, o)); },
     item(name, x, y, o) { return spawn(Object.assign({ kind: 'item', frame: name, x, y, w: 14, h: 15, phys: true, lands: true, on: null }, o)); },
@@ -545,10 +546,10 @@
     const by = Y - 16 - (a.bumpT > 0 ? Math.round(Math.sin((10 - a.bumpT) / 10 * Math.PI) * 5) : 0);
     if (a.alpha < 1) ctx.globalAlpha = a.alpha;
     const look = a.look;
-    if (look === 'brick' || look === 'lucky' || look === 'used' || look === 'hard') {
+    if (look === 'brick' || look === 'lucky' || look === 'used' || look === 'hard' || look === 'cracked') {
       const T = J.tiles.getSprites(a.theme || (S.v && S.v.ground) || 'meadow');
       let c = T.brick;
-      if (look === 'lucky') { const m = (W.t + (a.k0 | 0)) % 72; c = T.lucky[m < 12 ? m >> 2 : 3]; } else if (look === 'used') c = T.used; else if (look === 'hard') c = T.hard;
+      if (look === 'lucky') { const m = (W.t + (a.k0 | 0)) % 72; c = T.lucky[m < 12 ? m >> 2 : 3]; } else if (look === 'used') c = T.used; else if (look === 'hard') c = T.hard; else if (look === 'cracked') c = T.cracked;
       ctx.drawImage(c, X - 8, by);
     } else { ctx.globalAlpha = 1; spr(ctx, look, X, by + 16, false, a.alpha); }
     ctx.globalAlpha = 1;
@@ -1544,6 +1545,411 @@
     );
   });
 
+  // ---------- ability gear: hand-held items and their timing (offsets as the game draws them) ----------
+  const HXY = { x: 0, y: 0 };
+  const handXY = (a) => { HXY.x = Math.round(a.x) + (a.flip ? -8 : 8); HXY.y = Math.round(a.y) - 11 - (a.lift | 0); return HXY; };
+  const HELD = {
+    // the Mighty Hammer: on the back, or mid-swing while a.k2 counts down from 20
+    hammer(ctx, a, X, Y) {
+      const f = a.flip ? -1 : 1, s = a.k2;
+      if (s <= 0) { spr(ctx, 'hm_back', X - f * 7, Y - 9, a.flip); return; }
+      if (s > 17) spr(ctx, 'hm_up', X - f * 3, Y - 17, a.flip); else if (s > 14) spr(ctx, 'hm_diag', X + f * 3, Y - 14, a.flip); else spr(ctx, 'hm_down', X + f * 5, Y - (s > 10 ? 4 : 5), a.flip);
+    },
+    drill(ctx, a, X, Y) { if (a.k2 > 0) spr(ctx, (W.t >> 1) & 1 ? 'acc_drill0' : 'acc_drill1', X + (a.flip ? -6 : 6), Y - 7, a.flip); },
+    // a rod / horn held out while a.k2 > 0 (a.str = sprite)
+    tool(ctx, a, X, Y) {
+      if (a.k2 <= 0 || !a.str) return;
+      const f = a.flip ? -1 : 1, horn = a.str === 'acc_horn';
+      spr(ctx, a.str, X + f * 8 - f * (horn ? 3 : 2), Y - 11 + (horn ? 1 : 3), a.flip);
+    },
+    board(ctx, a, X, Y) { spr(ctx, 'acc_board', X + (a.flip ? -1 : 1), Y - 1 + (((W.t >> 3) & 1) ? 1 : 0), a.flip); },
+    // something held up over the head while a.k2 > 0
+    up(ctx, a, X, Y) { if (a.k2 > 0 && a.str) spr(ctx, a.str, X, Y - JH - 2); },
+    cape(ctx, a, X, Y) { const lay = a.lay || J.jamiePose('idle'); spr(ctx, 'acc_cape', X - (a.flip ? -1 : 1) * (1 + Math.min(3, Math.abs(a.vx))), Y + lay.neckY + 2, a.flip, a.alpha); },
+  };
+  const tickK2 = (a) => { if (a.k2 > 0) a.k2--; };
+  // swing the Mighty Hammer: wind-up, slam on frame 6 (ripple; everything in front within reach spins away)
+  const smash = (reach) => seq(call((a) => { a.k2 = 20; a.pose = 'throw'; sfx('swish', 4); }), until((a) => a.k2 <= 14), call((a) => {
+    const f = a.flip ? -1 : 1, hx = a.x + f * 16;
+    J.fx.shockwave(W, hx, a.y - 2, 16); cam.addTrauma(0.22); sfx('thud', 2); W.dust(hx, a.y, 6);
+    for (let i = 0; i < LIST.length; i++) { const b = LIST[i]; if (b.active && b.stompable && !b.dying && (b.x - a.x) * f > 0 && Math.abs(b.x - a.x) < reach && Math.abs(b.y - a.y) < 20) { killActor(b, 'spin', f); a.chain++; W.popScore(b.x, b.y - b.h, CHAIN[Math.min(7, a.chain - 1)]); } }
+  }), until((a) => a.k2 <= 0), set({ pose: '' }));
+  // something thrown that flies and pops the first foe it touches: o = { name, frames, vx, vy, gm, bounce, trail, hit(b, m), cols }
+  const missile = (x, y, o) => {
+    const m = S.prop(o.name, x, y, { phys: !!o.gm, gm: o.gm || 1, lands: !!o.bounce, logo: false, plat: false, vx: o.vx, vy: o.vy || 0, frames: o.frames || null, frame: o.frames ? '' : o.name, rate: 3, anim: 2, cull: true, w: 8, h: 8 });
+    if (!m) return m;
+    if (o.bounce) m.onLand = (a) => { a.vy = -o.bounce; a.on = null; };
+    m.upd = (a) => {
+      if (o.trail && (W.t & 1) === 0) J.fx.trail(W, a.x, a.y - 4, o.trail);
+      for (let i = 0; i < LIST.length; i++) {
+        const b = LIST[i];
+        if (b === a || !b.active || !b.stompable || b.dying || Math.abs(b.x - a.x) > b.w / 2 + 4 || a.y < b.y - b.h - 2 || a.y - 8 > b.y) continue;
+        if (o.hit) o.hit(b, a); else { killActor(b, 'spin', a.vx > 0 ? 1 : -1); a.k1++; W.popScore(b.x, b.y - b.h, 200); sfx('kick', 3); }
+        J.fx.poof(W, a.x, a.y - 4, 0.5, o.cols); despawn(a); return;
+      }
+    };
+    return m;
+  };
+  const SHARD = { type: 'shard', speed: 3.2, speedMin: 1.4, angle: -Math.PI / 2, spread: 2.6, life: 40, g: 0.25, size: 2, color: null };
+  const BRICKC = ['#c86a3a', '#8a4a2a', '#f0a060'];
+  const shards = (x, y, n, cols) => { SHARD.color = cols; W.particles.burst(x, y, n, SHARD); };
+  const breakBlock = (b, cols = BRICKC) => { if (!b || !b.active) return; shards(b.x, b.y - 8, 8, cols); sfx('break', 3); W.popScore(b.x, b.y - 16, 50); despawn(b); };
+  const anyNear = (arr, x, d) => { for (let i = 0; i < arr.length; i++) { const f = arr[i]; if (f && f.active && !f.dying && Math.abs(f.x - x) < d) return true; } return false; };
+  const anyAlive = (arr) => { for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].active && !arr[i].dying) return true; return false; };
+  // a ground-pound from where he stands: up, hang, slam down onto whatever is below
+  const groundPound = (h = 5) => seq(call((a) => { a.vy = -h; a.on = null; a.phys = true; sfx('jump', 4); }), until((a) => a.vy > -0.3), set({ pose: 'pound', phys: false, vx: 0, vy: 0 }), wait(8),
+    call((a) => { a.phys = true; a.vy = 6.5; }), until((a) => a.on));
+
+  // 40. HARD HAT: head-butts a row of bricks to rubble, then ground-pounds the last block flat
+  vig('Hard hat', 'Wearing the Hard Hat, Jamie head-butts a whole row of bricks into rubble (one hides a coin), then ground-pounds the last block to bits.', { bg: 'underground', ground: 'underground' }, () => {
+    const GY = S.GY, y = GY - 34, x0 = Math.round(S.vw * 0.12);
+    const row = [0, 1, 2, 3, 4].map((i) => S.block(x0 + i * 16, y, 'brick'));
+    row[2].look = 'lucky';
+    const cr = S.block(Math.round(S.vw * 0.62), GY, 'cracked');
+    const j = S.jamie(-20, { variant: 'hardhat', gearF: GEAR.hardhat });
+    const butt = (b) => seq(run(b.x), bump(b), call(() => { if (b.look === 'brick') { breakBlock(b); cam.punch(0, -2); } }), wait(6));
+    S.run(
+      on(j, seq(...row.map(butt), run(cr.x - 34), wait(10), jump(() => cr.x, cr, 26), wait(14), groundPound(),
+        call((a) => { a.pose = ''; cam.addTrauma(0.3); J.fx.shockwave(W, cr.x, GY - 2, 26); breakBlock(cr, ['#9a8a7a', '#5a4a3a', '#c8b8a8']); }), fall(), pose('win', 40), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 41. MIGHTY HAMMER: acorn soldiers march in; great smashes send them all spinning
+  vig('Mighty hammer', 'A column of acorn soldiers marches in; Jamie hefts the Mighty Hammer and each great smash sends the front rank spinning off the screen.', { bg: 'forest', ground: 'forest', tint: 'autumn', amb: 'leaves' }, () => {
+    const foes = [];
+    for (let i = 0; i < 6; i++) { const f = S.foe(i === 5 ? 'e_tot' : 'e_acorn', S.vw + 10 + i * 24, undefined, { rate: 7 }); if (f) { f.run(walk(-60, 0.9)); foes.push(f); } }
+    const j = S.jamie(-20, { variant: 'hammer', gearF: HELD.hammer, upd: tickK2 });
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.4)), face(1), wait(10),
+        forever(seq(until(() => anyNear(foes, j.x + 18, 18)), smash(44), wait(6))))),
+      until(() => !anyAlive(foes) && !j.k2), wait(30), on(j, seq(set({ pose: '' }), pose('win', 30), thumbs(40), exit(1))), waitFor(j), wait(10),
+    );
+  });
+
+  // 42. YO-YO: coins on a high ledge; the yo-yo snags them one by one, then a buzzing bee
+  vig('Yo-yo snatch', 'Coins sit on a ledge out of reach; Jamie flicks his Yo-Yo Glove and the yo-yo snatches them down one by one, then plucks a buzzing bee out of the air.', { bg: 'temple', ground: 'temple' }, () => {
+    const GY = S.GY, lx = Math.round(S.vw * 0.66);
+    for (let i = 0; i < 3; i++) S.block(lx + i * 16, GY - 52, 'hard', { autoL: 1 });
+    const coins = [0, 1, 2].map((i) => S.coin(lx + i * 16, GY - 68, { autoL: 1, k0: i * 7 }));
+    const bee = S.foe('bee', S.vw + 20, GY - 60, { phys: false, rate: 3, anim: 2, flip: true });
+    const yo = { x: 0, y: 0, on: false };
+    const j = S.jamie(-20, { variant: 'yoyo' });
+    j.gearF = (ctx, a) => {
+      if (!yo.on) return;
+      const h = handXY(a), n = Math.max(1, Math.hypot(yo.x - h.x, yo.y - h.y) | 0);
+      ctx.fillStyle = '#e8dcc8'; for (let i = 0; i < n; i += 2) ctx.fillRect(Math.round(h.x + (yo.x - h.x) * i / n), Math.round(h.y + (yo.y - h.y) * i / n), 1, 1);
+      spr(ctx, 'yoyo', Math.round(yo.x), Math.round(yo.y) + 3);
+    };
+    // fling the yo-yo at t and reel it (and whatever it caught) back to the hand
+    const fling = (t) => ({ k: 0, s(a) { this.k = 0; yo.on = true; a.pose = 'throw'; a.flip = t.x < a.x; sfx('yoyo', 4); }, u(a) {
+      this.k++; const h = handXY(a), u = this.k <= 14 ? J.ease.outQuad(this.k / 14) : Math.max(0, 1 - (this.k - 14) / 12);
+      yo.x = h.x + (t.x - h.x) * u; yo.y = h.y + (t.y - t.h / 2 - h.y) * u;
+      if (this.k === 14) { if (t.kind === 'coin') { t.phys = false; t.follow = null; sfx('click', 2); } else { killActor(t, 'poof'); W.popScore(t.x, t.y - 12, 400); sfx('stomp', 3); } }
+      if (this.k > 14 && t.kind === 'coin' && t.active) { t.x = yo.x; t.y = yo.y + 7; }
+      if (this.k >= 26) { yo.on = false; a.pose = ''; if (t.kind === 'coin' && t.active) collect(a, t); return true; }
+      return false;
+    } });
+    S.run(
+      on(j, seq(walk(lx - 56), face(1), emote('ts_q', 40), wait(20), fling(coins[0]), wait(10), fling(coins[1]), wait(10), fling(coins[2]), wait(10), pose('win', 30))),
+      waitFor(j), wait(10), on(bee, glide(() => j.x + 46, () => j.y - 44, 90, 1)), waitFor(bee), on(j, seq(emote('ts_bang', 24), wait(14), fling(bee), wait(10), thumbs(40), exit(1))), waitFor(j), wait(10),
+    );
+  });
+
+  // 43. THUNDER ROD: a row of foes; one bolt arcs down the line and fries the lot
+  vig('Thunder rod', 'A row of foes advances in step; Jamie raises the Thunder Rod and a single bolt arcs down the line and zaps every one of them.', { bg: 'storm', ground: 'castle', tint: 'storm', amb: 'rain' }, () => {
+    const KINDS = ['e_tot', 'e_acorn', 'e_tot', 'e_wisp', 'e_tot'];
+    const foes = KINDS.map((k, i) => { const f = S.foe(k, S.vw + 10 + i * 26, undefined, { rate: 7 }); if (f) f.run(walk(-60, 0.9)); return f; });
+    const j = S.jamie(-20, { variant: 'thunder', gearF: HELD.tool, str: 'acc_rod', upd: tickK2 });
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.18)), face(1), until(() => foes[0].x < S.vw * 0.48), call((a) => { a.pose = 'cast'; a.k2 = 50; W.sparkle(handXY(a).x, HXY.y - 4, 6, ['#ffffff', '#fff27a']); }), wait(14),
+        call((a) => {
+          const h = handXY(a);
+          for (let i = 0; i < foes.length; i++) { const f = foes[i]; if (!f || !f.active) continue; const p = i ? foes[i - 1] : null; J.fx.lightning(W, p ? p.x : h.x + 2, p ? p.y - 8 : h.y - 4, f.x, f.y - 8, { life: 14, forks: 1, quiet: true }); }
+          W.flash('#fffbe0', 6, 0.25); cam.addTrauma(0.3); sfx('thunder', 2);
+        }), wait(8),
+        call((a) => { for (let i = 0; i < foes.length; i++) { const f = foes[i]; if (f && f.active && !f.dying) { killActor(f, 'spin', 1); W.popScore(f.x, f.y - f.h, CHAIN[i]); } } a.k2 = 0; }),
+        wait(30), set({ pose: '' }), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 44. BOOMERANG: a big looping throw bonks two lucky blocks and a bat, then comes home
+  vig('Boomerang', 'Jamie hurls his Boomerang in a great loop: it bonks two lucky blocks for coins, clips a bat on the way home, and he catches it without looking.', { bg: 'cave', ground: 'cave' }, () => {
+    const GY = S.GY, jx = Math.round(S.vw * 0.12), x0 = jx + 8, y0 = GY - 16, rx = Math.round(S.vw * 0.36), cx = x0 + rx, ryU = 40, ryD = 6;
+    const P = (th) => [Math.round(cx - Math.cos(th) * rx), Math.round(y0 - Math.sin(th) * (th < Math.PI ? ryU : ryD))];
+    const p1 = P(0.62), p2 = P(2.5), p3 = P(1.5 * Math.PI);
+    const b1 = S.block(p1[0], p1[1] + 8, 'lucky'), b2 = S.block(p2[0], p2[1] + 8, 'lucky', { k0: 20 });
+    const bat = S.foe('bat', p3[0], p3[1] + 5, { phys: false, rate: 4, anim: 2 });
+    bat.upd = (a) => { if (!a.dying) { a.y = p3[1] + 5 + Math.round(Math.sin(W.t * 0.08) * 3); a.x = p3[0] + Math.round(Math.sin(W.t * 0.03) * 8); } };
+    const j = S.jamie(-20, { variant: 'boomerang' });
+    const loop = { k: 0, s(a) { this.k = 0; a.pose = 'throw'; this.m = S.prop('boom0', x0, y0, { frames: ['boom0', 'boom1'], frame: '', rate: 2, anim: 2 }); sfx('boomerang', 4); },
+      u(a) {
+        const m = this.m; this.k++;
+        const th = Math.min(2 * Math.PI, this.k / 110 * Math.PI * 2);
+        m.x = cx - Math.cos(th) * rx; m.y = y0 - Math.sin(th) * (th < Math.PI ? ryU : ryD);
+        if (this.k === 12) a.pose = '';
+        if (b1.look === 'lucky' && Math.abs(m.x - b1.x) < 9 && Math.abs(m.y - (b1.y - 8)) < 10) bumpBlock(b1, a);
+        if (b2.look === 'lucky' && Math.abs(m.x - b2.x) < 9 && Math.abs(m.y - (b2.y - 8)) < 10) bumpBlock(b2, a);
+        if (bat.active && !bat.dying && Math.abs(m.x - bat.x) < 10 && Math.abs(m.y - (bat.y - 5)) < 10) { killActor(bat, 'spin', -1); W.popScore(bat.x, bat.y - 10, 400); sfx('kick', 3); }
+        if (this.k >= 110) { despawn(m); W.sparkle(x0, y0, 4); sfx('catch', 2); return true; }
+        return false;
+      } };
+    S.run(on(j, seq(walk(jx), face(1), wait(20), loop, wait(10), pose('win', 30), thumbs(40), exit(1))), waitFor(j), wait(10));
+  });
+
+  // 45. BOMB BAG: a brick wall blocks the way; a lobbed bomb, a big boom, and a gem behind it
+  vig('Bomb wall', 'A brick wall blocks Jamie\'s path; he lobs a bomb from his Bomb Bag, ducks, and the blast scatters the bricks to reveal a gem.', { bg: 'ruins', ground: 'ruins' }, () => {
+    const GY = S.GY, wx = Math.round(S.vw * 0.6), wall = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) wall.push(S.block(wx + c * 16, GY - r * 16, 'brick'));
+    const gem = S.item('gem0', wx + 50, GY, { phys: false, onGet: () => sfx('gem', 2) });
+    const j = S.jamie(-20, { variant: 'bomb' });
+    S.run(
+      on(j, seq(walk(wx - 64), face(1), emote('ts_anger', 40), wait(20), pose('throw', 8), call((a) => {
+        const b = S.prop('bomb0', a.x + 8, a.y - 18, { frames: ['bomb0', 'bomb1'], frame: '', rate: 4, anim: 2, phys: true, lands: true, logo: false, plat: true, vx: 1.1, vy: -3.4, k0: 80 });
+        if (b) b.upd = (o) => {
+          if (o.on) o.vx = 0;
+          if ((W.t & 3) === 0) W.particles.add({ type: 'spark', x: o.x + 3, y: o.y - 12, vx: J.rr(-0.6, 0.6), vy: -0.8, life: 8, len: 2, color: '#ffe070' });
+          if (--o.k0 <= 0) { J.fx.explosion(W, o.x, o.y - 6, 1); sfx('explode', 2); cam.addTrauma(0.4); for (let i = 0; i < wall.length; i++) breakBlock(wall[i]); despawn(o); S.sig.boom = 1; }
+        };
+        sfx('lob', 4);
+      }), walk(wx - 84, 1.4), face(1), pose('crouch', 70))),
+      until(() => S.sig.boom), wait(36), on(j, seq(emote('ts_heart', 30), run(gem.x + 2), pose('win', 30), thumbs(40), exit(1))), waitFor(j), wait(10),
+    );
+  });
+
+  // 46. DRILL MITTS: bores straight through a stack of crates, then dives into the ground and pops up
+  vig('Drill mitts', 'Jamie revs his Drill Mitts and bores straight through a stack of crates in a shower of splinters, then dives into the ground and pops up on the far side.', { bg: 'factory', ground: 'factory' }, () => {
+    const GY = S.GY, cx = Math.round(S.vw * 0.4), crates = [];
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) crates.push(S.block(cx + c * 16, GY - r * 16, 'p2_crate'));
+    const WOOD = ['#c8904a', '#8a5a2a', '#f0c070'];
+    const j = S.jamie(-20, { variant: 'drill', gearF: HELD.drill });
+    const bore = { s(a) { a.pose = 'dash'; a.k2 = 999; sfx('drill', 2); }, u(a) {
+      a.vx = 2; a.flip = false;
+      for (let i = 0; i < crates.length; i++) { const c = crates[i]; if (c.active && Math.abs(c.x - a.x) < 12) { shards(c.x, c.y - 8, 7, WOOD); W.popScore(c.x, c.y - 16, 50); cam.addTrauma(0.1); despawn(c); sfx('break', 3); } }
+      if ((W.t & 3) === 0) W.dust(a.x - 6, a.y, 2, -1);
+      return a.x > cx + 70;
+    } };
+    const dive = { k: 0, s(a) { this.k = 0; this.h = 0; a.pose = 'pound'; a.phys = false; a.on = null; a.vx = a.vy = 0; a.k2 = 999; }, u(a) {
+      this.k++;
+      if (!this.h) { a.y = Math.min(GY, a.y + 4); if (a.y >= GY) { this.h = this.k; a.hide = true; J.fx.poof(W, a.x, GY - 2, 0.8, WOOD); cam.addTrauma(0.15); sfx('drill', 2); } return false; }
+      const d = this.k - this.h;
+      if (d < 50) { a.x += 1.6; if ((W.t & 3) === 0) { W.dust(a.x, GY, 2); cam.addTrauma(0.03); } return false; }
+      a.hide = false; a.y = GY; a.phys = true; a.vy = -5; a.pose = ''; a.k2 = 0; J.fx.poof(W, a.x, GY - 2, 0.8); sfx('pop', 2);
+      return true;
+    } };
+    S.run(on(j, seq(walk(cx - 50), face(1), call((a) => { a.k2 = 30; sfx('drill', 2); }), wait(30), bore, set({ pose: '', vx: 0, k2: 0 }), wait(16),
+      call((a) => { a.vy = -4.6; a.on = null; sfx('jump', 4); }), until((a) => a.vy > 0), dive, fall(), pose('win', 30), thumbs(40), exit(1))), waitFor(j), wait(10));
+  });
+
+  // 47. GALE HORN: foes and a fireball come at him; one blast of the horn blows them all away
+  vig('Gale horn', 'A pack of foes charges behind a fireball; Jamie toots the Gale Horn and the gust bats the fireball back and blows the whole pack tumbling off the screen.', { bg: 'desert', ground: 'desert', amb: 'sand' }, () => {
+    const GY = S.GY;
+    const foes = ['e_scarab', 'e_tot', 'e_cactus', 'e_scarab'].map((k, i) => { const f = S.foe(k, S.vw + 30 + i * 26, undefined, { rate: 8 }); if (f) f.run(walk(-60, 0.8)); return f; });
+    const j = S.jamie(-20, { variant: 'gale', gearF: HELD.tool, str: 'acc_horn', upd: tickK2 });
+    const fb = S.prop('fireball0', S.vw + 70, GY - 12, { frames: ['fireball0', 'fireball1'], frame: '', rate: 3, anim: 2, hide: true, trail: 'fire' });
+    const gust = { k: 0, s(a) { this.k = 0; a.pose = 'cast'; a.k2 = 80; sfx('gale', 2); W.wind = 3; }, u(a) {
+      this.k++;
+      if ((this.k & 1) === 0) W.particles.add({ type: 'spark', x: a.x + 12, y: a.y - 20 + J.rr(-14, 14), vx: 5, vy: 0, life: 18, len: 6, color: '#ffffff', fade: true });
+      if (fb.active) { fb.vx = Math.min(4, fb.vx + 0.4); fb.flip = false; }
+      for (let i = 0; i < foes.length; i++) {
+        const f = foes[i]; if (!f || !f.active || f.dying) continue;
+        f.cmd = null; f.vx = Math.min(3.2, f.vx + 0.22);
+        if (this.k > 16 && f.on) { f.vy = -2.4; f.on = null; }
+        if (!f.on) f.rot = 90 * ((W.t >> 2) & 3);
+        if (f.x > S.vw + 24) despawn(f);
+      }
+      return this.k > 80;
+    } };
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.2)), face(1))), wait(60), call(() => { fb.hide = false; fb.vx = -1.6; fb.flip = true; fb.cull = true; }),
+      until(() => fb.x < j.x + 60), on(j, seq(emote('ts_bang', 20), wait(6), gust, call(() => { W.wind = 0; }), set({ pose: '', k2: 0 }), wait(20), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 48. STONE SKIN: a golem lumbers in; Jamie leaps, turns to stone mid-air and flattens it
+  vig('Stone drop', 'A rock golem lumbers in; Jamie jumps, turns to solid stone in mid-air and drops on it like a boulder, then pops back to himself.', { bg: 'obsidian', ground: 'obsidian' }, () => {
+    const GY = S.GY;
+    const g = S.foe('e_golem', S.vw + 20, undefined, { rate: 10, w: 20 });
+    g.run(walk(Math.round(S.vw * 0.56), 0.8));
+    const j = S.jamie(-20, { variant: 'stone' });
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.3)), face(1), until(() => !g.cmd), emote('ts_bang', 30), wait(30), call((a) => { a.vy = -5.6; a.on = null; a.vx = (g.x - a.x) / 34; sfx('jump', 2); }), until((a) => a.vy > -0.4),
+        call((a) => { a.pose = 'stone'; a.variant = 'statue'; a.vx = (g.x - a.x) / 10; a.stomper = false; a.sil = '#ffffff'; W.particles.add({ type: 'ring', x: a.x, y: a.y - 14, r0: 4, r1: 16, life: 8, color: '#c8c0b0' }); sfx('stone', 2); a.maxf = 9; a.gm = 1.6; }),
+        wait(3), set({ sil: '' }), until((a) => a.y >= g.y - g.h + 2 || a.on), call((a) => { killActor(g, 'flat'); W.popScore(g.x, g.y - 24, 1000); a.vx = 0; cam.addTrauma(0.45); J.fx.shockwave(W, g.x, GY - 2, 30); J.fx.dustLand(W, g.x, GY, 28); sfx('thud', 2); }), fall(),
+        wait(40), call((a) => { a.pose = ''; a.variant = 'stone'; a.maxf = MAXF; a.gm = 1; a.stomper = true; a.sil = '#ffffff'; W.sparkle(a.x, a.y - 14, 8); sfx('unstone', 3); }), wait(3), set({ sil: '' }), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 49. BUDDY BIRD: his bird fetches a ring of coins from up high, pecks a spider down, and he stomps it
+  vig('Buddy bird', 'Jamie\'s Buddy Bird flutters off to fetch a ring of coins he can\'t reach, pecks a dangling spider until it drops, and Jamie stomps it flat.', { bg: 'canopy', ground: 'jungle' }, () => {
+    const GY = S.GY, cx = S.vw - 40, cy = GY - 80, sx = Math.round(S.vw * 0.6);
+    const ring = []; for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2; ring.push(S.coin(Math.round(cx + Math.cos(an) * 18), Math.round(cy + 7 + Math.sin(an) * 14), { autoL: 1, k0: i * 4 })); }
+    const spi = S.foe('e_spider', sx, GY - 58, { phys: false, rate: 10, anim: 2, h: 13, layer: 1 });
+    S.fn((ctx) => { if (!spi.active || spi.dying || spi.k1) return; ctx.fillStyle = '#e8dcc8'; const x = Math.round(spi.x); for (let y = 0; y < spi.y; y += 2) ctx.fillRect(x, y, 1, 1); }, { layer: 1 });
+    spi.upd = (a) => {
+      if (a.k0) { a.vy = Math.min(a.vy + 0.3, 5); a.y += a.vy; if (a.y + 13 >= GY) { a.y = GY - 13; a.vy = 0; a.k0 = 0; a.h = 0; a.rot = 180; a.sq = 5; S.sig.down = 1; W.dust(a.x, GY, 4); } }
+      else if (!a.k1) a.y = GY - 58 + Math.round(Math.sin(W.t * 0.04) * 4);
+    };
+    const j = S.jamie(-20, { variant: 'buddy' });
+    const bird = S.prop('bird0', -10, GY - 40, { frames: ['bird0', 'bird1', 'bird2', 'bird1'], frame: '', rate: 3, anim: 2, autoL: 1, h: 8 });
+    const perch = (a) => { a.x = j.x - (j.flip ? -3 : 3); a.y = j.y - JH - 1; a.flip = j.flip; a.frame = 'bird0'; };
+    const fetch = ring.map((c) => seq(glide(() => c.x, () => c.y - 2, 10, 0), call(() => { if (c.active) collect(j, c); })));
+    S.run(
+      call(() => { bird.upd = perch; }), on(j, seq(walk(Math.round(S.vw * 0.3)), face(1))), waitFor(j), wait(20), on(j, emote('ts_note', 40)), wait(20), call(() => { bird.upd = null; bird.frame = ''; sfx('chirp', 4); }),
+      on(bird, seq(glide(cx - 30, cy + 4, 46, 1), ...fetch, glide(() => spi.x + 10, () => spi.y - 6, 40, 1),
+        rep(3, seq(glide(() => spi.x + 4, () => spi.y - 2, 5, 0), call(() => { spi.sq = 4; W.particles.add({ type: 'pow', x: spi.x, y: spi.y + 4, size: 2, color: '#ffffff' }); sfx('peck', 4); }), glide(() => spi.x + 12, () => spi.y - 8, 8, 2))),
+        call(() => { spi.k0 = 1; spi.k1 = 1; spi.emote('ts_bang', 30); }), glide(() => j.x - 3, () => j.y - JH - 1, 40, 1))),
+      waitFor(bird), call(() => { bird.upd = perch; }), until(() => S.sig.down),
+      on(j, seq(run(() => spi.x - 38), stomp(spi, 16), fall(), emote('ts_heart', 40), pose('win', 30), exit(1))), waitFor(j), call(() => despawn(bird)), wait(10),
+    );
+  });
+
+  // 50. SURF BOARD: skims the waves, hops two spiky puffers and snags arcs of coins
+  vig('Surf board', 'Jamie skims across the sea on his Surf Board, kicking up spray, and hops two spiky puffer fish, snagging an arc of coins over each.', { bg: 'beach', ground: '', water: 'sea', sv: 1, tint: 'sunset' }, () => {
+    const GY = S.GY, WY = GY + 4, X1 = Math.round(S.vw * 0.32), X2 = Math.round(S.vw * 0.72);
+    const pfs = [X1, X2].map((x) => { const p = S.foe('e_puffer', x, WY + 3, { phys: false, rate: 8, anim: 2, stompable: false }); if (p) p.upd = (a) => { a.y = WY + 3 + Math.round(Math.sin(W.t * 0.1 + a.x) * 2); }; return p; });
+    S.coinArc(X1 - 34, WY - 18, X1 + 34, WY - 18, 5, 20); S.coinArc(X2 - 34, WY - 18, X2 + 34, WY - 18, 5, 20);
+    const j = S.jamie(-30, { y: WY - 3, phys: false, on: null, variant: 'surf', pose: 'surf', gearB: HELD.board });
+    const ride = { s(a) { a.k0 = 0; a.k1 = 0; }, u(a) {
+      a.vx = 1.4; // (not physics-driven: the stage moves it by vx / vy each frame)
+      if (!a.k0) {
+        a.y = WY - 3 + Math.round(Math.sin(W.t * 0.12 + a.x * 0.05) * 1.5);
+        if ((W.t & 1) === 0) W.particles.add({ type: 'bubble', x: a.x - 12, y: WY - 1, vx: -0.9, vy: -0.7, life: 14, size: 1, color: '#ffffff' });
+        const p = pfs[a.k1]; if (p && a.x > p.x - 30) { a.k0 = 1; a.k1++; a.vy = -4.8; sfx('jump', 4); J.fx.splash(W, a.x, WY, 'water', 0.5); }
+      } else { a.vy += GD * 0.7; if (a.y + a.vy >= WY - 3) { a.y = WY - 3; a.k0 = 0; a.vy = 0; J.fx.splash(W, a.x, WY, 'water', 0.6); } }
+      return a.x > S.vw + 30;
+    } };
+    S.run(on(j, seq(ride, remove())), waitFor(j), wait(10));
+  });
+
+  // 51. SHADOW CLOAK: tiptoes past the sleeping King, cloaked, and swipes the coin by his nose
+  vig('Shadow cloak', 'King Grumble is fast asleep; Jamie throws on the Shadow Cloak and tiptoes right through him like a ghost, freezes when the King stirs, and pinches the coin by his nose.', { calm: true, bg: 'castle', ground: 'castle', tint: 'night' }, () => {
+    const GY = S.GY, kx = Math.round(S.vw * 0.66);
+    const k = S.foe('king_ko', kx, undefined, { frames: ['king_ko1'], anim: 0, stompable: false, w: 70, h: 40, flip: true });
+    k.emote('zzz', 99999);
+    k.upd = (a) => { a.sy = ((W.t >> 5) & 1) ? 1.04 : 1; };
+    S.coin(kx - 54, GY - 1);
+    const j = S.jamie(-20, { variant: 'cloak', gearB: HELD.cape });
+    S.run(
+      on(j, seq(walk(kx - 110, 0.9), face(1), emote('ts_bang', 30), wait(30), call((a) => { a.alpha = 0.45; W.sparkle(a.x, a.y - 14, 6, ['#8a6ac8', '#3a2a5a']); sfx('cloak', 2); }),
+        walk(kx - 12, 0.45), call(() => { k.emote('ts_dots', 70); }), call((a) => { a.emote('ts_drop', 70); }), wait(80), call(() => { k.emote('zzz', 99999); }), wait(20),
+        walk(kx + 70, 0.45), call((a) => { a.alpha = 1; W.sparkle(a.x, a.y - 14, 6, ['#8a6ac8', '#ffffff']); sfx('uncloak', 2); }), face(-1), emote('ts_heart', 40), wait(40), face(1), walk(S.vw + 30, 0.9), remove())),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 52. TINY TONIC: shrinks to squeeze through a mouse-hole under a wall, then pops back to full size
+  vig('Tiny tonic', 'A tall wall with only a mouse-hole at the bottom; Jamie sips a Tiny Tonic, shrinks, scampers through the gap and pops back to full size on the other side.', { bg: 'manor', ground: 'manor' }, () => {
+    const GY = S.GY, wx = Math.round(S.vw * 0.66);
+    for (let r = 1; r < 5; r++) S.block(wx, GY - r * 16, 'hard', { solid: false, autoL: 1 });
+    S.coinArc(wx + 30, GY - 4, wx + 90, GY - 4, 4, 0);
+    const j = S.jamie(-20, { gearF: HELD.up, upd: tickK2 });
+    const shrink = (tiny) => seq(call((a) => { a.sil = '#ffffff'; sfx(tiny ? 'powerdown' : 'powerup', 2); }), wait(4), call((a) => { a.tiny = tiny; a.h = tiny ? 12 : JH; a.sil = ''; W.sparkle(a.x, a.y - 8, 8); }), wait(4), call((a) => { a.sil = '#ffffff'; }), wait(3), set({ sil: '' }), wait(3), call((a) => { a.tiny = !tiny; }), wait(3), call((a) => { a.tiny = tiny; }));
+    S.run(
+      on(j, seq(walk(wx - 22), wait(10), hop(8), wait(10), emote('ts_q', 40), wait(40), call((a) => { a.str = 'pu_tiny'; a.k2 = 40; a.pose = 'hold'; sfx('click', 2); }), wait(44), set({ pose: '' }), shrink(true), wait(16), walk(wx + 90, 1.3), wait(10), face(-1), wait(10), shrink(false), face(1), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 53. DASH SCARF: air-dashes clean through a cracked wall and a line of coins, then dashes through a pack of foes
+  vig('Dash scarf', 'A cracked wall stands in the way; Jamie knocks on it, backs up and air-dashes with the Dash Scarf clean through it and along a line of coins, then dashes straight through a pack of foes.', { bg: 'echo', ground: 'echo' }, () => {
+    const GY = S.GY, wx = Math.round(S.vw * 0.36);
+    const walls = [0, 1, 2].map((r) => S.block(wx, GY - r * 16, 'cracked'));
+    for (let i = 0; i < 6; i++) S.coin(wx + 30 + i * 16, GY - 34);
+    const STONE = ['#c8b88a', '#8a7a5a', '#f0e0b0'];
+    const foes = [];
+    const j = S.jamie(-20, { variant: 'dash' });
+    // a dash: kinematic burst of speed that smashes walls and spins foes away (air: from where he is; ground: along the floor)
+    const dash = (n) => ({ k: 0, s(a) { this.k = 0; a.pose = 'dash'; this.air = !a.on; if (this.air) { a.phys = false; a.vy = 0; } a.vx = 4.2; a.flip = false; sfx('dash', 2); W.particles.add({ type: 'ring', x: a.x - 6, y: a.y - 14, r0: 3, r1: 14, life: 8, color: '#ffffff' }); }, u(a) {
+      this.k++; a.vx = 4.2;
+      if ((this.k & 1) === 0) J.fx.trail(W, a.x - 10, a.y - 14 + ((this.k >> 1) % 3) * 4, 'spark');
+      for (let i = 0; i < walls.length; i++) { const w = walls[i]; if (w.active && Math.abs(w.x - a.x) < 12) { breakBlock(w, STONE); cam.addTrauma(0.2); W.hitstop(2); } }
+      for (let i = 0; i < foes.length; i++) { const f = foes[i]; if (f.active && !f.dying && Math.abs(f.x - a.x) < 12) { killActor(f, 'spin', 1); a.chain++; W.popScore(f.x, f.y - f.h, CHAIN[Math.min(7, a.chain - 1)]); sfx('kick', 2); } }
+      if (this.k >= n) { a.vx = 0; a.phys = true; a.pose = ''; return true; }
+      return false;
+    } });
+    S.run(
+      on(j, seq(walk(wx - 22), wait(10), emote('ts_q', 40), wait(20), pose('throw', 8), call(() => { for (let i = 0; i < 3; i++) walls[i].bumpT = 6; sfx('bump', 2); }), wait(12), pose('throw', 8), call(() => { walls[0].bumpT = 6; sfx('bump', 2); }), wait(20),
+        walk(wx - 90, 1.2), face(1), emote('ts_anger', 30), wait(20), call((a) => { a.vy = -4.6; a.on = null; sfx('jump', 2); }), until((a) => a.vy > -1.8), dash(44), fall(), wait(20))),
+      waitFor(j),
+      call(() => { for (let i = 0; i < 3; i++) { const f = S.foe(i === 1 ? 'e_acorn' : 'e_tot', S.vw + 20 + i * 22, undefined, { rate: 7 }); if (f) { f.run(walk(-60, 1)); foes.push(f); } } }),
+      on(j, seq(face(1), emote('ts_bang', 30), until(() => foes.length && foes[0].x < j.x + 70), pose('crouch', 8), dash(30), wait(10), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 54. GECKO GLOVES: wall-jumps up between two pillars to the gem on top
+  vig('Gecko climb', 'A gem glints atop two stone pillars; Jamie wall-jumps back and forth between them with his Gecko Gloves, grabs the gem and leaps down.', { bg: 'falls', ground: 'falls' }, () => {
+    const GY = S.GY, px = Math.round(S.vw * 0.8), gap = 34, H = 4, Lp = px - gap / 2 - 8, Rp = px + gap / 2 + 8;
+    for (let r = 0; r < H; r++) { S.block(Lp, GY - r * 16, 'hard', { solid: r === H - 1, autoL: 1 }); S.block(Rp, GY - r * 16, 'hard', { solid: r === H - 1, autoL: 1 }); }
+    S.item('gem2', Rp, GY - H * 16, { phys: false, autoL: 1, onGet: () => sfx('gem', 2) });
+    const j = S.jamie(-20, { variant: 'gecko' });
+    const L = px - gap / 2 + 6, Rx = px + gap / 2 - 6;
+    const kick = (x, y) => seq(call((a) => { a.flip = x < a.x; a.pose = 'jump'; sfx('jump', 6); }), glide(x, y, 12, 2), call((a) => { a.pose = 'wall'; a.flip = x > px; W.dust(x + (x > px ? 6 : -6), y - 10, 2); }), wait(10));
+    S.run(
+      on(j, seq(walk(px), face(1), emote('ts_q', 30), wait(30), kick(L, GY - 14), kick(Rx, GY - 30), kick(L, GY - 46), call((a) => { a.phys = true; a.pose = ''; a.on = null; }), jump(Rp, GY - H * 16, 8),
+        pose('win', 40), thumbs(30), jump(Rp + 34, 'floor', 10), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 55. LANTERN: a pitch-dark cave; the lantern light catches a Peeper creeping up behind him
+  vig('Lantern and peeper', 'Deep in a dark cave Jamie\'s lantern lights a little circle; a Peeper creeps up behind him, freezing whenever he looks round, until he turns and shines the light right on it.', { bg: 'cave', ground: 'cave', tint: 'gloom' }, () => {
+    const j = S.jamie(-20, { variant: 'lantern', gearF: GEAR.lantern });
+    const PEEP = framesOf('ed_peeper');
+    const pp = S.foe('ed_peeper', -70, undefined, { rate: 10, stompable: false, layer: 1, flip: false });
+    let R0 = 44;
+    S.under = (ctx) => { ctx.fillStyle = 'rgba(6,4,16,0.88)'; J.pxIris(ctx, j.x + (j.flip ? -8 : 8), j.y - 14, R0 + ((W.t >> 3) & 1)); };
+    const creep = { s() {}, u(a) {
+      if (j.flip) { a.vx = 0; a.frames = null; a.frame = 'ed_peeper_shy1'; } else { a.frame = ''; a.frames = PEEP; a.vx = j.x - a.x > 48 ? 1.3 : 0; }
+      return false;
+    } };
+    S.run(
+      on(pp, creep),
+      on(j, seq(walk(Math.round(S.vw * 0.3), 0.8), wait(10), face(-1), emote('ts_q', 40), wait(30), face(1), walk(Math.round(S.vw * 0.46), 0.8), wait(20), face(-1), emote('ts_dots', 40), wait(36), face(1), walk(Math.round(S.vw * 0.6), 0.8), wait(30),
+        call((a) => { a.flip = true; R0 = 74; sfx('bump', 2); }), emote('ts_bang', 40), call(() => { pp.cmd = null; pp.vx = 0; pp.frames = null; pp.frame = 'ed_peeper_shy1'; pp.emote('ts_bang', 40); }), wait(50),
+        call(() => { pp.frame = ''; pp.frames = PEEP; pp.flip = true; pp.vx = -2.2; pp.cull = true; }), wait(40), call(() => { R0 = 44; }), face(1), walk(S.vw + 30, 0.9), remove())),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 56. FROST MINT: freezes a crab solid and kicks the ice block into a line of foes
+  vig('Ice block kick', 'Jamie freezes a crab into a block of ice with a Frost Mint, then kicks the block skidding along the ground to bowl over a line of foes.', { bg: 'snow', ground: 'snow', amb: 'snow' }, () => {
+    const line = [0, 1, 2].map((i) => S.foe(i === 1 ? 'e_penguin' : 'e_tot', Math.round(S.vw * 0.72) + i * 24, undefined, { rate: 10, anim: 2, flip: true }));
+    const crab = S.foe('e_crab', Math.round(S.vw * 0.42), undefined, { rate: 8 });
+    const j = S.jamie(-20, { variant: 'frost' });
+    let cube = null;
+    const ICEO = { sx: 1.4, sy: 1 };
+    const freeze = (b) => { b.cmd = null; b.vx = 0; b.anim = 0; b.stompable = false; cube = b; b.gearF = (ctx, o, X, Y) => spr(ctx, 'icecube', X, Y + 1, false, 0.75, ICEO); W.sparkle(b.x, b.y - 8, 8, ['#ffffff', '#8ee0ff']); sfx('freeze', 2); };
+    S.run(
+      on(crab, forever(seq(walk(Math.round(S.vw * 0.38), 0.5), walk(Math.round(S.vw * 0.46), 0.5)))),
+      on(j, seq(walk(Math.round(S.vw * 0.2)), face(1), wait(20), pose('throw', 10), call((a) => { missile(a.x + 8, a.y - 12, { name: 'iceshard', vx: 3, hit: freeze, cols: ['#ffffff', '#8ee0ff'] }); sfx('ice', 3); }))),
+      until(() => cube), wait(30), on(j, seq(walk(() => cube.x - 14), wait(10), pose('throw', 8), call(() => {
+        cube.vx = 3.2; sfx('kick', 2);
+        cube.upd = (a) => {
+          for (let i = 0; i < line.length; i++) { const f = line[i]; if (f && f.active && !f.dying && Math.abs(f.x - a.x) < 16) { killActor(f, 'spin', 1); a.chain = (a.chain | 0) + 1; W.popScore(f.x, f.y - f.h, CHAIN[a.chain - 1]); sfx('kick', 2); } }
+          if (a.x > S.vw + 20) despawn(a);
+          if ((W.t & 3) === 0) W.particles.add({ type: 'star', x: a.x - 10, y: a.y - 2, life: 10, color: '#c8f0ff', fade: true });
+        };
+      }), wait(60), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 57. FLAME PEPPER: a stream of bouncing fireballs pops a column of foes one after another
+  vig('Fireball volley', 'Fired up by a Flame Pepper, Jamie flings a stream of bouncing fireballs that pop a column of marching foes one after another.', { bg: 'lava', ground: 'castle', amb: 'embers' }, () => {
+    const foes = ['e_tot', 'e_wisp', 'e_acorn', 'e_tot', 'e_wisp', 'e_tot'].map((k, i) => { const f = S.foe(k, S.vw + 10 + i * 30, undefined, { rate: 8 }); if (f) f.run(walk(-60, 0.55)); return f; });
+    const j = S.jamie(-20, { variant: 'flame' });
+    const shot = seq(pose('throw', 6), call((a) => { missile(a.x + 8, a.y - 14, { name: 'fireball0', frames: ['fireball0', 'fireball1'], vx: 2.8, vy: 1, gm: 0.6, bounce: 2.6, trail: 'fire', cols: ['#ff8a20', '#ffe070'] }); sfx('fire', 4); }), wait(16));
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.14)), face(1), until(() => foes[0].x < S.vw * 0.84), rep(8, shot), until(() => !anyAlive(foes) || anyNear(foes, j.x, 30)), wait(20), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
   // @@MORE@@
 
   // ======================= DIRECTOR =======================
@@ -1654,10 +2060,10 @@
   TS.update = (e) => {
     env = e || env;
     const MR = Math.random, AP = J.audio.play;
-    Math.random = S.fxr || MR; J.audio.play = quietPlay;
+    Math.random = S.fxr || MR; playReal = AP; J.audio.play = quietPlay;
     try {
       if (W.slow > 0) { W.slow--; if (W.slow & 1) step(); } else step();
-    } finally { Math.random = MR; J.audio.play = AP; }
+    } finally { Math.random = MR; J.audio.play = AP; playReal = null; }
   };
   // seeded randomness for effects too, so a vignette plays out the same every time
   S.fxr = J.rng(4242);
