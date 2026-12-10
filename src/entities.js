@@ -35,6 +35,7 @@
   const playerAlive = (p) => p.state !== 'dead' && p.state !== 'win' && p.state !== 'door';
 
   // ======================= COLLECTIBLES =======================
+  const COIN_SPIN = [0, 4, 1, 5, 2, 6, 3, 7];
   class Coin extends Ent {
     constructor(level, x, y, opts = {}) { super(level, x + 2, y + 1, 12, 14); this.kind = 'coin'; this.phase = opts.phase ?? ((x / 16 + y / 16) % 4); this.vy = opts.vy || 0; this.vx = opts.vx || 0; this.loose = !!opts.loose; this.life = opts.life || 0; }
     update() {
@@ -47,9 +48,9 @@
     collect() { this.dead = true; this.level.addCoin(this.cx, this.y); this.level.sparkle(this.cx, this.cy, 4); this.level.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 2, r1: 9, life: 8, color: '#fff0a0' }); }
     draw(ctx, cx, cy) {
       if (this.loose && this.life - this.t < 60 && this.t % 4 < 2) return;
-      const f = Math.floor(this.level.t / 6) % 10; // every coin spins in step, so rows read as one shape
-      const fr = [0, 0, 0, 0, 0, 1, 2, 3, 2, 1][f]; // the full face shows half the time
-      this.spr(ctx, 'coin' + fr, cx, cy);
+      // every coin spins in step, so rows read as one shape: an 8-step turn, then the face rests with a glint
+      const c = this.level.t % 60;
+      this.spr(ctx, c < 32 ? 'coin' + COIN_SPIN[c >> 2] : c >= 44 && c < 48 ? 'coin8' : c >= 48 && c < 52 ? 'coin9' : 'coin0', cx, cy);
     }
   }
   J.Coin = Coin;
@@ -57,7 +58,7 @@
   class CoinPop extends Ent {
     constructor(level, x, y) { super(level, x - 6, y - 14, 12, 14); this.vy = -5; }
     update() { this.t++; this.y += this.vy; this.vy += 0.32; if (this.t % 3 === 0) this.level.particles.add({ type: 'star', x: this.cx + J.rr(-3, 3), y: this.cy + 4, life: 12, color: '#ffe27a', fade: true }); if (this.t > 26) { this.dead = true; this.level.sparkle(this.cx, this.cy, 6); this.level.particles.add({ type: 'pow', x: this.cx, y: this.cy, size: 2, color: '#ffe27a' }); } }
-    draw(ctx, cx, cy) { this.spr(ctx, 'coin' + [0, 1, 2, 3][Math.floor(this.t / 3) % 4], cx, cy); }
+    draw(ctx, cx, cy) { this.spr(ctx, 'coin' + COIN_SPIN[(this.t >> 1) % 8], cx, cy); }
   }
   J.CoinPop = CoinPop;
 
@@ -66,7 +67,7 @@
     update() { this.t++; if (playerAlive(this.p) && J.overlap(this, this.p)) { this.dead = true; this.level.collectGem(this.idx, this.cx, this.cy); } if (this.t % 14 === 0 && this.onScreen()) this.level.particles.add({ type: 'star', x: this.cx + J.rr(-8, 8), y: this.cy + J.rr(-8, 8), life: 18, color: this.t % 28 ? '#8ee0ff' : '#ffffff', size: this.t % 42 ? 1 : 2, fade: true }); }
     draw(ctx, cx, cy) {
       const bob = Math.round(Math.sin(this.level.t * 0.08) * 2);
-      const f = Math.floor(this.level.t / 12) % 6 === 0 ? 'gem1' : 'gem0';
+      const k = Math.floor(this.level.t / 6) % 16, f = k < 10 ? 'gem0' : k < 14 ? 'gem' + (k - 8) : k === 14 ? 'gem1' : 'gem0'; // a sparkle runs across the facets
       if (this.got) this.spr(ctx, f, cx, cy, { oy: bob, alpha: 0.5 });
       else this.spr(ctx, f, cx, cy, { oy: bob });
     }
@@ -354,6 +355,9 @@
       super(level, x, y, wT * TS, opts.style === 'cloud' ? 12 : 8);
       this.platform = true; this.opts = opts; this.ox = x; this.oy = y; this.mode = opts.mode; this.range = (opts.range || 3) * TS; this.speed = opts.speed || 0.02; this.phase = opts.phase || 0;
       this.style = opts.style || J.tiles.THEMES[level.def.theme].platform || 'log';
+      // with no explicit style, a moving platform wears its theme's own ledge art (cached strip)
+      const thK = level.room && level.room.theme || level.def.theme;
+      if (!opts.style && this.style !== 'cloud' && J.tiles.THEMES[thK] && J.tiles.THEMES[thK].ledge && J.tiles.platformStrip) this.strip = J.tiles.platformStrip(thK, wT, 8);
       this.dx = 0; this.dy = 0; this.fallT = 0; this.alwaysAwake = true;
     }
     update() {
@@ -378,6 +382,7 @@
       if (this.fallT < 0) return;
       const X = Math.round(this.x - cx) + (this.fallT > 0 && this.fallT < 30 ? (this.t % 4 < 2 ? 1 : -1) : 0), Y = Math.round(this.y - cy);
       const w = this.w;
+      if (this.strip) { ctx.drawImage(this.strip, X, Y); return; }
       if (this.style === 'cloud') {
         ctx.fillStyle = '#2a1631'; ctx.fillRect(X + 2, Y - 1, w - 4, this.h + 2); ctx.fillRect(X, Y + 2, w, this.h - 3);
         ctx.fillStyle = '#d6e6ff'; ctx.fillRect(X + 1, Y + 3, w - 2, this.h - 5); ctx.fillRect(X + 3, Y, w - 6, this.h);
@@ -477,19 +482,8 @@
     constructor(level, x, y, kind) { super(level, x + 4, y + 2, 8, 12); this.kindL = kind; this.light = kind === 'torch' ? 56 : 44; this.lightColor = kind === 'torch' ? '#ff9a3a' : '#5ac8ff'; this.layer = 'back'; this.alwaysAwake = true; }
     update() { this.t++; if (this.kindL === 'torch' && this.t % 5 === 0 && this.onScreen()) this.level.particles.add({ type: 'ember', x: this.cx + J.rr(-1, 1), y: this.y, vy: -0.6, life: 22, glow: false }); else if (this.kindL !== 'torch' && this.t % 40 === 0 && this.onScreen()) this.level.particles.add({ type: 'star', x: this.cx + J.rr(-5, 5), y: this.y + J.rr(0, 10), life: 14, color: '#c8f4ff', fade: true }); }
     draw(ctx, cx, cy) {
-      const X = Math.round(this.x - cx), Y = Math.round(this.y - cy);
-      if (this.kindL === 'torch') {
-        ctx.fillStyle = '#2a1631'; ctx.fillRect(X + 2, Y + 5, 4, 8); ctx.fillStyle = '#7a4a2a'; ctx.fillRect(X + 3, Y + 6, 2, 7);
-        const f = Math.floor(this.level.t / 5) % 3;
-        ctx.fillStyle = '#ff4a1a'; ctx.fillRect(X + 1, Y - 1 + f % 2, 6, 6);
-        ctx.fillStyle = '#ffb040'; ctx.fillRect(X + 2, Y + f % 2, 4, 4);
-        ctx.fillStyle = '#fff6c0'; ctx.fillRect(X + 3, Y + 2, 2, 2);
-        ctx.fillStyle = '#ff4a1a'; ctx.fillRect(X + 3 + (f - 1), Y - 3, 2, 2);
-      } else {
-        const g = 0.5 + 0.5 * Math.sin(this.level.t * 0.05 + this.x);
-        ctx.fillStyle = '#2a1631'; ctx.fillRect(X + 1, Y + 2, 6, 11); ctx.fillRect(X + 2, Y, 4, 2);
-        ctx.fillStyle = '#5aa8d8'; ctx.fillRect(X + 2, Y + 2, 4, 10); ctx.fillStyle = g > 0.5 ? '#e6fbff' : '#9fe2f6'; ctx.fillRect(X + 3, Y + 1, 2, 8); ctx.fillStyle = '#ffffff'; ctx.fillRect(X + 3, Y + 2, 1, 3);
-      }
+      if (this.kindL === 'torch') this.spr(ctx, 'torch' + Math.floor(this.level.t / 5) % 3, cx, cy, { oy: 2 });
+      else this.spr(ctx, 'crystal' + (Math.sin(this.level.t * 0.05 + this.x) > 0 ? 1 : 0), cx, cy, { oy: 1 });
     }
   }
 

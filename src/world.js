@@ -730,8 +730,10 @@
     water: ['#1e5ab0', '#2e7ad0', '#5ab0f0', '#c8f0ff'], sea: ['#1a4a9a', '#2a74c8', '#52a8ec', '#d0f4ff'],
     lava: ['#8a1408', '#d0380e', '#ff7a1e', '#ffd860'], swamp: ['#1e3a22', '#2e5a2e', '#4a8a3a', '#a0d070'], acid: ['#2a6a12', '#4aa01e', '#8ad83a', '#e0ff8a'],
     choco: ['#3a1c10', '#5e3018', '#8a5028', '#f0dcb0'], poison: ['#2e1048', '#5a1e8a', '#9a4ad8', '#e8b0ff'], ink: ['#08060e', '#16102a', '#3a2a6a', '#8a6ae0'],
+    soda: ['#a02a6a', '#d04a90', '#ff8ac0', '#ffe0f0'], mercury: ['#3a3a58', '#6a6a8e', '#a8a8c8', '#f0f0ff'], plasma: ['#0a2a6a', '#1a5ac0', '#30d0f0', '#d0ffff'],
+    coolant: ['#0a4a5a', '#128a8a', '#28c0b8', '#c0fff0'], nebula: ['#3a0a5a', '#7a1ea0', '#c040d0', '#ffb0f0'], mirror: ['#2a1a6a', '#5a44c0', '#9a8af0', '#f4ecff'],
   };
-  const LIQ_GLOW = { lava: '#ff5a10', acid: '#6ad020', poison: '#8a30d0' };
+  const LIQ_GLOW = { lava: '#ff5a10', acid: '#6ad020', poison: '#8a30d0', plasma: '#30d0f0', nebula: '#c040d0', coolant: '#28c0b8' };
   J.LIQ = LIQ;
   // which liquid a room holds: the room's own, else the theme's wish, else the theme's default
   J.liquidOf = (room) => {
