@@ -15,6 +15,7 @@
   const OUT = '#2a1631';
   const num = (v, d) => (v === undefined || v === '' || isNaN(+v) ? d : +v);
   const DEG = Math.PI / 180;
+  const SPIKES_V = [T.SPIKES_DOWN];
 
   // ======================= sound (own tiny synth; the SFX table is closed) =======================
   let sndOut = null, sndBuf = null;
@@ -77,6 +78,7 @@
   function free(p, e) {
     if (p._ctl !== e) return;
     p._ctl = null; p.climbing = false;
+    if (e.flyCam) p.flying = false;
     if (ownDraw(p)) delete p.draw;
     if (p.state === 'cutscene') { p.state = 'normal'; p.stateT = 0; }
   }
@@ -98,11 +100,18 @@
   const bonked = (e, p) => e._pvy < -0.5 && p.vy === 0 && Math.abs(p.y - (e.y + e.h)) < 0.01 && p.x + p.w > e.x && p.x < e.x + e.w && playerAlive(p);
   const landed = (e, p) => p.onGround && p.ground === e && !e._on;
   const track = (e, p) => { e._pvy = p.vy; e._on = p.onGround && p.ground === e; };
-  // move a platform and carry its rider (the player adds ground.dx itself on its next step)
+  // Move a platform and carry its rider in the same frame (no one-frame lag, so Jamie stays put
+  // on a platform that swings or reverses). e.dx stays 0 so the player's own carry adds nothing;
+  // e.dy feeds the landing tolerance in J.phys.moveY. A wall scrapes him off sideways and a
+  // ceiling lets the platform rise through him instead of crushing him.
   function carry(e, nx, ny) {
-    const p = e.level.player, on = p.onGround && p.ground === e && p.state !== 'cutscene';
-    e.dx = nx - e.x; e.dy = ny - e.y; e.x = nx; e.y = ny;
-    if (on) p.y = e.y - p.h;
+    const p = e.level.player, on = p.onGround && p.ground === e && p.state !== 'cutscene' && playerAlive(p);
+    const dx = nx - e.x;
+    e.dx = 0; e.dy = ny - e.y; e.x = nx; e.y = ny;
+    if (!on) return;
+    const room = e.level.room;
+    if (dx && !boxSolid(room, p.x + dx + 0.5, p.y + 2, p.w - 1, p.h - 4)) p.x += dx;
+    if (!boxSolid(room, p.x + 0.5, e.y - p.h, p.w - 1, p.h - 2)) p.y = e.y - p.h;
   }
   const setFlags = (e, solid, platform) => { if (e.solid === solid && e.platform === platform) return; e.solid = solid; e.platform = platform; e.level.refreshSolids(); };
   const themeStyle = (room) => {
@@ -151,16 +160,43 @@
     if (!(q & 3)) { A.draw(ctx, name, X, Y, o); return; }
     ctx.save(); ctx.translate(X, Y); ctx.rotate((q & 3) * Math.PI / 2); A.draw(ctx, name, 0, 0, o); ctx.restore();
   }
+  // the fireball of an explosion: a white flash, then hot rings that cool and break into smoke
+  const BOOM_PUFFS = [[0, -1], [0.87, -0.5], [0.87, 0.5], [0, 1], [-0.87, 0.5], [-0.87, -0.5]];
+  class Boom extends Ent {
+    constructor(L, x, y, r) { super(L, x - r, y - r, r * 2, r * 2); this.bx = x; this.by = y; this.r = r; this.layer = 'front'; this.alwaysAwake = true; this.light = 90; this.lightA = 1; }
+    update() { this.t++; this.light = Math.max(0, 90 - this.t * 4); if (this.t > 26) this.dead = true; }
+    draw(ctx, cx, cy) {
+      const t = this.t, r = this.r, X = Math.round(this.bx - cx), Y = Math.round(this.by - cy);
+      if (t < 3) { ctx.fillStyle = '#ffffff'; J.pxDisc(ctx, X, Y, r * (0.55 + t * 0.2)); return; }
+      const k = Math.min(1, (t - 3) / 12), R = r * (0.75 + 0.35 * J.ease.outQuad(k));
+      if (t < 15) {
+        ctx.fillStyle = OUT; J.pxDisc(ctx, X, Y, R + 1);
+        ctx.fillStyle = t < 8 ? '#ff8a2a' : '#e8343c'; J.pxDisc(ctx, X, Y, R);
+        ctx.fillStyle = t < 8 ? '#ffe27a' : '#ff8a2a'; J.pxDisc(ctx, X - 1, Y - 1, R * (0.72 - k * 0.3));
+        ctx.fillStyle = '#ffffff'; J.pxDisc(ctx, X - 2, Y - 2, R * Math.max(0, 0.42 - k * 0.42));
+      }
+      // puffs drifting out and up as the fire dies
+      const q = Math.max(0, (t - 8) / 18);
+      if (t >= 8) for (let i = 0; i < 6; i++) {
+        const d = BOOM_PUFFS[i], pr = Math.max(1, r * 0.42 * (1 - q));
+        const px = X + Math.round(d[0] * r * (0.6 + q * 0.6)), py = Y + Math.round(d[1] * r * (0.6 + q * 0.6) - q * 10);
+        ctx.fillStyle = OUT; J.pxDisc(ctx, px, py, pr + 1);
+        ctx.fillStyle = t < 14 ? '#ff8a2a' : q < 0.6 ? '#8a6a8a' : '#5c5c80'; J.pxDisc(ctx, px, py, pr);
+        ctx.fillStyle = t < 14 ? '#ffe27a' : '#b8a8c8'; J.pxDisc(ctx, px - 1, py - 1, pr * 0.5);
+      }
+    }
+  }
   function explode(L, x, y, src) {
     const room = L.room, p = L.player;
     S.boom(); L.shake(7, 22); L.hitstop(4);
+    L.add(new Boom(L, x, y, 18));
     L.particles.add({ type: 'ring', x, y, r0: 4, r1: 44, life: 14, color: '#ffffff' });
     L.particles.add({ type: 'ring', x, y, r0: 2, r1: 30, life: 18, color: '#ffd060' });
     L.particles.burst(x, y, 22, { color: ['#ffffff', '#ffe27a', '#ff8a2a', '#e8343c'], speed: 4.5, life: 28, size: 3, fade: true, shrink: true, drag: 0.9, glow: true });
     L.particles.burst(x, y, 10, { color: ['#5c5c80', '#3a2a4a', '#a2a6c8'], speed: 1.6, life: 50, size: 4, fade: true, shrink: true, drag: 0.94, g: -0.03 });
     const tx0 = Math.floor(x / TS), ty0 = Math.floor(y / TS);
     for (let ty = ty0 - 2; ty <= ty0 + 2; ty++) for (let tx = tx0 - 2; tx <= tx0 + 2; tx++) {
-      if (Math.hypot(tx * TS + 8 - x, ty * TS + 8 - y) > 30) continue;
+      if (Math.hypot(tx * TS + 8 - x, ty * TS + 8 - y) > 33) continue;
       const t = room.tileAt(tx, ty);
       if (tx >= 0 && ty >= 0 && tx < room.w && ty < room.h && (t === T.BRICK || t === T.CRACKED || t === T.COINBRICK)) L.breakTile(tx, ty);
     }
@@ -172,6 +208,24 @@
       else if (e.kind === 'crate' && d < 40) e.smash();
     }
     if (playerAlive(p) && Math.hypot(p.cx - x, p.y + p.h / 2 - y) < 30) p.hurt({ x: x - 4, w: 8 });
+  }
+
+  // Momentum carry: Jamie's air control pulls any speed above a run back to RUN within a few
+  // frames; a launch (rope release, barrel exit, bumper) keeps its speed for a moment instead.
+  // Ends on landing, on a wall, when JUMP state changes hands, or when steered the other way.
+  class Fling extends Ent {
+    constructor(L) { super(L, 0, 0, 0, 0); this.alwaysAwake = true; this.v = 0; this.n = 0; }
+    update() {
+      const p = this.p;
+      if (this.n <= 0 || p.state !== 'normal' || p.onGround || p.hitWall || dirIn() === -J.sign(this.v) || J.sign(p.vx) !== J.sign(this.v)) { this.n = 0; this.dead = true; this.level._fling = null; return; }
+      this.n--; this.v = J.approach(this.v, J.sign(this.v) * K.RUN, 0.035);
+      if (Math.abs(p.vx) < Math.abs(this.v)) p.vx = this.v;
+    }
+  }
+  function fling(L, v, n) {
+    let f = L._fling;
+    if (!f || f.dead || f.room !== L.room) f = L._fling = L.add(new Fling(L));
+    f.v = v; f.n = n;
   }
 
   // ======================= 1. ROPE =======================
@@ -201,19 +255,28 @@
         p.vx = vt * cs; p.vy = 0; p.onGround = false; p.climbing = true;
         if (Math.abs(a) > this.amp * 0.96 && !this.creaked) { this.creaked = true; S.creak(); } else if (Math.abs(a) < this.amp * 0.5) this.creaked = false;
         if (inp.pressed.jump) {
-          free(p, this); this.cool = 26;
-          p.vx = vt * cs * 1.05 + d * 0.9; p.airJumps = 0; p.canDash = true;
+          free(p, this); this.cool = 45;
+          // the swing's speed plus a push from the d-pad, kept up in the air for a moment
+          const vx = J.clamp(vt * cs * 1.3 + d * 0.9, -4.2, 4.2);
+          p.vx = vx; p.airJumps = 0; p.canDash = true;
           if (inp.held.down) { p.vy = Math.max(0, -vt * sn); }
-          else { p.vy = Math.min(0, -vt * sn) * 0.7 - 5.3; p.jumpHeld = true; p.sqx = 0.8; p.sqy = 1.2; J.audio.play('jump'); }
+          else { p.vy = Math.min(0, -vt * sn) * 0.6 - 5.0; p.jumpHeld = true; p.sqx = 0.8; p.sqy = 1.2; J.audio.play('jump'); }
           if (Math.abs(p.vx) > 0.4) p.facing = J.sign(p.vx);
+          if (Math.abs(vx) > K.RUN) fling(this.level, vx, 40);
         }
         return;
       }
-      if (this.cool === 0 && canTake(p) && !p.onGround && playerAlive(p)) {
-        const hx = p.cx - this.ax, hy = p.y + 6 - this.ay;
-        const along = hx * sn + hy * cs, perp = hx * cs - hy * sn;
-        if (along > Math.min(20, this.len * 0.3) && along < this.len + 5 && Math.abs(perp) < 8) {
-          take(p, this); this.grip = J.clamp(along, Math.min(24, this.len - 4), this.len - 3);
+      if (this.cool === 0 && canTake(p) && !p.onGround && playerAlive(p) && p.vy > -5) {
+        // any part of the rope touching Jamie (a forgiving box) catches him; he takes hold at
+        // the touching point nearest his hands
+        let best = -1, bd = 1e9;
+        const hy = p.y + 6, x0 = p.x - 5, x1 = p.x + p.w + 5, y0 = p.y - 3, y1 = p.y + p.h + 3;
+        for (let s = Math.min(20, this.len * 0.3); s <= this.len + 2; s += 3) {
+          const rx = this.ax + sn * s, ry = this.ay + cs * s;
+          if (rx > x0 && rx < x1 && ry > y0 && ry < y1 && Math.abs(ry - hy) < bd) { bd = Math.abs(ry - hy); best = s; }
+        }
+        if (best >= 0) {
+          take(p, this); this.grip = J.clamp(best, Math.min(24, this.len - 4), this.len - 3);
           p.climbing = true; p.vy = 0; J.audio.play('land'); S.creak();
           this.level.particles.burst(p.cx, p.y + 6, 5, { color: [LINE[this.style][2], '#ffffff'], speed: 1.2, life: 14, size: 1, fade: true });
         }
@@ -267,7 +330,7 @@
       }
       if (this.phase && !owns(p, this)) { this.phase = 0; this.cool = 30; }
       if (this.phase === 0) {
-        if (this.cool === 0 && canTake(p) && playerAlive(p) && p.x + p.w > this.bx - 7 && p.x < this.bx + 7 && p.y + p.h > this.by - 7 && p.y < this.by + 7) this.load(p);
+        if (this.cool === 0 && canTake(p) && playerAlive(p) && p.x + p.w > this.bx - 9 && p.x < this.bx + 9 && p.y + p.h > this.by - 9 && p.y < this.by + 9) this.load(p);
         return;
       }
       if (this.phase === 1) {
@@ -302,7 +365,7 @@
       if (L.t % 2 === 0) L.particles.add({ x: p.cx + J.rr(-3, 3), y: p.y + p.h / 2 + J.rr(-4, 4), life: 16, color: J.pick(['#ffffff', '#fff0a0', '#ffd060']), size: 2, fade: true, shrink: true });
       if (end) {
         this.phase = 0; free(p, this);
-        if (this.left >= 0) { p.vx = u[0] * 3.2; p.vy = u[1] < 0 ? u[1] * 4.6 : u[1] * 3; }
+        if (this.left >= 0) { p.vx = u[0] * 3.6; p.vy = u[1] < 0 ? u[1] * 4.6 : u[1] * 3; if (u[0]) fling(L, p.vx, 30); }
         p.jumpHeld = false; p.airJumps = 0; p.canDash = true;
       }
     }
@@ -870,6 +933,7 @@
       let nx = p.cx - this.cx, ny = p.y + p.h / 2 - this.cy; const d = Math.hypot(nx, ny) || 1; nx /= d; ny /= d;
       if (ny > -0.3 && p.onGround) { ny = -0.55; const k = Math.hypot(nx, ny); nx /= k; ny /= k; }
       p.vx = nx * this.pow; p.vy = ny * this.pow - 1; if (p.onGround) { p.y -= 2; p.onGround = false; }
+      if (Math.abs(p.vx) > K.RUN) fling(L, p.vx, 24);
       p.jumpHeld = false; p.airJumps = 0; p.canDash = true; p.dashT = 0; p.poundT = 0; p.wallLock = 9; p.sqx = 0.8; p.sqy = 1.2;
       this.hit = 10; this.cool = 8; S.boing(); L.hitstop(2); L.shake(2, 5);
       L.popScore(this.cx, this.y - 6, 10);
@@ -897,12 +961,13 @@
       if (this.seq) {
         if (!owns(p, this)) { this.seq = 0; return; }
         this.seq++;
-        p.x = this.cx - p.w / 2; p.vx = 0; p.vy = 0; p.onGround = true;
+        const at = this.seq > 14 ? this.mate : this; // pinned to this pad, then to the one he arrives on
+        p.x = at.cx - p.w / 2; p.vx = 0; p.vy = 0; p.onGround = true;
         if (this.seq === 8) p.draw = NODRAW;
         if (this.seq === 14) {
           const m = this.mate;
           p.x = m.cx - p.w / 2; p.y = m.y + 5 - p.h; if (p.scarf) for (const s of p.scarf) { s.x = s.px = p.cx; s.y = s.py = p.y + 8; }
-          L.cam.snap(L, p); m.arrive = 20; m.block = true; m.flash = 12; this.flash = 12;
+          L.cam.snap(L, p); m.arrive = 24; m.block = m.auto; m.flash = 12; this.flash = 12;
           L.particles.burst(m.cx, m.y - 8, 18, { color: ['#ffffff', '#d6a8ff', '#8ee0ff'], speed: 2.6, life: 26, size: 2, fade: true, drag: 0.92 });
         }
         if (this.seq === 18) delete p.draw;
@@ -911,7 +976,7 @@
       }
       const on = playerAlive(p) && this.onPad(p);
       if (this.block) { if (!on) this.block = false; return; }
-      this.near = on && !!this.mate && canTake(p);
+      this.near = on && !!this.mate && canTake(p) && this.arrive === 0;
       if (this.near && (this.auto || J.input.pressed.up)) {
         take(p, this); p.onGround = true; this.seq = 1; S.warp();
         L.particles.burst(this.cx, this.y - 8, 14, { color: ['#ffffff', '#d6a8ff', '#8ee0ff'], speed: 2.2, life: 22, size: 2, fade: true, drag: 0.92 });
@@ -927,7 +992,7 @@
         ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 6 + k * 3, Y - 3, 2, 1); ctx.fillRect(X + 4 - k * 3, Y - 3, 2, 1);
         const act = this.seq || this.arrive;
         ctx.globalAlpha = act ? 0.5 : 0.13 + 0.05 * Math.sin(this.t * 0.1); ctx.fillStyle = act ? '#ffffff' : '#d6a8ff';
-        const hw = act ? Math.max(1, 7 - Math.abs((this.seq || (20 - this.arrive)) - 8) * 0.6 | 0) : 6;
+        const hw = act ? Math.max(1, 7 - Math.abs((this.seq || (24 - this.arrive)) - 8) * 0.6 | 0) : 6;
         ctx.fillRect(X - hw, Y - 34, hw * 2, 30); ctx.globalAlpha = 1;
         ctx.fillStyle = '#eec0ff';
         for (let i = 0; i < 3; i++) { const yy = ((this.t * (act ? 2 : 0.5) + i * 11) % 30) | 0; ctx.fillRect(X - 5 + i * 4, Y - 5 - yy, 1, 2); }
@@ -945,7 +1010,7 @@
     ctx.restore();
   }
   class GravZone extends Ent {
-    constructor(L, x, y, args) { super(L, x, y, num(args[0], 6) * TS, num(args[1], 6) * TS); this.kind = 'gravzone'; this.layer = 'back'; this.alwaysAwake = true; this.g = false; this.buf = 0; this.coy = 0; this.jh = false; this.pulse = 0; }
+    constructor(L, x, y, args) { super(L, x, y, num(args[0], 6) * TS, num(args[1], 6) * TS); this.kind = 'gravzone'; this.layer = 'back'; this.alwaysAwake = true; this.flyCam = true; this.g = false; this.buf = 0; this.coy = 0; this.jh = false; this.pulse = 0; }
     fx(up) {
       const p = this.p, L = this.level;
       S.flip(up); this.pulse = 14;
@@ -961,6 +1026,7 @@
         if (!(inside && canTake(p) && playerAlive(p))) return;
         const vx = p.vx, vy = p.vy;
         take(p, this); p.vx = vx; p.vy = vy; p.draw = flipDraw; this.g = false; this.buf = 0; this.coy = 0; this.jh = false; this.fx(true);
+        p.flying = true; // the camera centres Jamie instead of framing his 'feet' low on screen
       } else if (!inside) { free(p, this); p.jumpHeld = false; this.fx(false); return; }
       // ---- mirrored platforming: gravity pulls up, the ceiling is the floor ----
       if (p.iframes > 0) p.iframes--;
@@ -983,7 +1049,9 @@
       const g2 = pre < 0 && p.vy === 0;
       if (g2 && !this.g && pre < -3.5) { p.sqx = 1.2; p.sqy = 0.8; L.dust(p.cx, p.y, 4); J.audio.play('land'); }
       this.g = g2;
-      if (p.hitCeil && room.tileAt(p.hitCeil.tx, p.hitCeil.ty) === T.SPIKES_DOWN) { p.hurt({ x: p.cx - 4, w: 8 }); return; }
+      // hanging spikes ('v') are the floor spikes of the flipped world; a ceiling that is solid
+      // floor spikes ('^') is just their flat base
+      if (p.overlapsTile(SPIKES_V)) { p.hurt({ x: p.cx - 4, w: 8 }); if (p.state === 'hurt') p.vy = 3.4; return; }
       p.onGround = g2;
       if (g2) p.animDist += Math.abs(p.vx);
       if (p.x < 0) { p.x = 0; p.vx = 0; } else if (p.x + p.w > room.pxW) { p.x = room.pxW - p.w; p.vx = 0; }
@@ -1010,7 +1078,7 @@
     }
   }
   class LowG extends Ent {
-    constructor(L, x, y, args) { super(L, x, y, num(args[0], 8) * TS, num(args[1], 6) * TS); this.kind = 'lowg'; this.layer = 'back'; this.k = J.clamp(num(args[2], 40), 10, 100) / 100; this.was = false; }
+    constructor(L, x, y, args) { super(L, x, y, num(args[0], 8) * TS, num(args[1], 6) * TS); this.kind = 'lowg'; this.layer = 'back'; this.k = J.clamp(num(args[2], 55), 10, 100) / 100; this.was = false; }
     update() {
       this.t++;
       const p = this.p;
@@ -1042,6 +1110,7 @@
       const inside = playerAlive(p) && p.state !== 'cutscene' && p.cx > this.x && p.cx < this.x + this.w && p.y + p.h > this.y && p.y < this.by;
       if (inside) {
         const target = J.input.held.down ? 1.4 : -this.sp;
+        if (!dirIn()) p.vx = J.approach(p.vx, J.clamp((this.cx - p.cx) * 0.12, -1, 1), 0.12);
         p.vy = J.approach(p.vy, target, 0.9); p.jumpHeld = false; p.airJumps = 0;
         if (p.onGround && target < 0) { p.y -= 1; p.onGround = false; }
         if (this.t % 3 === 0) this.level.particles.add({ x: p.cx + J.rr(-6, 6), y: p.y + p.h, vy: 1, life: 12, color: J.pick(['#8ee0ff', '#ffffff']), size: 1, fade: true });
@@ -1225,6 +1294,7 @@
       J.audio.play('break'); J.audio.play('thud'); L.shake(5, 14); L.hitstop(3);
       for (let k = 0; k < 8; k++) L.particles.add({ type: 'debris', x: this.cx + J.rr(-8, 8), y: this.cy + J.rr(-5, 5), vx: J.rr(-2.5, 2.5) - this.dir, vy: J.rr(-5, -1.5), g: 0.3, life: 55, color: k % 2 ? '#c8955a' : '#a2a6c8', color2: '#5e3a24' });
       L.particles.burst(this.cx + this.dir * 10, this.cy, 10, { color: ['#ffffff', '#ffe27a'], speed: 3, life: 16, size: 1, fade: true });
+      for (const e of L.room.entities) if (e.kind === 'cartstop' && Math.abs(e.cx - (this.cx + this.dir * 18)) < 12 && Math.abs(e.cy - this.cy) < 16) e.hit = 14; // the buffer flinches
       this.state = 3; this.gone = 150; this.layer = undefined;
     }
     update() {
@@ -1285,7 +1355,7 @@
 
   // ======================= 19. LAMP POST =======================
   class Lamp extends Ent {
-    constructor(L, x, y, args) { super(L, x + 3, y - 16, 10, 32); this.kind = 'lamp'; this.r = num(args[0], 110); this.on = args[1] === 'on'; this.light = this.on ? this.r : 0; this.lightA = 1; this.grow = this.on ? 1 : 0; this.alwaysAwake = true; }
+    constructor(L, x, y, args) { super(L, x + 3, y - 16, 10, 32); this.kind = 'lamp'; this.r = num(args[0], 110); this.on = args[1] === 'on'; this.light = this.on ? this.r : 18; this.lightA = this.on ? 1 : 0.55; this.grow = this.on ? 1 : 0; this.alwaysAwake = true; }
     update() {
       this.t++;
       const p = this.p, L = this.level;
@@ -1295,7 +1365,7 @@
         L.particles.add({ type: 'ring', x: this.cx, y: this.y + 8, r0: 6, r1: 40, life: 16, color: '#ffe27a' });
       }
       if (this.on) {
-        this.grow = Math.min(1, this.grow + 0.05); this.light = this.r * J.ease.outQuad(this.grow);
+        this.grow = Math.min(1, this.grow + 0.05); this.light = Math.max(18, this.r * J.ease.outQuad(this.grow)); this.lightA = 0.55 + 0.45 * this.grow;
         if (this.t % 30 === 0 && this.onScreen()) L.particles.add({ x: this.cx + J.rr(-5, 5), y: this.y + J.rr(4, 12), vy: -0.3, life: 30, color: '#fff6c0', size: 1, fade: true });
       }
     }
@@ -1351,7 +1421,7 @@
         L.particles.burst(this.cx, this.y, 22, { color: ['#ffffff', '#ffe27a', '#ffd060', '#8ee0ff'], speed: 3.2, angle: -Math.PI / 2, spread: 2, life: 36, size: 2, fade: true, drag: 0.93, g: 0.04 });
         L.particles.add({ type: 'ring', x: this.cx, y: this.y, r0: 4, r1: 30, life: 14, color: '#ffe27a' });
         const icon = J.POWER_ICON[this.item];
-        if (icon && A.defs[icon]) { const it = J.makeItem(L, this.item, this.cx, this.y - 4); it.vy = -3; L.add(it); }
+        if (icon && A.defs[icon]) L.add(J.makeItem(L, this.item, this.cx, this.y + 12, { emerge: true })); // rises out of the chest, like out of a block
         else { const n = num(this.item.replace(/\D/g, ''), 10); for (let i = 0; i < n; i++) L.add(new J.ent.Coin(L, this.cx - 8, this.y - 14, { loose: true, life: 480, vx: (i - (n - 1) / 2) * 0.45 + J.rr(-0.3, 0.3), vy: J.rr(-6, -3.5) })); }
       }
     }
@@ -1484,6 +1554,236 @@
     }
   }
 
+  // ======================= 8b. SEESAW =======================
+  // seesaw:<w tiles>:<max deg>  a plank on a pivot that tips toward Jamie's weight and levels out
+  // when he leaves. Its platform top follows the slope under Jamie (only Jamie: keep foes off it).
+  class Seesaw extends Ent {
+    constructor(L, x, y, args, room) {
+      const hl = Math.max(2, num(args[0], 6)) * 8;
+      super(L, x + 8 - hl, y + 4, hl * 2, 8);
+      this.kind = 'seesaw'; this.platform = true; this.px = x + 8; this.py = y + 8; this.hl = hl; this.a = 0; this.va = 0;
+      this.max = J.clamp(num(args[1], 24), 5, 40) * DEG; this.dx = 0; this.dy = 0; this.alwaysAwake = true; this.style = platStyle(room); this.snd = 0; this.post = -1;
+    }
+    update() {
+      this.t++;
+      const p = this.p, on = p.onGround && p.ground === this && playerAlive(p) && p.state !== 'cutscene';
+      if (on) this.va += J.clamp((p.cx - this.px) / this.hl, -1, 1) * 0.0016;
+      else this.va -= this.a * 0.003; // levels out again
+      this.va *= on ? 0.95 : 0.92;
+      this.a += this.va;
+      if (this.a > this.max || this.a < -this.max) {
+        this.a = J.clamp(this.a, -this.max, this.max);
+        if (Math.abs(this.va) > 0.01 && this.onScreen()) { J.audio.play('bump'); this.level.dust(this.px + J.sign(this.a) * this.hl * 0.9, this.py + Math.abs(Math.sin(this.a)) * this.hl, 3); }
+        this.va = 0;
+      }
+      const cs = Math.cos(this.a), tn = Math.tan(this.a);
+      this.x = this.px - this.hl * cs; this.w = this.hl * 2 * cs;
+      const ny = this.py - 4 + (J.clamp(p.cx, this.x, this.x + this.w) - this.px) * tn;
+      this.dy = ny - this.y; this.y = ny; this.dx = 0;
+      if (on && !boxSolid(this.level.room, p.x + 0.5, ny - p.h, p.w - 1, p.h - 2)) p.y = ny - p.h;
+      if (on && Math.abs(this.va) > 0.006 && this.t - this.snd > 18) { this.snd = this.t; S.creak(); }
+      if (this.post < 0) { // the post reaches down to the ground below the pivot
+        const room = this.level.room, tx = Math.floor(this.px / TS); let ty = Math.floor(this.py / TS) + 1, n = 0;
+        while (n < 14 && !SOLID.has(room.tileAt(tx, ty + n))) n++;
+        this.post = n >= 14 ? 0 : (ty + n) * TS - this.py;
+      }
+    }
+    draw(ctx, cx, cy) {
+      const R = this.hl + 8;
+      if (!vis(this.px - R, this.py - R, R * 2, R * 2 + this.post, cx, cy)) return;
+      const X = Math.round(this.px - cx), Y = Math.round(this.py - cy);
+      if (this.post > 0) { // post + foot
+        ctx.fillStyle = OUT; ctx.fillRect(X - 3, Y, 6, this.post);
+        ctx.fillStyle = '#5c5c80'; ctx.fillRect(X - 2, Y, 4, this.post); ctx.fillStyle = '#a2a6c8'; ctx.fillRect(X - 2, Y, 1, this.post);
+        ctx.fillStyle = OUT; ctx.fillRect(X - 6, Y + this.post - 4, 12, 4); ctx.fillStyle = '#8a8aa8'; ctx.fillRect(X - 5, Y + this.post - 3, 10, 3); ctx.fillStyle = '#d0d0e8'; ctx.fillRect(X - 5, Y + this.post - 3, 10, 1);
+      }
+      // the plank, one pixel column at a time along its length (stays pixel-clean at any tilt)
+      const c = PLANK[this.style] || PLANK.wood, sn = Math.sin(this.a), cs = Math.cos(this.a), hl = this.hl;
+      for (let i = -hl; i < hl; i++) {
+        const x = Math.round(X + i * cs), y = Math.round(Y - 4 + i * sn), edge = i === -hl || i === hl - 1;
+        ctx.fillStyle = OUT; ctx.fillRect(x, y - 1, 1, 9);
+        if (edge) continue;
+        ctx.fillStyle = c[0]; ctx.fillRect(x, y + 1, 1, 5);
+        ctx.fillStyle = (i + hl) % 16 === 8 ? c[2] : c[1]; ctx.fillRect(x, y, 1, 2);
+        ctx.fillStyle = c[2]; ctx.fillRect(x, y + 5, 1, 2);
+        if ((i + hl) % 8 === 4) { ctx.fillStyle = c[2]; ctx.fillRect(x, y + 3, 1, 1); }
+      }
+      // pivot bolt
+      ctx.fillStyle = OUT; J.pxDisc(ctx, X, Y, 3); ctx.fillStyle = '#ffc93a'; J.pxDisc(ctx, X, Y, 2); ctx.fillStyle = '#fff0a0'; ctx.fillRect(X - 1, Y - 1, 1, 1);
+    }
+  }
+
+  // ======================= 18b. BUFFER STOP =======================
+  // cartstop[:l]  a solid railway buffer at the end of a mine-cart run: the cart crashes into it
+  // and throws Jamie out. Its buffer faces left (a cart rolling right); ':l' faces right.
+  class CartStop extends Ent {
+    constructor(L, x, y, args) { super(L, x, y, 16, 16); this.kind = 'cartstop'; this.solid = true; this.flip = args[0] === 'l'; this.hit = 0; }
+    update() { if (this.hit > 0) this.hit--; }
+    draw(ctx, cx, cy) {
+      if (!vis(this.x, this.y, 16, 16, cx, cy)) return;
+      const sh = this.hit > 0 ? (this.hit % 4 < 2 ? 1 : -1) : 0;
+      A.draw(ctx, 'p2_cartstop', Math.round(this.x - cx) + 8 + sh, Math.round(this.y - cy) + 16, { flip: this.flip, sil: this.hit > 6 ? '#ffffff' : undefined });
+    }
+  }
+
+  // ======================= 19b. DARK ZONE =======================
+  // darkzone:<w>:<h>  part of a room that is dark while Jamie is inside it (a cave mouth, a
+  // manor's unlit wing). The first zone in a room drives room.dark for all of them; the switch
+  // happens under a short dim, so the lit darkness never pops in.
+  class DarkZone extends Ent {
+    constructor(L, x, y, args) { super(L, x, y, num(args[0], 10) * TS, num(args[1], 10) * TS); this.kind = 'darkzone'; this.layer = 'front'; this.alwaysAwake = true; this.fade = 0; this.to = false; this.zones = null; }
+    update() {
+      this.t++;
+      const room = this.room, p = this.p;
+      if (!this.zones) { this.zones = room.entities.filter((e) => e.kind === 'darkzone'); this.master = this.zones[0] === this; this.base = !!room.dark; }
+      if (!this.master) return;
+      const px = p.cx, py = p.y + p.h / 2;
+      let inside = false;
+      for (const z of this.zones) if (px > z.x && px < z.x + z.w && py > z.y && py < z.y + z.h) { inside = true; break; }
+      const want = inside || this.base;
+      if (this.fade) { this.fade++; if (this.fade === 10) room.dark = this.to; if (this.fade >= 20) this.fade = 0; }
+      else if (want !== room.dark) { this.to = want; if (want) this.fade = 1; else { room.dark = false; this.fade = 10; } }
+    }
+    draw(ctx) {
+      if (!this.master || !this.fade) return;
+      const a = this.to ? (this.fade < 10 ? this.fade / 10 : 0) : 1 - (this.fade - 10) / 10;
+      if (a <= 0) return;
+      ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#060310'; ctx.fillRect(0, 0, J.view.w, J.view.h); ctx.globalAlpha = 1;
+    }
+  }
+
+  // ======================= 22b. CHECKPOINT FLAG =======================
+  // cpflag[:red|blue|green|yellow]  a checkpoint (same rules as 'checkpoint') drawn as a flag
+  // pole: a limp grey flag at the foot runs up the pole and flies in colour when touched.
+  const flagCol = (room) => { const th = room.theme || ''; return /snow|ice|sea|coral|wreck|storm|ruins|lair|moon|comet|station|nebula|mother/.test(th) ? 'blue' : /forest|jungle|swamp|temple|falls|canopy|meadow|grave|pumpkin/.test(th) ? 'green' : /desert|beach|gumdrop|choco|toybox|carnival|bigtop|sky/.test(th) ? 'yellow' : 'red'; };
+  class CpFlag extends J.ent.Checkpoint {
+    constructor(L, x, y, args, room) { super(L, x, y); this.col = COLS.includes(args[0]) ? args[0] : flagCol(room); this.raise = -1; }
+    update() {
+      super.update();
+      if (this.raise < 0) this.raise = this.on ? 1 : 0; // already reached before a respawn: flying from the start
+      if (this.on && this.raise < 1) { this.raise = Math.min(1, this.raise + 0.045); if (this.level.t % 3 === 0) this.level.particles.add({ x: this.cx + 4, y: this.y + 30 - this.raise * 26, vy: -0.4, life: 16, color: '#ffffff', size: 1, fade: true }); }
+    }
+    draw(ctx, cx, cy) {
+      if (!vis(this.x - 4, this.y - 4, 26, 40, cx, cy)) return;
+      const X = Math.round(this.cx - cx), B = Math.round(this.y + this.h - cy);
+      A.draw(ctx, 'p2_flagpole', X, B, {});
+      if (!this.on) { A.draw(ctx, 'p2_flag_off', X + 1, B - 15, {}); return; }
+      const k = J.ease.outBack(this.raise), fy = Math.round(B - 30 + (1 - k) * 16);
+      const f = this.raise < 1 ? 1 : Math.floor(this.level.t / 8) % 3;
+      A.draw(ctx, 'p2_flag' + f, X + 1, fy, { variant: 'p2_' + this.col });
+      if (this.level.t % 40 < 4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 2, B - 32, 1, 1); }
+    }
+  }
+
+  // ======================= 23b. CRUSHER (timed piston ram) =======================
+  // crusher:<dir d|u|l|r>:<len tiles>:<wait frames>:<phase>:<w tiles>  placed on the tile next to the
+  // wall / ceiling / floor it is bolted to; slams `dir` up to len tiles (or to the first solid tile),
+  // holds, then winds back. It shakes and puffs steam for half a second before every slam.
+  // Solid between slams (ride it, stand on it); only the slam itself hurts.
+  const CR_DIR = { d: [0, 1, 0], l: [-1, 0, 1], u: [0, -1, 2], r: [1, 0, 3] };
+  class Crusher extends Ent {
+    constructor(L, x, y, args) {
+      const d = CR_DIR[args[0]] || CR_DIR.d, wT = J.clamp(num(args[4], 2), 1, 4), vert = d[1] !== 0;
+      super(L, vert ? x + 8 - wT * 8 : x, vert ? y : y + 8 - wT * 8, vert ? wT * 16 : 16, vert ? 16 : wT * 16);
+      this.kind = 'crusher'; this.solid = true; this.alwaysAwake = true; this.d = d; this.wT = wT;
+      this.x0 = this.x; this.y0 = this.y; this.len = num(args[1], 3) * TS; this.wait = Math.max(20, num(args[2], 90));
+      this.st = 0; this.st_t = -num(args[3], 0); this.o = 0; this.sp = 0; this.reach = 0; this.light = 0;
+    }
+    setPhase(s) { this.st = s; this.st_t = 0; }
+    measure() { // free travel before the head meets a solid tile
+      const room = this.level.room, d = this.d; let o = 0;
+      while (o < this.len && !boxSolid(room, this.x0 + d[0] * (o + 2) + 1, this.y0 + d[1] * (o + 2) + 1, this.w - 2, this.h - 2)) o += 2;
+      return o;
+    }
+    // push Jamie out of the head's path (to the nearer side of a vertical ram, ahead of a
+    // sideways one, or up onto it); false when he is pinned and there is nowhere to go
+    shove(p, hx, hy) {
+      const room = this.level.room, d = this.d;
+      if (d[1]) {
+        const lx = hx - p.w - 0.5, rx = hx + this.w + 0.5, a = p.cx < hx + this.w / 2 ? lx : rx, b = a === lx ? rx : lx;
+        if (!boxSolid(room, a + 0.5, p.y + 1, p.w - 1, p.h - 2)) { p.x = a; return true; }
+        if (!boxSolid(room, b + 0.5, p.y + 1, p.w - 1, p.h - 2)) { p.x = b; return true; }
+        return false;
+      }
+      const nx = d[0] > 0 ? hx + this.w + 0.5 : hx - p.w - 0.5;
+      if (!boxSolid(room, nx + 0.5, p.y + 1, p.w - 1, p.h - 2)) { p.x = nx; p.vx = d[0] * 2.5; return true; }
+      const ny = hy - p.h - 0.5;
+      if (!boxSolid(room, p.x + 0.5, ny + 1, p.w - 1, p.h - 2)) { p.y = ny; return true; }
+      return false;
+    }
+    update() {
+      this.t++; this.st_t++;
+      const L = this.level, p = this.p, d = this.d, room = L.room, near = this.onScreen(40);
+      const rider = p.onGround && p.ground === this && playerAlive(p) && p.state !== 'cutscene';
+      let no = this.o;
+      if (this.st === 0) { if (this.st_t >= this.wait) { this.setPhase(1); if (near) S.creak(); } }
+      else if (this.st === 1) { // telegraph: shake, rattle and puff steam from the mount
+        if (this.st_t % 6 === 0 && near) { S.rattle(); L.particles.add({ x: this.cx - d[0] * this.w / 2 + J.rr(-4, 4), y: this.cy - d[1] * this.h / 2 + J.rr(-4, 4), vx: J.rr(-0.6, 0.6), vy: -0.8, life: 22, color: J.pick(['#ffffff', '#c8c0e0']), size: 2, fade: true, g: -0.02 }); }
+        if (this.st_t >= 30) { this.setPhase(2); this.reach = this.measure(); this.sp = 2; }
+      } else if (this.st === 2) { this.sp = Math.min(this.sp + 1.2, 9); no = Math.min(this.reach, this.o + this.sp); } // slam
+      else if (this.st === 3) { if (this.st_t >= 40) this.setPhase(4); } // hold
+      else no = Math.max(0, this.o - 1.2); // wind back
+      if (no !== this.o) {
+        const hx = this.x0 + d[0] * no, hy = this.y0 + d[1] * no;
+        if (rider) { // a rider squeezed against a ceiling stops the ram (and is hurt by a slam)
+          if (hy < this.y && boxSolid(room, p.x + 0.5, hy - p.h, p.w - 1, p.h - 2)) { if (this.st === 2) p.hurt({ x: p.cx - 4, w: 8 }); no = this.o; }
+        } else if (playerAlive(p) && p.state !== 'cutscene' && p.x + p.w > hx && p.x < hx + this.w && p.y + p.h > hy && p.y < hy + this.h) {
+          if (this.st === 2) { p.hurt({ x: this.cx - d[0] * 40 - 4, w: 8 }); if (!this.shove(p, hx, hy)) no = this.o; }
+          else no = this.o; // winding back never pushes him: it waits
+        }
+      }
+      const slammed = this.st === 2 && this.st_t > 0 && (no >= this.reach || no === this.o);
+      if (this.st === 4 && no <= 0) this.setPhase(0);
+      // move the head and carry a rider
+      const dx = d[0] * (no - this.o);
+      this.o = no; this.x = this.x0 + d[0] * no; this.y = this.y0 + d[1] * no;
+      if (rider) {
+        if (dx && !boxSolid(room, p.x + dx + 0.5, p.y + 2, p.w - 1, p.h - 4)) p.x += dx;
+        if (!boxSolid(room, p.x + 0.5, this.y - p.h, p.w - 1, p.h - 2)) p.y = this.y - p.h;
+      }
+      if (slammed) {
+        this.setPhase(3);
+        if (rider && d[1] < 0) { p.vy = -7.2; p.onGround = false; p.jumpHeld = false; p.y -= 1; J.audio.play('spring'); } // a rising ram flings its rider
+        if (near) {
+          J.audio.play('thud'); L.shake(4, 12);
+          const ex = this.cx + d[0] * this.w / 2, ey = this.cy + d[1] * this.h / 2;
+          if (d[1]) { L.dust(this.x + 4, ey, 5, -1); L.dust(this.x + this.w - 4, ey, 5, 1); } else { L.dust(ex, this.y + 4, 4); L.dust(ex, this.y + this.h - 4, 4); }
+        }
+      }
+      if (this.st === 2) for (const e of L.entities) if (e.enemy && !e.dead && !e.dying && e.hit && J.overlap(this, e)) e.hit('shell', this);
+      this.light = this.st === 1 ? 20 : 0;
+    }
+    draw(ctx, cx, cy) {
+      const d = this.d, ext = this.len + 16;
+      if (!vis(Math.min(this.x0, this.x0 + d[0] * ext), Math.min(this.y0, this.y0 + d[1] * ext), this.w + Math.abs(d[0]) * ext, this.h + Math.abs(d[1]) * ext, cx, cy)) return;
+      const shake = this.st === 1 ? (this.st_t % 4 < 2 ? 1 : -1) : 0;
+      // piston rod from the mount to the back of the head
+      const rodLen = Math.round(this.o) + 4;
+      if (d[1]) {
+        const X = Math.round(this.cx - cx) - 3 + shake, Y0 = d[1] > 0 ? Math.round(this.y0 - cy) - 3 : Math.round(this.y0 + 16 - cy) - rodLen + 3;
+        ctx.fillStyle = OUT; ctx.fillRect(X, Y0, 6, rodLen); ctx.fillStyle = '#a2a6c8'; ctx.fillRect(X + 1, Y0, 4, rodLen); ctx.fillStyle = '#eef0ff'; ctx.fillRect(X + 1, Y0, 1, rodLen); ctx.fillStyle = '#5c5c80'; ctx.fillRect(X + 4, Y0, 1, rodLen);
+        const MY = d[1] > 0 ? Math.round(this.y0 - cy) - 3 : Math.round(this.y0 + 16 - cy); // mount plate
+        ctx.fillStyle = OUT; ctx.fillRect(X - 4, MY, 14, 3); ctx.fillStyle = '#5c5c80'; ctx.fillRect(X - 3, MY + (d[1] > 0 ? 0 : 1), 12, 2);
+      } else {
+        const Y = Math.round(this.cy - cy) - 3 + shake, X0 = d[0] > 0 ? Math.round(this.x0 - cx) - 3 : Math.round(this.x0 + 16 - cx) - rodLen + 3;
+        ctx.fillStyle = OUT; ctx.fillRect(X0, Y, rodLen, 6); ctx.fillStyle = '#a2a6c8'; ctx.fillRect(X0, Y + 1, rodLen, 4); ctx.fillStyle = '#eef0ff'; ctx.fillRect(X0, Y + 1, rodLen, 1); ctx.fillStyle = '#5c5c80'; ctx.fillRect(X0, Y + 4, rodLen, 1);
+        const MX = d[0] > 0 ? Math.round(this.x0 - cx) - 3 : Math.round(this.x0 + 16 - cx);
+        ctx.fillStyle = OUT; ctx.fillRect(MX, Y - 4, 3, 14); ctx.fillStyle = '#5c5c80'; ctx.fillRect(MX + (d[0] > 0 ? 0 : 1), Y - 3, 2, 12);
+      }
+      // the head, authored facing down and turned by quarter turns (pixel exact)
+      const hw = this.wT * 16, X = Math.round(this.cx - cx) + (d[1] ? shake : 0), Y = Math.round(this.cy - cy) + (d[1] ? 0 : shake);
+      ctx.save(); ctx.translate(X, Y); if (d[2]) ctx.rotate(d[2] * Math.PI / 2); ctx.translate(-hw / 2, -8);
+      ctx.fillStyle = OUT; ctx.fillRect(0, 0, hw, 13);
+      ctx.fillStyle = '#8a8aa8'; ctx.fillRect(1, 1, hw - 2, 11);
+      ctx.fillStyle = '#d0d0e8'; ctx.fillRect(1, 1, hw - 2, 1); ctx.fillStyle = '#5c5c80'; ctx.fillRect(1, 10, hw - 2, 2);
+      for (let k = 2; k < hw - 2; k += 4) { ctx.fillStyle = (k >> 2) % 2 ? OUT : '#ffd84a'; ctx.fillRect(k, 3, 2, 2); ctx.fillRect(k + 1, 5, 2, 2); } // hazard band
+      ctx.fillStyle = '#eef0ff'; ctx.fillRect(2, 8, 1, 1); ctx.fillRect(hw - 3, 8, 1, 1);
+      for (let k = 0; k < hw; k += 4) { ctx.fillStyle = OUT; ctx.fillRect(k, 12, 4, 1); ctx.fillRect(k + 1, 13, 2, 2); ctx.fillStyle = '#d0d0e8'; ctx.fillRect(k + 1, 12, 2, 1); ctx.fillRect(k + 1, 13, 1, 1); } // teeth
+      if (this.st === 1 && this.st_t % 8 < 4) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#ff5a4a'; ctx.fillRect(1, 1, hw - 2, 11); ctx.globalAlpha = 1; }
+      ctx.restore();
+    }
+  }
+
   // ======================= registry =======================
   const reg = (kind, C) => J.registerSpawn(kind, (level, x, y, args, room) => new C(level, x, y, args || [], room));
   reg('rope', Rope); reg('barrel', Barrel);
@@ -1509,5 +1809,6 @@
   reg('signpost', Sign);
   reg('laser', Laser);
   reg('boostpad', BoostPad);
-  J.props2 = { explode, Rope, Barrel, Switch, SBlock, Key, Lock, PSwitch, RedRing, RedCoin, Donut, Lift, Scale, FireBar, SpikeBall, Pendulum, SwingPlat, TrackPlat, Bumper, Tele, GravZone, LowG, Beam, Bubble, BubbleSpawner, WindZone, Crate, TNT, Cart, Lamp, NoteBlock, Chest, Sign, Laser, BoostPad };
+  reg('seesaw', Seesaw); reg('cartstop', CartStop); reg('darkzone', DarkZone); reg('cpflag', CpFlag); reg('crusher', Crusher);
+  J.props2 = { explode, Rope, Barrel, Switch, SBlock, Key, Lock, PSwitch, RedRing, RedCoin, Donut, Lift, Scale, FireBar, SpikeBall, Pendulum, SwingPlat, TrackPlat, Bumper, Tele, GravZone, LowG, Beam, Bubble, BubbleSpawner, WindZone, Crate, TNT, Cart, Lamp, NoteBlock, Chest, Sign, Laser, BoostPad, Seesaw, CartStop, DarkZone, CpFlag, Crusher, Boom, Fling };
 })();

@@ -509,6 +509,69 @@
   // a glint on each ball
   for (const [n, x, y] of [['p2_spikeball', 7, 7], ['p2_spikebig', 10, 10]]) { const d = A.defs[n]; const r = d.rows.map((s) => s.split('')); r[y][x] = 'W'; r[y][x + 1] = 'S'; r[y + 1][x] = 'S'; d.rows = r.map((s) => s.join('')); }
 
+  // ================= BUFFER STOP (end of a mine-cart line) =================
+  // striped beam on a post with a diagonal brace; the round buffer faces the oncoming cart (left)
+  {
+    const rows = [];
+    for (let y = 0; y < 16; y++) {
+      let r = '';
+      for (let x = 0; x < 16; x++) {
+        let c = '.';
+        const d = (x - 9) - (y - 8);
+        if (y >= 8 && x >= 8 && d >= -1 && d <= 2) c = d === -1 || d === 2 ? 'o' : d === 0 ? 't' : 'K'; // brace
+        if (y >= 8 && x >= 4 && x <= 7) c = x === 4 || x === 7 ? 'o' : x === 5 ? 't' : 'K'; // post
+        if (y >= 13 && x >= 2) c = y === 13 || y === 15 || x === 2 ? 'o' : x === 3 ? 'k' : 'K'; // sleeper
+        if (y >= 2 && y <= 7 && x >= 4) c = x === 4 || x === 15 || y === 2 || y === 7 ? 'o' : y === 6 ? '1' : ((x + y) & 3) < 2 ? '2' : 'W'; // beam
+        if (x <= 3 && y >= 3 && y <= 6) c = x === 0 || x === 3 ? 'o' : x === 1 ? (y < 5 ? 'S' : y === 5 ? 's' : 'Z') : (y < 5 ? 's' : 'Z'); // buffer
+        if (x >= 1 && x <= 2 && (y === 2 || y === 7)) c = 'o';
+        r += c;
+      }
+      rows.push(r);
+    }
+    D('p2_cartstop', rows, 8, 16);
+  }
+
+  // ================= CHECKPOINT FLAG =================
+  {
+    const pole = ['...oo...', '..oYyo..', '..oyGo..', '...oo...'];
+    for (let i = 0; i < 25; i++) pole.push(i % 7 === 3 ? '..oSZo..' : '..oSso..');
+    pole.push('.oooooo.', '.oSssZo.', 'oSsssssZ', 'oooooooo');
+    pole[31] = 'oSssssZo';
+    D('p2_flagpole', pole, 4, pole.length);
+    // flying flag (colour ramp 1..4, recoloured by p2_red/blue/green/yellow): a swallow-tailed
+    // pennant with a pale disc, three wave frames (the wave grows away from the pole)
+    for (let f = 0; f < 3; f++) {
+      const GW = 13, GH = 12, rows = [];
+      for (let y = 0; y < GH; y++) {
+        let r = '';
+        for (let x = 0; x < GW; x++) {
+          const bx = x - 1, o = Math.round(Math.sin(bx * 0.6 - f * 2.1) * (bx / 10) * 1.3);
+          const top = 2 + o, bot = 9 + o, mid = (top + bot) / 2;
+          let c = '.';
+          if (bx >= 0 && bx <= 10 && y >= top && y <= bot && !(bx >= 9 && Math.abs(y - mid) < (bx - 8) * 0.9)) {
+            const ex = bx - 3.5, ey = y - mid;
+            c = ex * ex + ey * ey < 3.6 ? '4' : y === top ? '4' : y === bot ? '1' : Math.cos(bx * 0.6 - f * 2.1) > 0.3 ? '3' : '2';
+          }
+          r += c;
+        }
+        rows.push(r);
+      }
+      D('p2_flag' + f, outline(rows), 0, 0);
+    }
+    D('p2_flag_off', `
+      ooooooo
+      oSsssZo
+      oZssZZo
+      oZsZZo.
+      osZZZo.
+      osZZo..
+      oZsZo..
+      oZZo...
+      oZo....
+      oo.....
+    `, 0, 0);
+  }
+
   // ================= RED RING =================
   D('p2_ring', outline(field(14, 34, (dx, dy) => {
     const e = (dx / 6) * (dx / 6) + (dy / 16) * (dy / 16);
