@@ -9,7 +9,7 @@ its cycle (Enemy constructor).
 |---|---|---|---|
 | `guard` | 14x24 | `e_guard1-4` (walk, 2/4 = raised passing pose), `e_guard_flat`, `e_guard_bare1-4` | bare set = helmet knocked off (needs change 3) |
 | `wisp:r:speed:phase` | 12x14 | `e_wisp1-6` | flame tongue licks round the cycle |
-| `imp` | 12x14 | `e_imp1-4`, `e_imp_throw` | throw holds the fireball overhead |
+| `imp` | 12x14 | `e_imp1-4`, `e_imp_throw` | real walk (14x19): contact (both feet down, body low), passing (body up 1 px, swinging foot lifted 2 px), contact with the legs swapped, passing; the hand and the arrow tail swing against each other. Built from the shared head plus leg, tail and hand blocks. throw holds the fireball overhead |
 | `magma:wait:height` | 12x12 | `e_magma1-4` (round, stretch, drip, squash), `e_magma_fall1-2` | fall frames need change 2 |
 | `shade` | 12x14 | `e_shade1-4` | hem hangs 3 px below the hitbox; 2/3 bob the hood up 1 px |
 | `penguin` | 12x14 | `e_penguin1-4`, `e_penguin_slide` | |
