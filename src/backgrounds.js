@@ -401,7 +401,7 @@
       }
     };
     shade(def.sky, def.sky.h - 64);
-    for (const L of def.layers) if (!L.top) shade(L.B, BH - 64 - (L.off || 0));
+    for (const L of def.layers) if (!L.top && !L.tileY) shade(L.B, BH - 64 - (L.off || 0));
   }
   const cache = {};
   J.bg = {
@@ -426,6 +426,11 @@
       if (skyY + BH < vh) { ctx.drawImage(bg.sky, 0, BH - 1, BW, 1, 0, skyY + BH, vw, vh - (skyY + BH)); }
       for (const L of bg.layers) {
         const ox = Math.round(((cx * L.f + (L.drift ? t * L.drift : 0)) % BW + BW) % BW);
+        if (L.tileY) { // a layer painted to tile vertically (tall shafts): it repeats down the view and scrolls at yf
+          const y0 = -((Math.round(cy * L.yf + (L.off || 0)) % BH + BH) % BH);
+          for (let yy = y0; yy < vh; yy += BH) for (let x = -ox; x < vw; x += BW) ctx.drawImage(L.c, x, yy);
+          continue;
+        }
         let y;
         if (L.top) y = Math.round(-(cy * L.yf) % 40) - 20 + Math.round((camMaxY - cy) * 0);
         else y = Math.round(vh - BH + (L.off || 0) + (camMaxY - cy) * L.yf);

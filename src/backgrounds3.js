@@ -1199,26 +1199,27 @@
       for (let x = 0; x < BW; x++) { const c = G(far, x + wob, sy); if (c && th(x, y) < 0.85 - (y - HZ) / 140) far.d[y * BW + x] = mix(c, '#3a3270', 0.5 + (y - HZ) / 160); }
     }
     // mid: floating stairs that lead nowhere and an arch adrift on its slab, all well above the
-    // horizon and hazed into the void (no lit top edges, so none of it reads as a ledge), and
-    // mirror shards drifting high in the sky
+    // horizon and hazed into the void (no lit top edges, so none of it reads as a ledge)
     const mid = mk(), SP = { hi: '#8278b0', light: '#7a70aa', mid: '#625a96', dark: '#4e4882' }, PA = { hi: '#887eb6', light: '#7e74ae', mid: '#665e9a', dark: '#524a86' };
     const slab = (x, y, w) => { rect(mid, x, y, w, 5, (px, py, i, j) => (j === 4 ? '#463e7a' : i < 2 ? '#7e74ae' : '#665e9a')); poly(mid, [[x + 3, y + 5], [x + w - 3, y + 5], [x + w * 0.62, y + 5 + w * 0.3], [x + w * 0.4, y + 5 + w * 0.22]], (px, py) => (py < y + 8 ? '#524a86' : px < x + w * 0.45 ? '#4e4882' : '#463e7a')); };
     arch(mid, 146, 150, 44, 70, 6, PA); slab(136, 150, 64); stairs(mid, 84, 176, 5, 7, 6, 1, SP);
     arch(mid, 452, 118, 34, 52, 5, PA); slab(444, 118, 50);
     stairs(mid, 264, 100, 5, 7, 6, -1, SP, true); stairs(mid, 330, 186, 6, 6, 5, 1, SP); stairs(mid, 566, 166, 4, 7, 6, -1, SP);
-    const MR = ['#4e4888', '#6e6cac', '#8e96cc', '#b0bce0'];
-    for (const [x, y, s, a] of [[60, 120, 12, 0.3], [250, 150, 8, -0.5], [396, 90, 11, 1.2], [610, 140, 14, 2.2], [530, 78, 7, 0.8]]) {
+    // mirror shards drifting high in the sky. They live in layers pinned to the top of the view
+    // (top: true), so in tall rooms they never slide down to the floor line, where a shard would
+    // read as a spike; the long slivers lie across the sky, never a point hanging downward
+    const sh1 = mk(), MR = ['#4e4888', '#6e6cac', '#8e96cc', '#b0bce0'];
+    for (const [x, y, s, a] of [[60, 52, 12, 0.3], [250, 70, 8, -0.5], [396, 34, 11, 1.2], [610, 60, 14, 2.2], [530, 26, 7, 0.8]]) {
       const pts = [0, 2.2, 4.1].map((q, i) => [x + Math.cos(a + q) * s * (i === 1 ? 1.4 : 1), y + Math.sin(a + q) * s * (i === 1 ? 1.4 : 1)]);
-      shard(mid, pts, MR, '#c8d4f0');
+      shard(sh1, pts, MR, '#c8d4f0');
     }
-    // near: the mirror plane itself, and two great shards turning slowly high overhead (nothing
-    // stands on the floor line, where a shard would read as a spike)
-    const near = mk(), NR = ['#3a3470', '#4a4282', '#5e5a98', '#7a7cb4'];
-    shard(near, [[40, 70], [128, 44], [104, 84]], NR, '#9aa4d0');      // long slivers lying across the sky,
-    shard(near, [[360, 96], [470, 80], [430, 112]], NR, '#9aa4d0');    // never points hanging over the floor
-    const er = ridge(172, 1, [3, 5]);
+    const sh2 = mk(), NR = ['#3a3470', '#4a4282', '#5e5a98', '#7a7cb4'];
+    shard(sh2, [[40, 50], [128, 24], [104, 64]], NR, '#9aa4d0');
+    shard(sh2, [[360, 70], [470, 54], [430, 86]], NR, '#9aa4d0');
+    // near: the mirror plane itself
+    const near = mk(), er = ridge(172, 1, [3, 5]);
     land(near, (x) => 300 - er(x) * 2, { edge: '#5a5698', light: '#2a2658', mid: '#1c1a44', dark: '#141230' }, { lit: 20 });
-    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: mid, f: 0.18, yf: 0.14, drift: 1.2 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'sparkle' };
+    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: sh1, f: 0.12, top: true, drift: 1.2 }, { B: mid, f: 0.18, yf: 0.14, drift: 1.2 }, { B: sh2, f: 0.3, top: true }, { B: near, f: 0.46, yf: 0.3 }], particles: 'sparkle' };
   };
 
   // the Demon Lord's sigil: a ring with two great horns and a slit eye

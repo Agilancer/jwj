@@ -111,7 +111,9 @@
       vine: ['#0c3324', '#147a3a', '#3cc04e', '#9cf06a'], spike: 'thorn', under: 'vines', crumble: ['#24101c', '#6a7a2e', '#9aaa44', '#d0dc70'],
     },
     swamp: {
-      cap: 'drip', capPal: ['#0e1a0c', '#2a5418', '#46822a', '#74b03c', '#b4e06a'], capOpt: { base: 4, drip: 4 },
+      // a crisp grass rim (bright top line, dark outline) on the banks, so solid ground never looks like
+      // the bog (LIQ.swamp in world.js: olive-brown, matte, with a dark lip and bubbles)
+      cap: 'grass', capPal: ['#0c180a', '#2a4c16', '#3e7024', '#6c9e34', '#b0da5c'],
       body: 'mud', bodyPal: ['#14101a', '#2c2826', '#423a30', '#5a503c', '#8a8458', '#3e5226'],
       brick: ['#14101a', '#4a3a2a', '#665038', '#8a7050'], hard: ['#14161a', '#3a4440', '#56625a', '#84907e'], hardStyle: 'stone',
       platform: 'log', ledge: 'plank', pillar: 'deadtree', decor: 'swamp', bg: 'swamp', liquid: 'swamp', bgwall: ['#0c0e10', '#181c1a', '#222822'],
@@ -190,10 +192,13 @@
       vine: ['#1e0a08', '#4a2010', '#7e401e', '#b87a40'], vineStyle: 'rope', spike: 'candy', under: 'none', crumble: ['#4a2410', '#c88a44', '#e8b46a', '#fff0d0'],
     },
     toybox: {
-      cap: 'stud', capPal: ['#2a1a3a', '#c83a3a', '#f0c030', '#ffe880', '#ffffff'],
-      body: 'toyblocks', bodyPal: ['#2a1a3a', '#8a5a2a', '#c08a44', '#e8b86a', '#ffffff', '#f0c030'], noDeep: true,
-      toy: [['#a01e2e', '#e03a44', '#ff8a84'], ['#1e5aa8', '#3a8ae0', '#84c4ff'], ['#b8860e', '#f0c030', '#fff08a'], ['#1e7a3a', '#3ab85a', '#8aec94'], ['#7a2ea0', '#b05ae0', '#dca4ff'], ['#c05a14', '#f08a30', '#ffc480']],
-      brick: ['#2a1a3a', '#1e5aa8', '#3a8ae0', '#84c4ff'], brickStyle: 'toy', hard: ['#2a1a3a', '#8a5a2a', '#c08a44', '#f0c880'], hardStyle: 'toy',
+      // terrain = big painted wooden blocks (32 x 16, rows staggered), muted and dark, letters engraved
+      // in a darker tone: no icons and no bevel highlights, so it never reads like the lucky, heart or
+      // brick blocks the player hits (those stay the only bright, bevelled 16 px cubes in the room)
+      cap: 'stud', capPal: ['#1c1424', '#6e3a3c', '#8a7440', '#a08a58', '#c0b090'],
+      body: 'toyblocks', bodyPal: ['#1c1424', '#2a2030', '#46383c', '#7c6c62', '#a89888', '#7c6a3c'],
+      toy: [['#3e1e26', '#6a3438', '#7e4644'], ['#1e2640', '#334464', '#425676'], ['#463a20', '#726238', '#867446'], ['#1c3428', '#30523e', '#40644c'], ['#2e2238', '#4a3c60', '#5a4c70'], ['#482c1c', '#704c30', '#845c3e']],
+      brick: ['#2a1a3a', '#1e5aa8', '#3a8ae0', '#84c4ff'], brickStyle: 'toy', hard: ['#1c1424', '#3a2c2c', '#5a4636', '#6e5842'], hardStyle: 'toy',
       platform: 'log', ledge: 'ruler', pillar: 'stack', decor: 'toybox', bg: 'toybox', liquid: 'water', bgwall: ['#2a1a2a', '#44283a', '#5a384a'],
       vine: ['#2a1a3a', '#c83a3a', '#ff6a6a', '#ffffff'], vineStyle: 'rope', spike: 'pencil', wall: 'planks', under: 'none', crumble: ['#2a1a3a', '#1e7a3a', '#3ab85a', '#8aec94'],
     },
@@ -222,7 +227,7 @@
     },
     comet: {
       cap: 'crust', capPal: ['#0a1430', '#1a5a9a', '#3ab4e0', '#a0f0ff', '#ffffff'],
-      body: 'comet', bodyPal: ['#080c20', '#121c42', '#1c2c5e', '#2c4480', '#30d0f0', '#c0ffff'], deepKeep: true,
+      body: 'comet', bodyPal: ['#080c20', '#121c42', '#1c2c5e', '#2c4480', '#186680', '#468898'], // veins at half brightness: plasma stays the only neon
       brick: ['#080c20', '#1e3a7a', '#2e5aa8', '#5a90d8'], hard: ['#080c20', '#2a3a6a', '#42568e', '#6e86be'], hardStyle: 'gem', gemPal: ['#04102a', '#1a6ab0', '#30d0f0', '#d0ffff'],
       platform: 'stone', ledge: 'iceledge', pillar: 'icecol', decor: 'comet', bg: 'comet', liquid: 'water', liquidWanted: 'plasma', bgwall: ['#060818', '#0e1430', '#162044'],
       vine: ['#0a1430', '#1a5a9a', '#3ab4e0', '#a0f0ff'], chainVine: true, spike: 'ice', under: 'icicle', crumble: ['#080c20', '#2e5aa8', '#5aa0e8', '#c0f0ff'],
@@ -290,7 +295,7 @@
     // ===== World 8: Velscour's Dominion (36-40) =====
     ashen: {
       cap: 'snow', capPal: ['#2a2228', '#6e646c', '#9a9098', '#c4bcc0', '#e8e2e4'], capOpt: { thin: 1 },
-      body: 'scorched', bodyPal: ['#0c080a', '#201818', '#322626', '#483836', '#ff7a2a', '#ffd060'], deepKeep: true,
+      body: 'scorched', bodyPal: ['#0c080a', '#201818', '#322626', '#483836', '#8c3a14', '#a85e24'], // embers at half brightness: lava stays the only fire
       brick: ['#0c080a', '#3a2c2c', '#544040', '#7a6060'], hard: ['#0c080a', '#3a3438', '#544c52', '#7e747a'], hardStyle: 'stone',
       platform: 'log', ledge: 'charlog', pillar: 'burnt', decor: 'ashen', bg: 'ashen', liquid: 'lava', bgwall: ['#0a0608', '#161012', '#20181a'],
       vine: ['#0c080a', '#3a3438', '#665c62', '#968c92'], chainVine: true, spike: 'stone', under: 'roots',
@@ -422,10 +427,6 @@
     ['...##...', '.##..##.', '#..##..#', '#.#..#.#', '#..##..#', '.##..##.', '...##...', '........'],
     ['#..#..#.', '.#.#.#..', '..###...', '#######.', '..###...', '.#.#.#..', '#..#..#.', '........'],
     ['#.#.#.#.', '#.#.#.#.', '########', '........', '########', '.#.#.#.#', '.#.#.#.#', '........'],
-  ];
-  const TOYG = [ // 6x6 toy block faces
-    ['..##..', '.#..#.', '.#..#.', '.####.', '.#..#.', '.#..#.'], ['.###..', '.#..#.', '.###..', '.#..#.', '.#..#.', '.###..'], ['..###.', '.#....', '.#....', '.#....', '.#....', '..###.'],
-    ['..##..', '..##..', '######', '.####.', '.#..#.', '#....#'], ['.#..#.', '######', '######', '.####.', '..##..', '......'], ['..##..', '.####.', '######', '######', '.####.', '..##..'],
   ];
   const GEMG = [['..o..', '.oho.', 'ohlmo', 'olmmo', 'ommdo', '.odo.', '..o..'], ['.oo.', 'ohlo', 'olmo', 'omdo', '.oo.'], ['...o...', '..oho..', '.ohlmo.', 'ohlmmdo', '.olmdo.', '..odo..', '...o...']];
 
@@ -744,16 +745,21 @@
     if (b === 0) return P[3];
     return P[2];
   };
-  const toyOf = (th, tx, ty) => th.toy[Math.floor(H(tx, ty, 47) * th.toy.length)];
-  BODY.toyblocks = (P, wx, wy, th) => { // wooden alphabet blocks, one colour per tile
-    const tx = wx >> 4, ty = wy >> 4, lx = wx & 15, ly = wy & 15, R = toyOf(th, tx, ty);
-    if (lx === 0 || ly === 0 || lx === 15 || ly === 15) return P[0];
-    if (lx === 1 || ly === 1) return R[2];
-    if (lx === 14 || ly === 14) return R[0];
-    if (((lx === 3 || lx === 12) && ly >= 3 && ly <= 12) || ((ly === 3 || ly === 12) && lx >= 3 && lx <= 12)) return (lx === 3 || ly === 3) ? R[0] : R[2];
-    const g = TOYG[Math.floor(H(tx, ty, 48) * TOYG.length)], gx = lx - 5, gy = ly - 5;
-    if (gx >= 0 && gy >= 0 && gx < 6 && gy < 6 && g[gy][gx] === '#') return '#fff8e8';
-    if (gx >= 1 && gy >= 1 && gx < 7 && gy < 7 && g[gy - 1][gx - 1] === '#') return R[0];
+  // 5x5 letters engraved on some terrain blocks (letters only: icons belong to the blocks you hit)
+  const TOYL = [['.###.', '#...#', '#####', '#...#', '#...#'], ['####.', '#...#', '####.', '#...#', '####.'], ['.####', '#....', '#....', '#....', '.####'],
+    ['####.', '#...#', '#...#', '#...#', '####.'], ['#####', '#....', '####.', '#....', '#####'], ['..###', '...#.', '...#.', '#..#.', '.##..']];
+  // which 32 x 16 block a pixel is in: every row is shifted by its own 8 px step, so no seam lines up
+  // with the one above it and nothing falls on the 16 px grid of the hittable blocks
+  const toyCell = (wx, wy) => { const row = wy >> 4, off = mod(row * 11, 4) * 8, bx = Math.floor((wx + off) / 32); return [bx, row, wx + off - bx * 32, wy - row * 16, off]; };
+  BODY.toyblocks = (P, wx, wy, th) => { // painted wooden blocks: flat muted faces, dark seams, engraved letters
+    const [bx, row, lx, ly] = toyCell(wx, wy), R = th.toy[Math.floor(H(bx, row, 47) * th.toy.length)];
+    if (lx === 0 || ly === 0) return P[0];
+    if (ly === 15 || lx === 31) return R[0];                                  // shadow under / beside the next block
+    if (H(bx, row, 48) < 0.34) {                                              // an engraved letter, darker than the face
+      const g = TOYL[Math.floor(H(bx, row, 49) * TOYL.length)], gx = lx - 13 - (H(bx, row, 50) < 0.5 ? 6 : 0), gy = ly - 5;
+      if (gx >= 0 && gy >= 0 && gx < 5 && gy < 5 && g[gy][gx] === '#') return mix(R[0], R[1], 0.25);
+    }
+    if ((ly === 4 || ly === 10) && lowf(wx, row, 51, 5) > 0.62) return mix(R[1], R[0], 0.35); // faint grain
     return R[1];
   };
   const STAR5 = ['...o...', '..oyo..', 'ooyhyoo', 'oyyhyyo', '.oyyyo.', '.oyoyo.', '.oo.oo.'];
@@ -779,11 +785,13 @@
     if (k === 1) c = P[1]; else if (k === 2) c = P[5]; else if (k === 3) c = P[4];
     return c;
   };
-  BODY.comet = (P, wx, wy) => { // dark ice-rock chunks threaded with glowing veins
+  // `top` = px below the walking surface (99 deep inside): glowing veins keep 4 px clear of it
+  BODY.comet = (P, wx, wy, th, top = 99) => { // dark ice-rock chunks threaded with faintly glowing veins
     const u = wx + wy * 0.5, w = wy - wx * 0.3, a = Math.floor(u / 13), b = Math.floor(w / 11), h = H(a, b, 55);
     let c = h < 0.3 ? P[1] : h > 0.82 ? P[3] : P[2];
     if (u - a * 13 < 1) c = P[0]; else if (u - a * 13 < 2) c = P[3];
     if (w - b * 11 < 1) c = P[0];
+    if (top < 5) return c;
     const d = Math.abs(lowf(wx, wy, 56, 22) - 0.5);
     if (d < 0.011) c = P[5]; else if (d < 0.028) c = P[4]; else if (d < 0.045 && ((wx + wy) & 1)) c = mix(P[4], P[2], 0.55);
     return c;
@@ -845,9 +853,9 @@
     if (k) c = k === 2 ? '#ffffff' : P[5];
     return c;
   };
-  BODY.scorched = (P, wx, wy) => { // cracked, charred plates with embers in the cracks
+  BODY.scorched = (P, wx, wy, th, top = 99) => { // cracked, charred plates with dim embers in the cracks
     const a = lowf(wx, wy, 68, 13), b = lowf(wx + 40, wy + 17, 69, 17);
-    const da = Math.abs(a - 0.5), db = Math.abs(b - 0.5), hot = lowf(wx, wy, 70, 34) > 0.58;
+    const da = Math.abs(a - 0.5), db = Math.abs(b - 0.5), hot = top >= 5 && lowf(wx, wy, 70, 34) > 0.58;
     if (da < 0.022 || db < 0.018) return hot ? ((wx + wy) & 1 ? P[5] : P[4]) : P[0];
     if (hot && (da < 0.05 || db < 0.04)) return mix(P[4], P[1], 0.55);
     let c = (a > 0.5) === (b > 0.5) ? P[2] : P[1];
@@ -876,7 +884,7 @@
     return c;
   };
 
-  function bodyColor(th, wx, wy) { return (BODY[th.body] || BODY.soil)(th.bodyPal, wx, wy, th); }
+  function bodyColor(th, wx, wy, top) { return (BODY[th.body] || BODY.soil)(th.bodyPal, wx, wy, th, top); }
   // darker palette for the deep interior of large ground masses (keeps the play surface in focus)
   function deepTheme(th) {
     if (th._deep) return th._deep;
@@ -1077,6 +1085,7 @@
     metal: (x, y) => stag(x, y, 16, 16, 0),
     stage: (x, y) => stag(x, y, 32, 24, 0),
     hull: (x, y) => stag(x, y, 16, 10, 8),
+    toyblocks: (x, y) => { const c = toyCell(x, y); return [c[0] * 32 - c[4] + 16, c[1] * 16 + 8]; },
     marble: (x, y, th) => { const o = th.marble || {}, bw = o.bw || 32; return stag(x, y, bw, o.bh || 16, o.stagger === undefined ? bw / 2 : o.stagger); },
     planks: (x, y, th) => {
       const o = th.plank || {}, pw = o.w || 8, len = o.len || 48, a = o.vert ? x : y, b = o.vert ? y : x;
@@ -1114,7 +1123,7 @@
           const dv = d00[i] * (1 - ax) * (1 - ay) + d00[i + 1] * ax * (1 - ay) + d00[i + 3] * (1 - ax) * ay + d00[i + 4] * ax * ay;
           if ((dv + (lowf(wx, wy, 13, 7) - 0.5) * 1.3 - 2.45) / 0.3 > (BAYER[(wx & 3) + ((wy & 3) << 2)] + 0.5) / 16) t = dth;
         }
-        let col = bodyColor(t, wx, wy);
+        let col = bodyColor(t, wx, wy, nb.u || solidAbove ? 99 : py - (capPaint ? capInfo(th, wx, ty) : 0));
         // lit from the upper left: bright left/top faces, shaded right/bottom faces
         if (!nb.l) { if (px === 0) col = P[0]; else if (px === 1) col = P[3]; else if (px === 2 && (wy & 1)) col = P[3]; }
         if (!nb.r) { if (px === 15) col = P[0]; else if (px === 14) col = P[1]; else if (px === 13 && (wy & 1)) col = P[1]; }
@@ -1284,9 +1293,6 @@
         for (let k = 1; k <= hh; k++) put(B, wx, Y0 + 16 - k, k === hh ? R[1] : R[0]);
         put(B, wx, Y0 + 15 - hh, C1[0]);
       }
-    } else if (th.cap === 'stud') {
-      const R = toyOf(th, tx, ty + 1), O = th.bodyPal[0];
-      for (const sx of [2, 9]) for (let k = 0; k < 5; k++) { put(B, X0 + sx + k, Y0 + 13, k === 0 || k === 4 ? null : O); put(B, X0 + sx + k, Y0 + 14, k === 0 || k === 4 ? O : k === 1 ? R[2] : R[1]); put(B, X0 + sx + k, Y0 + 15, k === 0 || k === 4 ? O : k === 3 ? R[0] : R[1]); }
     } else if (th.cap === 'shard') {
       for (let px = 0; px < 16; px++) { const wx = X0 + px; if (H(wx, ty, 43) < 0.1) { put(B, wx, Y0 + 15, C1[3]); put(B, wx, Y0 + 14, C1[4]); put(B, wx + 1, Y0 + 15, C1[1]); } }
     } else if (th.cap === 'bones') {
@@ -1387,15 +1393,14 @@
       if (mod(py, 3) === 0) return P[1];
       return mix(P[2], P[1], 0.35);
     },
-    // wooden toy block with a coloured letter
+    // solid wooden toy block (terrain): muted face, a dark seam, an engraved letter, no highlight
     toy: (P, px, py, k, th) => {
-      let c = bevel(P, px, py); if (c) return c;
+      if (px === 0 || py === 0 || px === 15 || py === 15) return P[0];
       const R = th.toy ? th.toy[Math.floor(H(k, 4, 47) * th.toy.length)] : [P[1], P[2], P[3]];
-      if (((px === 3 || px === 12) && py >= 3 && py <= 12) || ((py === 3 || py === 12) && px >= 3 && px <= 12)) return px === 3 || py === 3 ? P[1] : P[3];
-      const g = TOYG[Math.floor(H(k, 5, 48) * TOYG.length)], gx = px - 5, gy = py - 5;
-      if (gx >= 0 && gy >= 0 && gx < 6 && gy < 6 && g[gy][gx] === '#') return R[1];
-      if (gx >= 1 && gy >= 1 && gx < 7 && gy < 7 && g[gy - 1][gx - 1] === '#') return R[0];
-      return P[2];
+      if (px === 14 || py === 14) return R[0];
+      const g = TOYL[Math.floor(H(k, 5, 48) * TOYL.length)], gx = px - 5, gy = py - 5;
+      if (gx >= 0 && gy >= 0 && gx < 5 && gy < 5 && g[gy][gx] === '#') return mix(R[0], R[1], 0.25);
+      return R[1];
     },
     // gilded block set with a cut gem
     gem: (P, px, py, k, th) => {
@@ -1846,7 +1851,7 @@
       case 'turned': { const m = mod(wy, 32); if (m < 3 || (m > 14 && m < 18)) { c = m === 0 || m === 15 ? P[0] : m === 1 || m === 16 ? P[4] : P[1]; } else if (m > 4 && m < 13 && gx > 3 && gx < 28) c = mix(c, P[4], 0.15); break; }
       case 'spiral': { const d = mod(wy + gx, 16); if (d < 3) c = d === 0 ? '#ffe88a' : d === 1 ? P[5] : '#8a6414'; break; }
       case 'diag': { const d = mod(wy + gx, 16), S1 = S.stripe, S2 = S.stripe2; if (d < 5) c = gx < 9 ? S1[2] : gx < 23 ? S1[1] : S1[0]; else if (S2 && d >= 8 && d < 11) c = gx < 9 ? S2[2] : gx < 23 ? S2[1] : S2[0]; break; }
-      case 'stack': { const k = Math.floor(wy / 16), ly = mod(wy, 16), R = TOYPAL[mod(k * 5 + 1, TOYPAL.length)]; c = gx < 3 ? R[0] : gx < 11 ? R[2] : gx < 23 ? R[1] : R[0]; if (ly === 0) c = P[0]; else if (ly === 1) c = R[2]; else if (ly === 15) c = R[0]; if (gx > 11 && gx < 20 && ly > 4 && ly < 11 && (gx === 12 || gx === 19 || ly === 5 || ly === 10)) c = '#fff8e8'; break; }
+      case 'stack': { const k = Math.floor(wy / 16), ly = mod(wy, 16), R = TOYPAL[mod(k * 5 + 1, TOYPAL.length)]; c = gx < 3 ? R[0] : gx < 11 ? R[2] : gx < 23 ? R[1] : R[0]; if (ly === 0) c = P[0]; else if (ly === 1) c = R[2]; else if (ly === 15) c = R[0]; if (gx > 11 && gx < 20 && ly > 4 && ly < 11 && (gx === 12 || gx === 19 || ly === 5 || ly === 10)) c = mix(R[0], R[1], 0.3); break; } // engraved, not painted: never a bright cube
       case 'tent': { const m = mod(wy, 16); if (m < 8) c = gx < 3 ? '#a89a90' : gx < 11 ? '#ffffff' : gx < 23 ? '#fff4e0' : '#c8b8a8'; if (m === 0 || m === 8) c = P[0]; if (mod(wy, 64) < 2) c = mod(wy, 64) === 0 ? '#b8860e' : P[5]; break; }
       case 'truss': { const m = mod(wy, 16), lx = gx - 4; if (gx > 3 && gx < 28) { c = '#0e0c1a'; if (lx === 0 || lx === 1 || lx === 22 || lx === 23) c = lx < 2 ? P[3] : P[1]; else if (Math.abs(mod(lx + m, 16) - 8) < 1.2 || Math.abs(mod(lx - m, 16) - 8) < 1.2) c = P[2]; else if (m === 0) c = P[1]; } break; }
       case 'pipe': if (ring(48, 0, 4)) { c = gx < 11 ? P[4] : gx < 23 ? P[3] : P[1]; if (ring(48, 0, 1) || ring(48, 3, 1)) c = P[0]; if (ring(48, 2, 1) && (gx === 6 || gx === 25)) c = P[0]; } break;
@@ -1859,7 +1864,8 @@
     }
     return c;
   }
-  const TOYPAL = [['#a01e2e', '#e03a44', '#ff8a84'], ['#1e5aa8', '#3a8ae0', '#84c4ff'], ['#b8860e', '#f0c030', '#fff08a'], ['#1e7a3a', '#3ab85a', '#8aec94'], ['#7a2ea0', '#b05ae0', '#dca4ff'], ['#c05a14', '#f08a30', '#ffc480']];
+  // stacked toy-block pillars: the same muted paint as toybox terrain (bright cubes are for blocks you hit)
+  const TOYPAL = [['#3e1e26', '#6a3438', '#7e4644'], ['#1e2640', '#334464', '#425676'], ['#463a20', '#726238', '#867446'], ['#1c3428', '#30523e', '#40644c'], ['#2e2238', '#4a3c60', '#5a4c70'], ['#482c1c', '#704c30', '#845c3e']];
   function paintPillar(B, room, tx, ty, th, right) {
     const X0 = tx * TS, Y0 = ty * TS;
     const S0 = PILLAR[th.pillar] || PILLAR.stump, S = th.pillarPal ? Object.assign({}, S0, { pal: th.pillarPal }) : S0, P = S.pal;

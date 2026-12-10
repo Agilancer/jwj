@@ -107,7 +107,15 @@ const pmask = (n) => P[n] || 0;
 // tile flags
 const SOL = 1, ONE = 2, SPK = 4, LIQ = 8, LTOP = 16, VINE = 32, SAND = 64, BRK = 128, CRK = 256, CBR = 512, PLAT = 1024,
   SPR = 2048, FAN = 4096, NOST = 8192, SB = 16384, LOCK = 32768, SWIM = 65536, LOWG = 131072, NOTE = 262144, BOOST = 524288,
-  ABL = 1 << 20, ROCK = 1 << 21, BWALL = 1 << 22, PEG = 1 << 23, GLASS = 1 << 24, SOIL = 1 << 25; // ABL: flags swap to AF[i] while NEED[i] is held
+  ABL = 1 << 20, ROCK = 1 << 21, BWALL = 1 << 22, PEG = 1 << 23, GLASS = 1 << 24, SOIL = 1 << 25, // ABL: flags swap to AF[i] while NEED[i] is held
+  // ENT: a solid ENTITY in the game, not a tile (gates, pegs, conduits, key locks, switch blocks, crates, blocks...):
+  //   Blink never crosses one while it is solid, and a seed does not take root on one.
+  // LASER: a laser grid column (Blink never crosses it, cloaked or not; no gecko cling, no grapple hook).
+  // LKC: a lock prop's cell; a seed that touches it is turned away ("nope") and dies.
+  ENT = 1 << 26, LASER = 1 << 27, LKC = 1 << 28;
+// what Blink can never cross while it is solid (src/abilities.js blink, src/locks.js blinkBlocked): solid
+// entities other than glass, and the standing cells of hard rock and bomb walls (USED tiles there)
+const NOBLINK = ENT | ROCK | BWALL;
 const SWING_LEN = 40, SWING_G = 0.32, BAL_DUR = 240; // hook-ring swing, balloon ride (src/abilities.js, src/blocks.js)
 // the 14 lucky-style blocks of src/blocks.js: all solid 16x16
 const BLOCKS = new Set(['clockblock', 'slotblock', 'quakeblock', 'frostblock', 'magnetblock', 'heartblock', 'bridgeblock', 'balloonblock', 'bombblock', 'seerblock', 'pinatablock', 'domino', 'liftblock', 'discoblock']);
@@ -173,13 +181,14 @@ function prepare(def, broken, armed) {
       if (P[item] && PICK && !(STRICT && hc.c === 'h')) L.pickups.push({ R, x: hc.x, y: hc.y, item, bump: hc.c !== '$' });
     });
     for (const fn of R.post) fn(); // tiles written by locks (rock, walls, currents) replace the map's
-    // gates open while an opener of theirs (same id, same room) has its ability in hand
+    // gates open while an opener of theirs (same id, same room) has its ability in hand; shut, a gate is a
+    // solid entity (no blink across it, no seed on it); open, it is the map's own cell again
     for (const g of R.gates) {
       let need = 0; for (const o of R.openers) if (o.id === g.id) need |= P[o.need];
       if (!need) warnOnce('gate:' + R.name + g.id, `gate '${g.id}' in room ${R.name} has no opener: it stays shut`);
       L.needs |= need;
       if (g.lift) { if (need) for (let q = 0; q < g.w; q++) addAct(R, g.x + q, g.y - 1, { lift: g.h, need }); continue; }
-      for (let j = 0; j < g.h && g.y - j >= 0; j++) { const c = (g.y - j) * w + g.x; R.AF[c] = R.F[c]; R.F[c] |= SOL | (need ? ABL : 0); R.NEED[c] = need; }
+      for (let j = 0; j < g.h && g.y - j >= 0; j++) { const c = (g.y - j) * w + g.x; R.AF[c] = R.F[c]; R.F[c] |= SOL | ENT | LKC | (need ? ABL : 0); R.NEED[c] = need; }
     }
     // blocks that change the room once bumped: bridges, ladders, bombs (chains), balloon rides
     const mine = L.trigs.filter((t) => t.R === R);
@@ -312,15 +321,15 @@ function addSpec(L, R, x, y, spec) {
       const c = []; for (let xx = x0; xx <= x1; xx++) c.push([xx, ly]);
       platCells(R, c, true, WAIT.ride); return;
     }
-    case 'note': R.F[i] |= SOL | NOTE | SPR; R.SV[i] = 8.1; return;
-    case 'crate': case 'tnt': case 'cartstop': R.F[i] |= SOL; return;
-    case 'firebar': case 'spikeball': R.F[i] |= SOL | NOST; return;
-    case 'switch': R.F[i] |= SOL; { const c = Math.max(0, COLS.indexOf(a[0])); for (let dy = -1; dy <= 5; dy++) if (dy) addAct(R, x, y + dy, { sw: 1 << c }); } return;
-    case 'sblock': R.F[i] |= SB; R.SBC[i] = Math.max(0, COLS.indexOf(a[0])) | (a[1] !== 'off' ? 8 : 0); return;
+    case 'note': R.F[i] |= SOL | NOTE | SPR | ENT; R.SV[i] = 8.1; return;
+    case 'crate': case 'tnt': case 'cartstop': R.F[i] |= SOL | ENT; return;
+    case 'firebar': case 'spikeball': R.F[i] |= SOL | NOST | ENT; return;
+    case 'switch': R.F[i] |= SOL | ENT; { const c = Math.max(0, COLS.indexOf(a[0])); for (let dy = -1; dy <= 5; dy++) if (dy) addAct(R, x, y + dy, { sw: 1 << c }); } return;
+    case 'sblock': R.F[i] |= SB | ENT; R.SBC[i] = Math.max(0, COLS.indexOf(a[0])) | (a[1] !== 'off' ? 8 : 0); return;
     case 'key': { const b = 1 << (L.keys++ & 7); for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 1; dy++) addAct(R, x + dx, y + dy, { key: b }); return; }
     case 'lock': {
       const n = Math.max(1, num(a[0], 2)), id = L.locks++ & 7;
-      for (let j = 0; j < n; j++) { setF(R, x, y + j, LOCK); if (y + j < R.h) R.LID[(y + j) * R.w + x] = id; }
+      for (let j = 0; j < n; j++) { setF(R, x, y + j, LOCK | ENT); if (y + j < R.h) R.LID[(y + j) * R.w + x] = id; }
       for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= n; dy++) addAct(R, x + dx, y + dy, { lock: 1 << id });
       return;
     }
@@ -346,25 +355,25 @@ function addSpec(L, R, x, y, spec) {
     // ---- blocks (src/blocks.js): all solid 16x16; bridge, bomb and balloon change routes once hit
     case 'bridgeblock': case 'bombblock': case 'balloonblock': {
       const d = String(a[0] || 'r').toLowerCase();
-      R.F[i] |= SOL;
+      R.F[i] |= SOL | ENT;
       L.trigs.push({ R, x, y, kind: k, key: 'T' + R.name + ':' + x + ',' + y, dir: d === 'l' || d === 'u' ? d : 'r', len: Math.max(1, Math.round(num(a[1], 6))), ent: k === 'balloonblock', armed: false });
       return;
     }
-    case 'liftblock': R.F[i] |= SOL; addAct(R, x, y - 1, { lift: Math.max(1, Math.round(num(a[0], 4))), need: POUND }); return; // a pound on top rides it up
-    case 'frostblock': warnOnce('frost', "'frostblock' is a plain solid block here (its ice-cube stepping stones are not modelled)"); R.F[i] |= SOL; return;
+    case 'liftblock': R.F[i] |= SOL | ENT; addAct(R, x, y - 1, { lift: Math.max(1, Math.round(num(a[0], 4))), need: POUND }); return; // a pound on top rides it up
+    case 'frostblock': warnOnce('frost', "'frostblock' is a plain solid block here (its ice-cube stepping stones are not modelled)"); R.F[i] |= SOL | ENT; return;
     case 'clockblock': case 'slotblock': case 'quakeblock': case 'magnetblock': case 'heartblock': case 'seerblock': case 'pinatablock': case 'domino': case 'discoblock':
-      R.F[i] |= SOL; return;
+      R.F[i] |= SOL | ENT; return;
     // ---- ability locks (src/locks.js): solid or a hazard until the ability is in hand
     case 'bigrock': case 'bombwall': case 'glasswall': { // tall ones rise from the spawn tile
       const big = k === 'bigrock', wT = Math.max(1, num(big ? a[0] : a[1], big ? 3 : 1)), hT = Math.max(1, num(big ? a[1] : a[0], 3));
-      const fl = SOL | (big ? ROCK : k === 'bombwall' ? BWALL : GLASS);
+      const fl = SOL | LKC | (big ? ROCK : k === 'bombwall' ? BWALL : GLASS);
       R.post.push(() => { for (let j = 0; j < hT && y - j >= 0; j++) for (let q = 0; q < wT && x + q < R.w; q++) R.F[(y - j) * R.w + x + q] = fl; });
       return;
     }
-    case 'peg': R.F[i] |= SOL | PEG; return;
-    case 'lasergrid': { // beams hurt unless cloaked
+    case 'peg': R.F[i] |= SOL | PEG | ENT | LKC; return;
+    case 'lasergrid': { // beams hurt unless cloaked; cloaked or not, blink never crosses it and a seed dies on it
       const hT = Math.max(2, num(a[0], 3)); L.needs |= P.cloak;
-      R.post.push(() => { for (let j = 0; j < hT && y - j >= 0; j++) { const c = (y - j) * R.w + x; R.AF[c] = R.F[c]; R.F[c] |= SOL | NOST | ABL; R.NEED[c] = P.cloak; } });
+      R.post.push(() => { for (let j = 0; j < hT && y - j >= 0; j++) { const c = (y - j) * R.w + x; R.AF[c] = R.F[c] | LASER | LKC; R.F[c] |= SOL | NOST | ABL | LASER | LKC; R.NEED[c] = P.cloak; } });
       return;
     }
     case 'current': { // a fast stream: no swimming in it, surfing rides it
@@ -374,7 +383,7 @@ function addSpec(L, R, x, y, spec) {
     }
     case 'soil': R.soils.push({ x, y }); return;
     case 'hookring': { const e = { type: 'ring', R, id: L.ents.length, rx: px + 8, ry: py + 11, wait: 0 }; L.ents.push(e); R.rings.push(e); return; }
-    case 'conduit': R.F[i] |= SOL; R.openers.push({ id: a[0] || 'a', need: OPENERS[k] }); return;
+    case 'conduit': R.F[i] |= SOL | ENT | LKC; R.openers.push({ id: a[0] || 'a', need: OPENERS[k] }); return;
     case 'pinwheel': case 'plate': case 'birdslot': case 'cornerswitch': R.openers.push({ id: a[0] || 'a', need: OPENERS[k] }); return;
     case 'gate': { // gate:id:h:u|d|lift:w
       const mode = a[2] === 'd' || a[2] === 'lift' ? a[2] : 'u', hT = Math.max(1, num(a[1], 3));
@@ -495,7 +504,7 @@ function sim(R, s) {
     if (hitW) {
       if (dashT > 0 && (cf(R, wallTx, r0) & CRK || cf(R, wallTx, r1) & CRK)) dashT = 0; // a dash ends on the cracked wall it breaks
       vx = 0;
-      if ((PWM & P.gecko) && !wallDone && vy > 0 && hitW === d && !(cf(R, wallTx, r1) & SPK)) {
+      if ((PWM & P.gecko) && !wallDone && vy > 0 && hitW === d && !(cf(R, wallTx, r1) & SPK) && !((cf(R, wallTx, r0) | cf(R, wallTx, r1)) & LASER)) { // a laser grid zaps, it is no wall
         wallDone = true; emit(hitW > 0 ? WALLR : WALLL, Math.floor((x + W / 2) / TS), Math.floor((y + H - 0.01) / TS), R);
       }
     }
@@ -564,15 +573,23 @@ function branchAir(R, x, y, vx, vy, used, acts, depth, atApex) {
   if ((a & P.grapple) && atApex) for (const fc of [-1, 1]) for (const up of [false, true]) { if (up && fc < 0) continue; grapple(R, x, y, vx, vy, fc, up, false, used | P.grapple, acts, nd); }
   else if ((a & P.grapple) && R.rings.length) for (const fc of [-1, 1]) { const rg = ringFor(R, x, y, fc); if (rg) emitEnt(rg); }
 }
-// blink: farthest free spot up to 64 px ahead, crossing walls at most 2 tiles thick (glass any thickness)
+// blink (src/abilities.js): the farthest free spot 8-64 px ahead. Tile walls on the way may be at most 2
+// tiles thick; glass any thickness. Never across a solid entity (a shut gate, a peg, a conduit, a key lock,
+// a block, a crate...), a standing cell of hard rock or a bomb wall, or a laser grid (even cloaked).
 function blinkTo(R, x, y, dir) {
   const W = PW, H = PH, r0 = Math.floor(y / TS), r1 = Math.floor((y + H - 0.01) / TS);
-  for (let d = 64; d >= 4; d -= 2) {
+  for (let d = 64; d >= 8; d -= 2) {
     const nx = x + dir * d;
     if (nx < 0 || nx > R.w * TS - W || boxSolid(R, nx, y, W, H)) continue;
+    // the swept box (where Jamie is, where he lands and everything between) holds nothing blink can't cross
+    const a0 = Math.floor(Math.min(x, nx) / TS), a1 = Math.floor((Math.max(x, nx) + W - 0.01) / TS);
     const c0 = Math.floor((dir > 0 ? x + W : nx + W) / TS), c1 = Math.floor((dir > 0 ? nx : x) / TS);
     let ok = true;
-    for (let ty = r0; ty <= r1 && ok; ty++) { let run = 0; for (let tx = c0; tx <= c1; tx++) { const f = cf(R, tx, ty); if ((f & SOL) && !(f & GLASS)) { if (++run > 2) { ok = false; break; } } else run = 0; } }
+    for (let ty = r0; ty <= r1 && ok; ty++) {
+      for (let tx = a0; tx <= a1; tx++) { const f = cf(R, tx, ty); if ((f & LASER) || ((f & SOL) && (f & NOBLINK))) { ok = false; break; } }
+      let run = 0;
+      for (let tx = c0; tx <= c1 && ok; tx++) { const f = cf(R, tx, ty); if ((f & SOL) && !(f & GLASS)) { if (++run > 2) ok = false; } else run = 0; }
+    }
     if (ok) return nx;
   }
   return null;
@@ -589,6 +606,7 @@ function grapple(R, x, y, vx, vy, face, up, ground, used, acts, depth) {
     for (let i = 0; i < 6; i++) {
       len += 2; hx = ox + hdx * len; hy = oy + hdy * len;
       const fl = cf(R, Math.floor(hx / TS), Math.floor(hy / TS));
+      if ((fl & LASER) && (fl & SOL)) return; // the hook flies through a laser grid, but reeling in through it zaps Jamie
       if ((fl & (SOL | ONE)) && !(fl & SPK)) { hooked = true; break; }
       if (len >= 124 || hy < -8) return;
     }
@@ -688,11 +706,44 @@ function expandStand(R, x, y) {
   if (PWM & P.blink) for (const dd of [-1, 1]) { const nx = blinkTo(R, x * TS + 3, py, dd); if (nx !== null) sim(R, { x: nx, y: py, vx: dd * 1.6, vy: 0, dir: dd, hold: 0, jh: false, acts: AIRM, depth: 1 }); }
   if (PWM & P.grapple) for (const fc of [-1, 1]) for (const up of [false, true]) grapple(R, x * TS + 3, py, 0, 0, fc, up, true, P.grapple, AIRM, 1);
   if ((PWM & P.seed) && !TINY) {
-    for (let k = 0; k <= 4; k++) { const f = cf(R, x, y - k); if (f & ~VINE) break; seedJump(R, x, y - k); } // a beanstalk at the feet
-    for (const so of R.soils) if (so.y === y && Math.abs(so.x - x) <= 3) for (let k = 0; k < 10 && !solid(R, so.x, so.y - k); k++) emit(VIN, so.x, so.y - k, R); // soil: a 10-tile stalk
+    // a beanstalk at the feet: the seed takes root only on a solid TILE or a one-way floor (on an entity,
+    // a platform, spikes, liquid or a lock it fizzles) in an empty cell
+    if (plantable(ff) && !(hf & (SOL | ONE | LIQ | SPR | FAN))) for (let k = 0; k <= 4; k++) { const f = cf(R, x, y - k); if (f & ~VINE) break; seedJump(R, x, y - k); }
+    // soil: a 10-tile stalk where a thrown seed lands on the patch (walls, gates and locks on the way stop it)
+    for (const so of R.soils) if (Math.abs(so.x - x) <= 6 && so.y - y >= -3 && so.y - y <= 6 && seedToSoil(R, x, py, so)) for (let k = 0; k < 10 && !solid(R, so.x, so.y - k); k++) emit(VIN, so.x, so.y - k, R);
   }
 }
+const plantable = (ff) => ((ff & SOL) !== 0 && !(ff & (ENT | GLASS | ROCK | BWALL | LASER | SPK))) || ((ff & ONE) !== 0 && !(ff & (SOL | SAND)));
 function seedJump(R, x, y) { for (const d of [-1, 0, 1]) for (const hold of [999, 8]) sim(R, { x: x * TS + 3, y: (y + 1) * TS - PH, vx: d * 1.5, vy: -K.JUMP * 0.85, dir: d, hold, jh: true, acts: hold > 100 ? AIRM : 0 }); emit(VIN, x, y, R); }
+// the Seed Pouch's seed (src/abilities.js Seed): a 5x5 shot from Jamie's hand, dropped (DOWN) or lobbed from a
+// stand or a run, falling at 0.3; walls stop it, a lock it touches turns it away. True when one of those
+// throws from the tile at (x, top py) lands on soil patch `so` (the game's soilAt: same row, centres < 17 px)
+function seedToSoil(R, x, py, so) {
+  const sxc = so.x * TS + 8;
+  for (const off of [0, 3, 6]) for (const f of [-1, 1]) for (const [vx0, vy0] of [[0.5, 0], [1.9, -3.4], [2.84, -3.4]]) {
+    if ((sxc - (x * TS + off + PW / 2)) * f < -24) continue;
+    let sx = x * TS + off + PW / 2 + f * 6 - 2.5, sy = py + 8 - 2.5, vx = f * vx0, vy = vy0;
+    for (let t = 0; t < 150; t++) {
+      vy = Math.min(vy + 0.3, 6);
+      if (vx) {
+        sx += vx;
+        const tx = Math.floor((vx > 0 ? sx + 4.99 : sx) / TS);
+        for (let ty = Math.floor(sy / TS); ty <= Math.floor((sy + 4.99) / TS); ty++) if (solid(R, tx, ty)) { sx = vx > 0 ? tx * TS - 5 : (tx + 1) * TS; vx = 0; break; }
+      }
+      const pb = sy + 5; sy += vy;
+      let land = -1;
+      const l = Math.floor(sx / TS), r = Math.floor((sx + 4.99) / TS);
+      if (vy >= 0) { const ty = Math.floor((sy + 4.99) / TS); for (let tx = l; tx <= r; tx++) { const fl = cf(R, tx, ty); if ((fl & SOL) || ((fl & (ONE | PLAT)) && pb <= ty * TS + 0.5)) { sy = ty * TS - 5; land = ty - 1; break; } } }
+      else { const ty = Math.floor(sy / TS); for (let tx = l; tx <= r; tx++) if (solid(R, tx, ty)) { sy = (ty + 1) * TS; vy = 0; break; } }
+      // a lock within 2 px says nope; liquid or the bottom of the room ends it
+      let gone = false;
+      for (let ty = Math.floor((sy - 2) / TS); ty <= Math.floor((sy + 6.99) / TS) && !gone; ty++) for (let tx = Math.floor((sx - 2) / TS); tx <= Math.floor((sx + 6.99) / TS); tx++) if (cf(R, tx, ty) & LKC) { gone = true; break; }
+      if (gone || (cf(R, Math.floor((sx + 2.5) / TS), Math.floor((sy + 2.5) / TS)) & LIQ) || sy > R.h * TS) break;
+      if (land >= 0) { if (land === so.y && Math.abs(sx + 2.5 - sxc) < 17) return true; break; }
+    }
+  }
+  return false;
+}
 function expandVine(R, x, y) {
   const here = cf(R, x, y), mv = VINE | SWIM;
   const climbable = (tx, ty) => { const f = cf(R, tx, ty); return (f & mv) !== 0 && !(f & SOL) && (!TINY || (f & SWIM)); };
@@ -710,7 +761,7 @@ function expandVine(R, x, y) {
 }
 function expandWall(R, x, y, side) {
   // slide down the wall; jump off it (back to the same wall to climb)
-  if (!(cf(R, x, y + 1) & (SOL | ONE | PLAT))) { if (solid(R, x + side, y + 1) && !(cf(R, x + side, y + 1) & SPK)) emit(side > 0 ? WALLR : WALLL, x, y + 1, R); }
+  if (!(cf(R, x, y + 1) & (SOL | ONE | PLAT))) { if (solid(R, x + side, y + 1) && !(cf(R, x + side, y + 1) & (SPK | LASER))) emit(side > 0 ? WALLR : WALLL, x, y + 1, R); }
   else if (standable(R, x, y)) emit(STAND, x, y, R);
   const px = side > 0 ? (x + side) * TS - PW : (x + 1) * TS, py = (y + 1) * TS - PH;
   if (boxSolid(R, px, py, PW, PH)) return;
@@ -944,7 +995,18 @@ function report(li, def, L, carry, quiet) {
   let count = 0;
   for (const s of STATES) for (let n = 0; n < s.seen.length; n++) if (s.seen[n]) { const c = Math.floor(n / NK); if (c < L.cells && !union[c]) { union[c] = 1; count++; } }
   const at = (R, x, y) => x >= 0 && y >= 0 && x < R.w && y < R.h && union[R.base + y * R.w + x] === 1;
-  const near = (R, m) => { for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) if (at(R, m.x + dx, m.y + dy)) return true; return false; };
+  // a mark counts as reached from a reached cell next to it, one row above it, or up to two rows below it;
+  // from two rows below only when the hop up is not through a solid tile (a gem on a ledge is not taken
+  // from under the ledge: that let a seed's stalk under a closed gallery's floor "reach" the gem inside)
+  const hard = (R, x, y) => x < 0 || y < 0 || x >= R.w || y >= R.h || (R.F[y * R.w + x] & SOL) !== 0;
+  const near = (R, m) => {
+    for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!at(R, m.x + dx, m.y + dy)) continue;
+      if (dy === 2 && (hard(R, m.x + dx, m.y + 1) || (dx && hard(R, m.x + dx, m.y)))) continue;
+      return true;
+    }
+    return false;
+  };
   const marks = [], out = [];
   let ok = true;
   for (const R of L.list) {

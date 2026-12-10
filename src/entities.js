@@ -36,8 +36,9 @@
 
   // ======================= COLLECTIBLES =======================
   const COIN_SPIN = [0, 4, 1, 5, 2, 6, 3, 7];
+  const ZAP = ['#ffffff', undefined, '#5a7aff']; // thunder-kill flicker (Enemy.drawFrame)
   class Coin extends Ent {
-    constructor(level, x, y, opts = {}) { super(level, x + 2, y + 1, 12, 14); this.kind = 'coin'; this.phase = opts.phase ?? ((x / 16 + y / 16) % 4); this.vy = opts.vy || 0; this.vx = opts.vx || 0; this.loose = !!opts.loose; this.life = opts.life || 0; }
+    constructor(level, x, y, opts = {}) { super(level, x + 2, y + 1, 12, 14); this.kind = 'coin'; this.pickup = true; this.phase = opts.phase ?? ((x / 16 + y / 16) % 4); this.vy = opts.vy || 0; this.vx = opts.vx || 0; this.loose = !!opts.loose; this.life = opts.life || 0; }
     update() {
       this.t++;
       const p = this.p;
@@ -78,7 +79,7 @@
   class Item extends Ent {
     constructor(level, kind, x, y, opts = {}) {
       super(level, x - 7, y - 14, 14, 14);
-      this.kind = 'item'; this.item = kind;
+      this.kind = 'item'; this.item = kind; this.pickup = true;
       this.emerge = opts.emerge ? 16 : 0;
       this.baseY = this.y;
       if (opts.emerge) { this.y += 2; }
@@ -115,6 +116,11 @@
       // fresh out of the block: a springy pop; at rest: a soft halo so power-ups read on any backdrop
       if (this.popT > 0) { const k = this.popT / 10, s = Math.sin(k * Math.PI * 2) * 0.22 * k; this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1, sx: 1 - s, sy: 1 + s }); return; }
       this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1, glow: '#ffe8a0', glowR: 11 + ((this.t >> 4) & 1), glowA: 0.6 });
+    }
+    // dark rooms (Level.drawPickupsLit): the icon alone, over the darkness
+    drawLit(ctx, cx, cy) {
+      if (this.emerge > 0 || this.popT > 0 || (!this.mover && this.t % 50 < 4)) return;
+      this.spr(ctx, ICON[this.item], cx, cy, { oy: (this.mover ? 0 : Math.round(Math.sin(this.t * 0.1) * 1.5)) + 1 });
     }
   }
   J.Item = Item;
@@ -797,16 +803,9 @@
       this.dieDir = away;
       this.vy = fling ? -4.8 : -4.2; this.vx = fling ? away * 2.2 : kind === 'yoyo' ? away * 0.9 : 0;
       J.audio.play(kind === 'star' || kind === 'shell' ? 'kick' : 'kick');
-      // [abilities pass] a multi-kill (bolt, bomb, hammer) pops several scores in the same instant:
-      // stack each new one above any fresh pop it would overlap instead of printing "200,00"
-      let popY = this.y;
-      for (let k = 0; k < 4; k++) {
-        let clash = false;
-        for (const q of L.particles.list) if (q.type === 'text' && q.t < 8 && Math.abs(q.x - this.cx) < 24 && Math.abs(q.y - popY) < 9) { clash = true; break; }
-        if (!clash) break;
-        popY -= 10;
-      }
-      L.popScore(this.cx, popY, kind === 'stomp' ? 0 : this.score * 2);
+      // a multi-kill (bolt, bomb, hammer) pops several scores at once: Level.popWord stacks them.
+      // A thunder kill's pop starts clear of the bolt's strike flare (drawn where the bolt met the foe)
+      L.popScore(this.cx, kind === 'thunder' ? this.y - 16 : this.y, kind === 'stomp' ? 0 : this.score * 2);
       L.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 2, r1: 14, life: 10, color: '#ffffff' });
       if (kind === 'fire') { L.particles.burst(this.cx, this.cy, 6, { type: 'ember', speed: 2, speedMin: 0.6, life: 36, size: 2, g: -0.01, drag: 0.94 }); if (!this.poofColor) this.poofColor = ['#5a4a58', '#3a2c3c', '#ffb040']; }
       else if (kind !== 'stomp') J.fx.hitSpark(L, this.cx, this.cy, '#ffe27a', fling ? 1 : 0.6);
@@ -830,7 +829,8 @@
         const kx = poof ? 1 + dt * 0.07 : 1, ky = poof ? Math.max(0.4, 1 - dt * 0.09) : 1;
         const ax = flip ? d.w - d.ax : d.ax;
         const X = Math.round(this.cx - cx + (ax - d.w / 2) * kx), Y = Math.round((poof ? this.y + this.h - d.h * ky / 2 : this.cy) - cy + (d.ay - d.h / 2) * ky);
-        const white = poof ? (this.dieKind === 'fire' && dt > 2 ? '#ffb040' : '#ffffff') : dt < 4 ? '#ffffff' : undefined;
+        // a thunder kill is zapped: white, itself, electric blue, in 2-frame beats for its first tumbles
+        const white = poof ? (this.dieKind === 'fire' && dt > 2 ? '#ffb040' : '#ffffff') : dt < 4 ? '#ffffff' : this.dieKind === 'thunder' && dt < 16 ? ZAP[(dt >> 1) % 3] : undefined;
         A.draw(ctx, name, X, Y, { flip, sil: white, sx: kx, sy: ky, rot: poof ? 0 : 90 * ((dt / 4 | 0) % 4) * (this.dieDir || 1) });
         return;
       }
@@ -863,7 +863,7 @@
     constructor(l, x, y, o) { super(l, x, y, { kind: 'tot', w: 14, h: 14, frames: fr('e_tot1', 'e_tot2'), flat: has('e_tot_flat') ? 'e_tot_flat' : null, speed: 0.35, animRate: 12, edgeTurn: !!o.edge }); }
     hit(kind, src) { const r = super.hit(kind, src); if (kind === 'stomp') { const p = this.p; p.vy = J.input.held.jump ? -8.8 : -6.6; J.audio.play('spring'); } return r; }
   }
-  class Acorn extends Walker { constructor(l, x, y, o) { super(l, x, y, { kind: 'acorn', w: 14, h: 16, frames: fr('e_acorn1', 'e_acorn2'), flat: has('e_acorn_flat') ? 'e_acorn_flat' : null, speed: 0.55, shieldFront: true, edgeTurn: !!o.edge, score: 200 }); } }
+  class Acorn extends Walker { constructor(l, x, y, o) { super(l, x, y, { kind: 'acorn', w: 14, h: 16, frames: fr('e_acorn1', 'e_acorn2', 'e_acorn3', 'e_acorn4'), flat: has('e_acorn_flat') ? 'e_acorn_flat' : null, speed: 0.55, animRate: 8, shieldFront: true, edgeTurn: !!o.edge, score: 200 }); } }
   class Guard extends Walker {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'guard', w: 14, h: 24, frames: fr('e_guard1', 'e_guard2'), flat: has('e_guard_flat') ? 'e_guard_flat' : null, speed: 0.5, hp: 2, edgeTurn: true, score: 300, animRate: 12 }); void o; }
     onHurt() { this.speed = 0.9; this.animRate = 7; if (has('e_guard_bare1')) this.frames = fr('e_guard_bare1', 'e_guard_bare2', 'e_guard_bare3', 'e_guard_bare4'); this.level.particles.add({ type: 'sprite', sprite: 'acc_hardhat', x: this.cx, y: this.y, vy: -3, vx: -this.dir, g: 0.25, life: 40, fade: true }); }
@@ -890,7 +890,7 @@
     frameName() { if (!this.onGround && has('e_scarab_fly1')) return Math.floor(this.t / 3) % 2 ? 'e_scarab_fly1' : 'e_scarab_fly2'; return super.frameName(); }
   }
   class Imp extends Walker {
-    constructor(l, x, y, o) { super(l, x, y, { kind: 'imp', w: 12, h: 14, frames: fr('e_imp1', 'e_imp2'), speed: 0.6, fireproof: true, edgeTurn: true, score: 300, light: 26 }); this.shootT = 90 + ((x / 16) % 60); void o; }
+    constructor(l, x, y, o) { super(l, x, y, { kind: 'imp', w: 12, h: 14, frames: fr('e_imp1', 'e_imp2', 'e_imp3', 'e_imp4'), speed: 0.6, animRate: 6, fireproof: true, edgeTurn: true, score: 300, light: 26 }); this.shootT = 90 + ((x / 16) % 60); void o; }
     think() {
       const p = this.p, L = this.level;
       this.shootT--;
@@ -946,7 +946,7 @@
     drawFrame(ctx, cx, cy, n, o) { o = o || {}; super.drawFrame(ctx, cx, cy, n, o); }
   }
   class Cactus extends Walker {
-    constructor(l, x, y, o) { super(l, x, y, { kind: 'cactus', w: 12, h: 18, frames: fr('e_cactus1', 'e_cactus2'), speed: 0.35, spiky: true, stompable: false, edgeTurn: true, score: 300, animRate: 12 }); this.shootT = 120 + ((x / 16) % 40); void o; }
+    constructor(l, x, y, o) { super(l, x, y, { kind: 'cactus', w: 12, h: 18, frames: fr('e_cactus1', 'e_cactus2', 'e_cactus3', 'e_cactus4'), speed: 0.35, spiky: true, stompable: false, edgeTurn: true, score: 300, animRate: 12 }); this.shootT = 120 + ((x / 16) % 40); void o; }
     think() {
       const L = this.level;
       this.shootT--;
@@ -1057,7 +1057,7 @@
     }
   }
   class Spider extends Enemy {
-    constructor(l, x, y, o) { super(l, x, y, { kind: 'spider', w: 12, h: 10, frames: fr('e_spider1', 'e_spider2'), animRate: 6, gravity: false, score: 200 }); this.top = y; this.y = y + 2; this.base = this.y; this.mode = 0; this.drop = (+o.args[0] || 6) * TS; }
+    constructor(l, x, y, o) { super(l, x, y, { kind: 'spider', w: 12, h: 10, frames: fr('e_spider1', 'e_spider2', 'e_spider3', 'e_spider4'), animRate: 6, gravity: false, score: 200 }); this.top = y; this.y = y + 2; this.base = this.y; this.mode = 0; this.drop = (+o.args[0] || 6) * TS; }
     think() {
       const p = this.p;
       if (this.mode === 0) { this.y = this.base + Math.sin(this.t * 0.06) * 2; if (Math.abs(p.cx - this.cx) < 44 && p.y > this.y) this.mode = 1; }

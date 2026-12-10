@@ -364,7 +364,7 @@
     m.str(190, 16, 'b b'); m.hidden(191, 16, '1up');
     m.set(198, F, 'E');
 
-    const main = m.room({ indoor: true, bgwall: 'windows' });
+    const main = m.room({ indoor: true });
     // reach.js simulates the switch bridges (playtest replay: tools/replays/L28_gallery.txt)
 
     // ---- UPPER WING: the SOLAR ARRAY (key A) - blue bridges; the second switch drops the first
@@ -381,7 +381,7 @@
     u.fill(70, 13, 74, 13, '-'); u.e(72, 9, 'saw');
     row(u, 62, 15, 4); u.e(77, 16, 'bolto');
     u.e(88, 16, 'key'); u.e(85, 16, 'tele:A');
-    const upper = u.room({ indoor: true, bgwall: 'windows' });
+    const upper = u.room({ indoor: true });
     // the blue bridges are simulated (playtest replay: tools/replays/L28_bridges.txt)
 
     // ---- LOWER WING: the DARK DECK (key B) - the Thunder Rod: try it, need it, then its lock ----
@@ -414,7 +414,7 @@
     v.fill(23, 13, 25, 13, '#'); v.fill(29, 11, 34, 11, '#'); v.set(32, 10, '3');
     // no loose coins in here: the p-switch would turn them into blocks across the run
     v.door(37, 15, { to: 'main', door: 0 });                     // way out, past the wall
-    const vault = v.room({ indoor: true, bgwall: 'windows' });
+    const vault = v.room({ indoor: true });
     vault.reachHints = [[8, 15, 18, 15]];      // through the brick wall while the p-switch runs (replay: tools/replays/L28_vault.txt)
 
     J.addLevel(28, {
