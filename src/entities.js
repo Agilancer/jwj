@@ -109,6 +109,8 @@
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, J.view.w, Math.round(this.baseY + 16 - cy)); ctx.clip();
         this.spr(ctx, ICON[this.item], cx, cy, { oy: 1 }); ctx.restore(); return;
       }
+      // [abilities pass] both ability slots full and Jamie close: the slot-choice chips (abilities.js)
+      if (J.hudSlots && J.hudSlots.pickHint) J.hudSlots.pickHint(ctx, this, cx, cy);
       if (!this.mover && this.t % 50 < 4) { this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1, sil: '#ffffff' }); return; }
       // fresh out of the block: a springy pop; at rest: a soft halo so power-ups read on any backdrop
       if (this.popT > 0) { const k = this.popT / 10, s = Math.sin(k * Math.PI * 2) * 0.22 * k; this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1, sx: 1 - s, sy: 1 + s }); return; }
@@ -795,7 +797,16 @@
       this.dieDir = away;
       this.vy = fling ? -4.8 : -4.2; this.vx = fling ? away * 2.2 : kind === 'yoyo' ? away * 0.9 : 0;
       J.audio.play(kind === 'star' || kind === 'shell' ? 'kick' : 'kick');
-      L.popScore(this.cx, this.y, kind === 'stomp' ? 0 : this.score * 2);
+      // [abilities pass] a multi-kill (bolt, bomb, hammer) pops several scores in the same instant:
+      // stack each new one above any fresh pop it would overlap instead of printing "200,00"
+      let popY = this.y;
+      for (let k = 0; k < 4; k++) {
+        let clash = false;
+        for (const q of L.particles.list) if (q.type === 'text' && q.t < 8 && Math.abs(q.x - this.cx) < 24 && Math.abs(q.y - popY) < 9) { clash = true; break; }
+        if (!clash) break;
+        popY -= 10;
+      }
+      L.popScore(this.cx, popY, kind === 'stomp' ? 0 : this.score * 2);
       L.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 2, r1: 14, life: 10, color: '#ffffff' });
       if (kind === 'fire') { L.particles.burst(this.cx, this.cy, 6, { type: 'ember', speed: 2, speedMin: 0.6, life: 36, size: 2, g: -0.01, drag: 0.94 }); if (!this.poofColor) this.poofColor = ['#5a4a58', '#3a2c3c', '#ffb040']; }
       else if (kind !== 'stomp') J.fx.hitSpark(L, this.cx, this.cy, '#ffe27a', fling ? 1 : 0.6);

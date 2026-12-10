@@ -50,11 +50,12 @@
     // gems
     for (let i = 0; i < 3; i++) A.draw(ctx, L.gems[i] ? 'gem_s' : 'gem_empty', 72 + i * 10, 12, {});
     // the two ability slots (boxes tagged with their buttons; see J.hudSlots in abilities.js)
-    const px = J.hudSlots ? J.hudSlots.draw(ctx, L, 108, 2) + 6 : 108;
-    // passive and timed power-ups follow, in smaller frames
+    // (y 5: the boxes sit clear of the screen top, centred on the hearts / lives block at the left)
+    const px = J.hudSlots ? J.hudSlots.draw(ctx, L, 108, 5) + 6 : 108;
+    // passive and timed power-ups follow, in smaller frames (centred on the same line)
     if (p.lantern || p.invincible > 0 || p.mega > 0 || p.magnet > 0 || p.shield || L.slowmo > 0) {
       let x = px + 1;
-      const icon = (k, frac) => { panel(ctx, x - 1, 3, 18, 18, 'rgba(28,16,44,0.6)', '#8a7aa8'); A.draw(ctx, J.POWER_ICON[k], x + 8, 20, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 20, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 21, Math.round(12 * frac), 1); } x += 20; };
+      const icon = (k, frac) => { panel(ctx, x - 1, 6, 18, 18, 'rgba(28,16,44,0.6)', '#8a7aa8'); A.draw(ctx, J.POWER_ICON[k], x + 8, 23, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 23, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 24, Math.round(12 * frac), 1); } x += 20; };
       if (!J.hudSlots && p.power) icon(p.power);
       if (p.lantern) icon('lantern');
       if (p.shield) icon('shield');
