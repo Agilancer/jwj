@@ -87,7 +87,9 @@
       const L = this.level;
       L.boss = this; L.bossMode = true;
       if (!this.cardAt && !this.retry) L.bossCard = { name: this.name, sub: this.sub, t: 0 };
-      if (!this.fx) { this.fx = new BossFx(L, this); L.add(this.fx); }
+      // (bfx, not fx: Phantasmo and Velscour use fx for a position of their own; a number there
+      // used to crash every hit and defeat with 'fx.flash is not a function')
+      if (!this.bfx) { this.bfx = new BossFx(L, this); L.add(this.bfx); }
       J.audio.playSong('boss');
       this.setMode('intro');
     }
@@ -96,7 +98,7 @@
       const L = this.level;
       if (this.retry) return;
       L.bossCard = { name: this.name, sub: this.sub, t: 8 };
-      if (this.fx) this.fx.flash('#ffffff', 0.35);
+      if (this.bfx) this.bfx.flash('#ffffff', 0.35);
     }
     // generic per-frame flow; subclasses implement act() and contact()
     update() {
@@ -170,7 +172,7 @@
       L.particles.add({ type: 'ring', x, y, r0: 4, r1: 34, life: 16, color: '#ffffff' });
       L.particles.add({ type: 'ring', x, y, r0: 2, r1: 20, life: 12, color: this.hurtColor || '#d6a8ff' });
       for (let i = 0; i < 5; i++) L.particles.add({ type: 'sprite', sprite: 'boss_star2', x: x + J.rr(-6, 6), y: y - 2, vx: J.rr(-2.2, 2.2), vy: J.rr(-3.5, -1.5), g: 0.18, life: 26, fade: true });
-      if (this.fx) this.fx.flash('#ffffff', 0.2);
+      if (this.bfx) this.bfx.flash('#ffffff', 0.2);
       if (this.hp <= 0) this.defeat(); else this.onHit(kind);
     }
     onHit() {}
@@ -199,7 +201,7 @@
     phaseBeat(msg, color = '#ff4a5a', x = this.cx, y = this.cy) {
       const L = this.level;
       J.audio.play('roar'); L.shake(6, 40); L.hitstop(6);
-      if (this.fx) this.fx.flash(color, 0.45);
+      if (this.bfx) this.bfx.flash(color, 0.45);
       for (let i = 0; i < 3; i++) L.particles.add({ type: 'ring', x, y, r0: 4 + i * 8, r1: 70 + i * 34, life: 22 + i * 8, color: i ? color : '#ffffff' });
       L.particles.burst(x, y, 24, { color: ['#ffffff', color, '#ffe27a'], speed: 4, life: 30, size: 2, fade: true, drag: 0.92 });
       if (msg) L.flashMessage(msg);
@@ -209,7 +211,7 @@
       this.setMode('dead'); this.dying = true; this.cinematic = true;
       J.audio.stopSong(); J.audio.play('bosshit'); L.hitstop(30); L.shake(6, 40);
       L.popScore(this.cx, this.y, 10000, '#ffe27a');
-      if (this.fx) this.fx.flash('#ffffff', 0.7);
+      if (this.bfx) this.bfx.flash('#ffffff', 0.7);
       // the win counts from this hit: a death during the defeat scene respawns Jamie at the goal
       // (not into the fight again), and nothing the boss left behind hurts him any more
       const c = L.checkpoint, room = this.room || L.room;
@@ -248,7 +250,7 @@
       const gap = mt < 60 ? 10 : mt < 100 ? 6 : 4;
       if (mt > 20 && mt < 130 && mt % gap === 0) this.blast(this.x + Math.random() * this.w, this.y + Math.random() * this.h, mt > 100);
       this.deathAlpha = mt > 100 && mt % 4 < 2 ? 0.5 : 1;
-      if (mt === 128 && this.fx) this.fx.flash('#ffffff', 0.8);
+      if (mt === 128 && this.bfx) this.bfx.flash('#ffffff', 0.8);
       if (mt === 130) this.finishDeath();
     }
     // the end of every defeat: the final big burst (flash, slow motion, shockwave, a spray of
@@ -256,7 +258,7 @@
     finishDeath() {
       const L = this.level, cx = this.cx, cy = this.cy;
       J.audio.play('secret'); J.audio.play('boom');
-      if (this.fx) this.fx.flash('#ffffff', 0.9);
+      if (this.bfx) this.bfx.flash('#ffffff', 0.9);
       J.fx.slowmo(L, 48); L.hitstop(6); L.cam.addTrauma(0.6);
       J.fx.explosion(L, cx, cy, 1.4, { colors: ['#ffffff', '#ffe27a', '#ff9a3c', this.hurtColor || '#ff7a1e'], quiet: true });
       J.fx.shockwave(L, cx, cy, 120, '#ffffff', '#ffe27a');
@@ -843,7 +845,7 @@
       const gap = mt < 90 ? 9 : mt < 120 ? 6 : 4;
       if (mt > 60 && mt < 140 && mt % gap === 0) this.blast(this.x + 6 + Math.random() * (this.w - 12), this.y + 4 + Math.random() * (this.h - 8), mt > 118, ['#ffffff', '#ffe27a', '#c597f8', '#9763e0']);
       this.deathAlpha = mt > 120 && mt % 4 < 2 ? 0.4 : 1;
-      if (mt === 138 && this.fx) this.fx.flash('#ffffff', 0.85);
+      if (mt === 138 && this.bfx) this.bfx.flash('#ffffff', 0.85);
       if (mt === 140) {
         for (let i = 0; i < 10; i++) L.particles.add({ type: 'debris', x: this.cx + J.rr(-24, 24), y: this.cy + J.rr(-12, 12), vx: J.rr(-4, 4), vy: J.rr(-6, -2), g: 0.25, life: 60, color: J.pick(['#9763e0', '#6a3cba', '#c597f8']), color2: '#27174f' });
         L.shake(8, 30);
@@ -1160,7 +1162,7 @@
         if (mt % 10 === 0) { J.audio.play('crumble'); L.shake(2, 8); }
       }
       this.deathJit = mt > 72 && mt < 172 ? Math.round(J.rr(-1, 1)) : 0;
-      if (mt === 170 && this.fx) this.fx.flash('#fff0c0', 0.8);
+      if (mt === 170 && this.bfx) this.bfx.flash('#fff0c0', 0.8);
       if (mt === 172) this.finishDeath();
       this.pickFrame();
     }
