@@ -1,5 +1,5 @@
-# Level 17 main (no reachHint: reach.js sees the ghost gate as open; demonstration of the forced boomerang
-# use): the boomerang flies through the green ghost gate and rings the bell inside the mausoleum.
+# Level 17 main, reachHint [117,13,121,13] (the forced boomerang use): the boomerang flies through the
+# green ghost gate and rings the bell inside the mausoleum; the gate fades and Jamie walks through.
 # run: node tools/drive.js "level=17&x=115&y=13&power=boomerang" .scratch/r17d @tools/replays/L17_gate_boomerang.txt
 # expect ["main",126..131,13,...]
 eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))

@@ -109,7 +109,7 @@
         [75, 12, 76, 6], // Seed Pouch beanstalk on the stump, up through the loft floor
         [86, 13, 98, 13], [101, 13, 108, 8], [114, 9, 131, 13], // develop chains
         [143, 12, 160, 12], [161, 12, 180, 13], [161, 12, 164, 4], // twist; the cellar ledge
-        [192, 13, 229, 11], // mill run
+        [192, 13, 229, 11], [192, 13, 204, 3], // mill run
         [233, 11, 244, 11], [233, 11, 241, 5], // the last ditch; the moon ledge
       ],
     });
@@ -223,6 +223,7 @@
       reachHints: [
         [35, 13, 44, 13], // the blue ghost bridge
         [61, 13, 70, 7], // the ghost stair
+        [117, 13, 121, 13], // the boomerang rings the green bell through the ghost gate of the mausoleum
         [141, 13, 142, 5], // Grapple Hook straight up onto the first rail
         [143, 13, 161, 13], [143, 13, 180, 13], // Surf Board: gem 2 under the sunken roof; the far bank
         [205, 13, 223, 13], // the bell gauntlet
@@ -313,7 +314,8 @@
     //    it: a respawn rebuilds every lock and key, so each bell sits past the lock before it.
     m.set(197, 13, 'k');
     m.str(199, 10, 'b'); m.lucky(200, 10, 'cloak'); m.str(201, 10, 'b');
-    m.fill(204, 3, 211, 9, '#'); m.fill(204, 10, 211, 10, 'v'); m.fill(204, 14, 211, 14, '^');
+    // (two tiles high, so no carried-in jetpack or cloud floats over the floor spikes)
+    m.fill(204, 3, 211, 10, '#'); m.fill(204, 11, 211, 11, 'v'); m.fill(204, 14, 211, 14, '^');
     // -- key C, the mirror home (it lands on the stair landing, at lock C), and the jewel closet
     //    behind a laser grid that only a cloaked Jamie walks through: gem 3 at the back
     m.e(220, 13, 'key');
