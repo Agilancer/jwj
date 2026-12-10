@@ -13,6 +13,7 @@
   const SFX_ALT = { boom: 'cannon', bubble: 'pop', charge: 'magnet', clank: 'bump', growl: 'roar', laser: 'fire', splash: 'thud', swish: 'dash', thunder: 'giant', warp: 'secret', whoosh: 'dash', zap: 'fire' };
   const sfx = (n) => { const T = J.audio.SFX; J.audio.play(SFX_ALT[n] && !(T && T[n]) ? SFX_ALT[n] : n); };
   const mk = J.makeCanvas;
+  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   let G = null;
 
   // =====================================================================================
@@ -323,19 +324,88 @@
     4(vw, vh) {
       const rnd = J.rng(44);
       const sky = grad(vw, vh, [[0, '#05040f'], [0.5, '#0c0a26'], [1, '#1a1040']]);
-      const neb = mk(640, vh), nx = neb.ctx;
-      const blob = (cx, cy, r, col) => { nx.fillStyle = col; for (let i = 0; i < 26; i++) { const a = rnd() * TAU, d = rnd() * r; nx.globalAlpha = 0.08 + rnd() * 0.06; J.pxDisc(nx, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.6, r * (0.25 + rnd() * 0.3)); } nx.globalAlpha = 1; };
-      blob(140, vh * 0.3, 60, '#7a3ac8'); blob(200, vh * 0.42, 40, '#c84a9a'); blob(470, vh * 0.7, 70, '#2a8ac8'); blob(520, vh * 0.55, 36, '#4ad8c8');
-      // ringed planet
-      const px = 380, py = Math.round(vh * 0.25);
-      nx.fillStyle = '#c87a4a'; J.pxDisc(nx, px, py, 20); nx.fillStyle = '#e8a868'; J.pxDisc(nx, px - 3, py - 3, 15); nx.fillStyle = '#a85a3a'; for (let i = -2; i < 3; i++) nx.fillRect(px - 18, py + i * 7 + 3, 36, 2);
-      nx.fillStyle = '#7a3a2a'; for (let y = -20; y <= 20; y++) { const hw = Math.floor(Math.sqrt(400 - y * y)); if (hw > 12) nx.fillRect(px + hw - 6, py + y, 6, 1); }
-      nx.fillStyle = '#ffe6a0'; for (let i = -34; i <= 34; i++) { const y = Math.round(py + i * 0.22); if (Math.abs(i) > 19 || i * 0.22 > -1) nx.fillRect(px + i, y + (Math.abs(i) > 19 ? 0 : 2), 1, 1); }
+      // Pixel buffers, so everything here is hard-edged and ordered-dithered (no soft alpha blobs).
+      const buf = (w, h) => { const c = mk(w, h), img = c.ctx.createImageData(w, h); return { c, img, d: img.data, w, h }; };
+      const done = (b) => { b.c.ctx.putImageData(b.img, 0, 0); return b.c; };
+      const rgb = {}, col = (h) => rgb[h] || (rgb[h] = J.hex(h));
+      const put = (b, x, y, h) => { x = ((x % b.w) + b.w) % b.w; if (y < 0 || y >= b.h) return; const c = col(h), i = (y * b.w + x) * 4; b.d[i] = c[0]; b.d[i + 1] = c[1]; b.d[i + 2] = c[2]; b.d[i + 3] = 255; };
+      const bay = (x, y) => (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+      const step = (v, n, x, y) => clamp(Math.floor(v * n + bay(x, y)), 0, n); // v 0..1 -> 0..n, dithered between steps
+      // ---- nebula: two clouds of wrapped value noise (tiles every 640 px), stepped into tones, cut by dark dust lanes
+      const NW = 640, neb = buf(NW, vh);
+      const vn = (x, y, cell, sd) => {
+        const per = NW / cell, fx = x / cell, fy = y / cell, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+        const h = (i, j) => J.hash(((i % per) + per) % per, j + 999, sd), sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+        const u = h(x0, y0) + (h(x0 + 1, y0) - h(x0, y0)) * sx, v = h(x0, y0 + 1) + (h(x0 + 1, y0 + 1) - h(x0, y0 + 1)) * sx;
+        return u + (v - u) * sy;
+      };
+      const fbm = (x, y, sd) => vn(x, y, 80, sd) * 0.5 + vn(x, y, 40, sd + 1) * 0.25 + vn(x, y, 20, sd + 2) * 0.15 + vn(x, y, 10, sd + 3) * 0.1;
+      const CLOUDS = [ // centre x, centre y (0..1), radii, seed, tones faint -> bright
+        [170, 0.34, 150, 0.3, 5, ['#140c30', '#22113f', '#3a1a5c', '#5c2276', '#8a2e86', '#c45a9a']],
+        [480, 0.7, 140, 0.26, 9, ['#0a1430', '#0e2446', '#123a62', '#1a5a7c', '#2e8494', '#6abcb4']],
+      ];
+      for (let y = 0; y < vh; y++) for (let x = 0; x < NW; x++) {
+        for (const [ccx, ccy, rx, ry, sd, tones] of CLOUDS) {
+          let dx = Math.abs(x - ccx); if (dx > NW / 2) dx = NW - dx;
+          const e = 1 - Math.hypot(dx / rx, (y / vh - ccy) / ry); if (e <= -0.3) continue;
+          const lane = fbm(x * 1.6, y * 1.6, sd + 40);
+          let v = fbm(x, y, sd) * (0.55 + e * 0.9) - (lane > 0.6 ? (lane - 0.6) * 1.6 : 0) - 0.3;
+          if (v <= 0) continue;
+          const k = step(Math.min(1, v * 1.7), tones.length, x, y);
+          if (k > 0) put(neb, x, y, tones[k - 1]);
+        }
+      }
+      for (let i = 0; i < 10; i++) { // a few bright stars caught in the gas, with a cross glint
+        const x = (rnd() * NW) | 0, y = (rnd() * vh) | 0;
+        put(neb, x, y, '#ffffff'); if (i % 3 === 0) { put(neb, x - 1, y, '#9aa0d8'); put(neb, x + 1, y, '#9aa0d8'); put(neb, x, y - 1, '#9aa0d8'); put(neb, x, y + 1, '#9aa0d8'); }
+      }
+      // ---- ringed planet: lit from the upper left, banded, with a dithered terminator and a ring in front and behind
+      const px = 380, py = Math.round(vh * 0.25), pr = 20, PT = ['#140a16', '#2e1422', '#5a2a2c', '#8a4a34', '#b87444', '#e0a868', '#f6d8a0'];
+      const LX = -0.62, LY = -0.5, LZ = 0.6;
+      const ringAt = (x, y) => { const u = x - px, v = (y - py - u * 0.16) / 0.26, rr = Math.hypot(u, v); return rr > 27 && rr < 37 && !(rr > 31 && rr < 32.5) ? [rr, v] : null; };
+      for (let y = py - 30; y <= py + 30; y++) for (let x = px - 40; x <= px + 40; x++) {
+        const dx = x - px, dy = y - py, dd = Math.hypot(dx, dy), ring = ringAt(x, y), inP = dd <= pr;
+        if (ring && (!inP || ring[1] > 0)) { // ring: the front half crosses the planet; the planet's shadow falls on the back half
+          const shadow = ring[1] < 0 && dx > pr - 3 && dx < pr + 9;
+          const rc = ring[0] < 29 ? '#a87a54' : ring[0] > 35 ? '#8a6248' : bay(x, y) < 0.5 ? '#e8c890' : '#d4aa78';
+          put(neb, x, y, shadow ? '#3a2228' : dx > 22 && bay(x, y) < 0.5 ? '#8a6248' : rc); continue;
+        }
+        if (!inP) continue;
+        const nx = dx / pr, ny = dy / pr, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+        const l = nx * LX + ny * LY + nz * LZ, band = Math.sin((ny + nx * 0.12) * 11) * 0.12 + (Math.abs(ny - 0.18) < 0.07 ? -0.12 : 0);
+        let k = step(clamp(l * 0.95 + 0.12 + band, 0, 1), PT.length - 1, x, y);
+        if (dd > pr - 1.3 && l > 0.25) k = PT.length - 1; // rim light on the sunward limb
+        put(neb, x, y, PT[k]);
+      }
+      const nebC = done(neb);
+      // ---- stars
       const st = [];
       for (let k = 0; k < 3; k++) { const c = mk(256, vh), x = c.ctx; for (let i = 0; i < 46 - k * 12; i++) { x.fillStyle = ['#5a5a9a', '#a8b0e8', '#ffffff'][k]; const s = k === 2 && rnd() > 0.6 ? 2 : 1; x.fillRect((rnd() * 256) | 0, (rnd() * vh) | 0, s, 1); } st.push(c); }
-      const belt = mk(512, vh), bx = belt.ctx;
-      for (let i = 0; i < 16; i++) { const cx = rnd() * 512, cy = rnd() * vh, r = 3 + rnd() * 7; bx.fillStyle = '#1c1838'; J.pxDisc(bx, cx, cy, r); bx.fillStyle = '#2a2450'; J.pxDisc(bx, cx - r * 0.25, cy - r * 0.25, r * 0.6); }
-      return { sky, layers: [{ c: neb, sp: 0.04, y: 0 }, { c: st[0], sp: 0.1, y: 0 }, { c: st[1], sp: 0.22, y: 0 }, { c: belt, sp: 0.35, y: 0 }, { c: st[2], sp: 0.6, y: 0 }], fg: [] };
+      // ---- asteroid belts: lumpy rocks lit from the upper left (rim light, shadow side, craters). Kept dim and
+      // cool so they read as scenery, never as the brown outlined rocks that fly at you.
+      const rock = (b, cx, cy, r, sd, P) => { // P = [outline, shadow, body, lit, rim]
+        const a1 = J.hash(sd, 1, 3) * 6.3, a2 = J.hash(sd, 2, 3) * 6.3, cr = [];
+        for (let i = 0; i < 2 + ((r / 4) | 0); i++) cr.push([(J.hash(sd, i, 5) - 0.5) * 1.1, (J.hash(sd, i, 6) - 0.5) * 1.1, 0.16 + J.hash(sd, i, 7) * 0.16]);
+        const ext = Math.ceil(r * 1.3);
+        for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
+          const th = Math.atan2(y, x), R = r * (1 + 0.16 * Math.sin(3 * th + a1) + 0.09 * Math.sin(5 * th + a2)), d = Math.hypot(x, y);
+          if (d > R) continue;
+          const nx = x / R, ny = y / R, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), l = nx * LX + ny * LY + nz * LZ;
+          let c = P[1 + step(clamp(l * 1.1 + 0.1, 0, 0.999), 2, cx + x, cy + y)];
+          for (const [u, v, s] of cr) { // craters: the bowl's sunward wall in shadow, its far lip catching the light
+            const qx = (nx - u) / s, qy = (ny - v) / s, q = Math.hypot(qx, qy);
+            if (q < 1 && l > -0.1) { const k = -(qx + qy) * 0.7; if (q > 0.45 && k > 0.3) c = P[1]; else if (q > 0.55 && k < -0.3) c = P[3]; }
+          }
+          if (d > R - 1.2) c = l > 0.2 ? P[4] : P[0];
+          put(b, cx + x, cy + y, c);
+        }
+      };
+      const far = buf(512, vh), mid = buf(512, vh);
+      const PF = ['#0e0c1e', '#16142c', '#1e1c3a', '#2a2850', '#46457a'], PM = ['#100e22', '#1c1a36', '#2a2650', '#3c3868', '#7470aa'];
+      for (let i = 0; i < 22; i++) rock(far, (rnd() * 512) | 0, (rnd() * vh) | 0, 2 + rnd() * 3, 100 + i, PF);
+      rock(far, 300, Math.round(vh * 0.62), 13, 140, PF);
+      for (let i = 0; i < 9; i++) rock(mid, (i * 57 + rnd() * 30) | 0, (vh * (0.08 + rnd() * 0.84)) | 0, 4 + rnd() * 5, 200 + i, PM);
+      return { sky, layers: [{ c: nebC, sp: 0.04, y: 0 }, { c: st[0], sp: 0.1, y: 0 }, { c: done(far), sp: 0.16, y: 0 }, { c: st[1], sp: 0.22, y: 0 }, { c: done(mid), sp: 0.35, y: 0 }, { c: st[2], sp: 0.6, y: 0 }], fg: [] };
     },
     5(vw, vh) {
       const rnd = J.rng(55);

@@ -371,7 +371,7 @@
   // Rows: storey floors at 77 (ground), 65, 53, 41, 29, 21; the belfry is rows 3-20.
   // ============================================================
   (() => {
-    const m = new R(30, 80, { indoor: true, bgwall: 'windows', ambient: 'dust' });
+    const m = new R(30, 80, { indoor: true, bg: 'clockshaft', ambient: 'dust' });
     m.fill(0, 0, 29, 2, '#'); m.ground(0, 29, 77); m.fill(0, 3, 0, 76, '#'); m.fill(29, 3, 29, 76, '#');
     m.fill(1, 65, 23, 65, '#'); // floor A: the way up is at the right (x 24-28)
     m.fill(5, 53, 28, 53, '#'); // floor B: the way up is the stair closet at the left

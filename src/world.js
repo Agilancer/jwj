@@ -796,13 +796,23 @@
   // palettes: [deep, body, light, foam]
   const LIQ = {
     water: ['#1e5ab0', '#2e7ad0', '#5ab0f0', '#c8f0ff'], sea: ['#1a4a9a', '#2a74c8', '#52a8ec', '#d0f4ff'],
-    lava: ['#8a1408', '#d0380e', '#ff7a1e', '#ffd860'], swamp: ['#1e3a22', '#2e5a2e', '#4a8a3a', '#a0d070'], acid: ['#2a6a12', '#4aa01e', '#8ad83a', '#e0ff8a'],
+    // swamp = bog: olive-brown and matte (never the green of a grassy bank)
+    lava: ['#8a1408', '#d0380e', '#ff7a1e', '#ffd860'], swamp: ['#1c180c', '#3a3216', '#5a4e22', '#7e7034'], acid: ['#2a6a12', '#4aa01e', '#8ad83a', '#e0ff8a'],
     choco: ['#3a1c10', '#5e3018', '#8a5028', '#f0dcb0'], poison: ['#2e1048', '#5a1e8a', '#9a4ad8', '#e8b0ff'], ink: ['#08060e', '#16102a', '#3a2a6a', '#8a6ae0'],
     soda: ['#a02a6a', '#d04a90', '#ff8ac0', '#ffe0f0'], mercury: ['#3a3a58', '#6a6a8e', '#a8a8c8', '#f0f0ff'], plasma: ['#0a2a6a', '#1a5ac0', '#30d0f0', '#d0ffff'],
     coolant: ['#0a4a5a', '#128a8a', '#28c0b8', '#c0fff0'], nebula: ['#3a0a5a', '#7a1ea0', '#c040d0', '#ffb0f0'], mirror: ['#2a1a6a', '#5a44c0', '#9a8af0', '#f4ecff'],
   };
   const LIQ_GLOW = { lava: '#ff5a10', acid: '#6ad020', poison: '#8a30d0', plasma: '#30d0f0', nebula: '#c040d0', coolant: '#28c0b8' };
+  const THICK = new Set(['lava', 'choco', 'ink', 'swamp']); // syrupy: slow swell, bubbles on the skin, no glints
   J.LIQ = LIQ;
+  // instant-kill liquids carry a danger edge: [lip, abyss] = the deep colour pushed toward near-black
+  const liqEdgeCache = {};
+  function liqEdge(name) {
+    let e = liqEdgeCache[name];
+    if (e) return e;
+    const c = J.hex(LIQ[name][0]), to = (k) => '#' + [6, 3, 12].map((v, i) => Math.round(c[i] + (v - c[i]) * k).toString(16).padStart(2, '0')).join('');
+    return (liqEdgeCache[name] = [to(0.6), to(0.82)]);
+  }
   // which liquid a room holds: the room's own, else the theme's wish, else the theme's default
   J.liquidOf = (room) => {
     const th = J.tiles.THEMES[room.theme] || {};
@@ -824,8 +834,12 @@
     return c;
   }
   J.drawLiquid = (ctx, room, x0, y0, x1, y1, cx, cy, t) => {
-    const name = J.liquidOf(room), pal = LIQ[name], thick = name === 'lava' || name === 'choco' || name === 'ink';
+    const name = J.liquidOf(room), pal = LIQ[name], thick = THICK.has(name);
     const sp = thick ? 0.5 : 1; // syrupy liquids roll slower
+    // Liquids that kill (all but swim rooms; lava and acid always) get a danger edge: a dark lip over the
+    // crest, whitecaps churning on it, and (all but glowing lava) a drop into near-black under the
+    // surface, so they read as a deep fall rather than a floor.
+    const lethal = !(room.def.swim && name !== 'lava' && name !== 'acid'), edge = lethal ? liqEdge(name) : null, deep = lethal && name !== 'lava';
     let surfY = null, sx0 = 1e9, sx1 = -1e9;
     for (let ty = y0; ty <= y1; ty++) {
       const Y = ty * TS - cy;
@@ -835,6 +849,17 @@
         let rx = tx; // merge the run of like tiles into wide fills
         while (rx < x1 && room.tileAt(rx + 1, ty) === tt) rx++;
         const X = tx * TS - cx, W = (rx - tx + 1) * TS;
+        if (tt === T.LIQUID && deep) { // the deep colour dithers out into the abyss in the row under the surface
+          const under = room.tileAt(tx, ty - 1) === T.LIQUIDTOP;
+          ctx.fillStyle = edge[1]; ctx.fillRect(X, Y, W, TS);
+          if (under) {
+            ctx.fillStyle = pal[0]; ctx.fillRect(X, Y, W, 3);
+            for (let px = (tx * TS) & 1; px < W; px += 2) ctx.fillRect(X + px, Y + 3, 1, 1);
+            for (let px = (tx * TS + 1) & 3; px < W; px += 4) ctx.fillRect(X + px, Y + 5, 1, 1);
+            for (let k = tx; k <= rx; k++) if ((k * 7 + ty * 13) % 5 < 2) ctx.fillRect((k - tx) * TS + X + ((t * 0.3 * sp + k * 5) % 13 | 0), Y + 1, 3, 1); // slow current
+          }
+          tx = rx; continue;
+        }
         if (tt === T.LIQUID) {
           ctx.fillStyle = pal[0]; ctx.fillRect(X, Y, W, TS);
           const under = room.tileAt(tx, ty - 1) === T.LIQUIDTOP;
@@ -849,21 +874,31 @@
         }
         if (surfY === null || Y < surfY) surfY = Y;
         if (X < sx0) sx0 = X; if (X + W > sx1) sx1 = X + W;
+        const dk = deep ? 10 : 13; // lethal liquids darken sooner under the crest
         ctx.fillStyle = pal[1]; ctx.fillRect(X, Y + 4, W, 12);
-        ctx.fillStyle = pal[0]; ctx.fillRect(X, Y + 13, W, 3);
-        for (let px = (tx * TS) & 1; px < W; px += 2) ctx.fillRect(X + px, Y + 12, 1, 1);
+        ctx.fillStyle = pal[0]; ctx.fillRect(X, Y + dk, W, 16 - dk);
+        for (let px = (tx * TS) & 1; px < W; px += 2) ctx.fillRect(X + px, Y + dk - 1, 1, 1);
         // rolling crest: light band with a foam cap, drawn as runs of equal height
-        const wx0 = tx * TS;
+        const wx0 = tx * TS, wave = (wx) => Math.round(Math.sin(wx * 0.35 + t * 0.08 * sp) * 1.5 + Math.sin(wx * 0.13 - t * 0.05 * sp) * 1);
         let runS = 0, runH = 0;
         for (let px = 0; px <= W; px++) {
-          const wx = wx0 + px;
-          const h = px === W ? 99 : Math.round(Math.sin(wx * 0.35 + t * 0.08 * sp) * 1.5 + Math.sin(wx * 0.13 - t * 0.05 * sp) * 1);
+          const h = px === W ? 99 : wave(wx0 + px);
           if (px === 0) { runH = h; continue; }
           if (h !== runH) {
-            ctx.fillStyle = pal[2]; ctx.fillRect(X + runS, Y + 3 + runH, px - runS, 2);
+            ctx.fillStyle = pal[2]; ctx.fillRect(X + runS, Y + 3 + runH, px - runS, Math.max(2, 1 - runH)); // reaches the body even on the highest swell
             ctx.fillStyle = pal[3]; ctx.fillRect(X + runS, Y + 2 + runH, px - runS, 1);
+            if (lethal) { ctx.fillStyle = edge[0]; ctx.fillRect(X + runS, Y + 1 + runH, px - runS, 1); }
             runS = px; runH = h;
           }
+        }
+        if (lethal && !thick) for (let k = tx; k <= rx; k++) { // whitecaps churning along the crest
+          const u = (t * 0.35 + J.hash(k, ty, 5) * 64) % 24;
+          if (u >= 16) continue;
+          const wx = k * TS + (u | 0), h = wave(wx + 1), sx = wx - cx;
+          ctx.fillStyle = pal[3]; ctx.fillRect(sx, Y + 1 + h, 3, 1);
+          if (u < 3 || u > 13) continue; // a fleck as it forms and fades; a spray cap in between
+          ctx.fillRect(sx + 1, Y + h, 1, 1);
+          ctx.fillStyle = edge[0]; ctx.fillRect(sx, Y + h, 1, 1); ctx.fillRect(sx + 2, Y + h, 1, 1); ctx.fillRect(sx + 1, Y + h - 1, 1, 1);
         }
         // surface highlights: glints sliding along the swell, and a second soft band beneath
         for (let k = tx; k <= rx; k++) {
@@ -1127,6 +1162,8 @@
     wrapped.honoursHudA = true;
     ui.drawHUD = wrapped;
   }
+  const PIT = '#06030c';
+  let pitPats = null; // the three dither steps of a pit's edge (CanvasPatterns, made once)
   class Level {
     constructor(index, opts = {}) {
       this.index = index;
@@ -1458,30 +1495,33 @@
       }
     }
     // ----- drawing -----
-    // bottomless pits read as deadly: a dark band fades in over the last tiles of every open column
+    // Bottomless pits read as deadly: just under the lip of the lower bank (below its grass/cap), each open
+    // column steps through a 6 px ordered dither into solid black. Drawn in world space, so the dither stays
+    // put and nothing floats above the ground when the camera rides high; it starts no higher than the last
+    // 4 rows of the authored map.
     drawPitShade(ctx, room, cx, cy) {
       if (!room.pits) {
         room.pits = [];
-        const y = room.h - 1;
-        for (let x = 0; x < room.w; x++) {
-          if (room.tiles[y * room.w + x] !== T.EMPTY) continue;
+        const y = room.h - 1, W = room.w, solid = (x, r) => SOLID.has(room.tiles[r * W + x]);
+        for (let x = 0; x < W; x++) {
+          if (room.tiles[y * W + x] !== T.EMPTY) continue;
           const last = room.pits[room.pits.length - 1];
-          if (last && last[1] === x - 1) last[1] = x; else room.pits.push([x, x]);
+          if (last && last[1] === x - 1) last[1] = x; else room.pits.push([x, x, 0]);
         }
+        const lip = (x) => { if (x < 0 || x >= W || !solid(x, y)) return -1; let r = y; while (r > 0 && solid(x, r - 1)) r--; return r * TS; };
+        for (const p of room.pits) { const a = Math.max(lip(p[0] - 1), lip(p[1] + 1)); p[2] = Math.max(a < 0 ? room.pxH - 32 : a, (room.baseH || room.h) * TS - 64); }
       }
-      const by = Math.min(room.pxH - cy, J.view.h); // the camera may stop a row short of the floor: fade to the visible edge
-      if (!room.pits.length || by < 0 || by - 64 > J.view.h) return;
-      for (const [x0, x1] of room.pits) {
-        const X = x0 * TS - cx, W = (x1 - x0 + 1) * TS;
-        if (X + W < 0 || X > J.view.w) continue;
-        ctx.fillStyle = '#06030c';
-        // an 8-step fade to near-black (pixel-art friendly)
-        for (let k = 0; k < 8; k++) {
-          const top = by - 64 + k * 8;
-          ctx.globalAlpha = 0.08 + k * 0.105; ctx.fillRect(X, top, W, 8);
-        }
-        ctx.globalAlpha = 1;
+      if (!room.pits.length) return;
+      const vw = J.view.w, vh = J.view.h, bot = Math.max(room.pxH, cy + vh) + 1;
+      if (!pitPats) pitPats = [4, 8, 12].map((n) => { const c = J.makeCanvas(4, 4); c.ctx.fillStyle = PIT; for (let i = 0; i < 16; i++) if (B4[i] < n) c.ctx.fillRect(i & 3, i >> 2, 1, 1); return ctx.createPattern(c, 'repeat'); });
+      ctx.save(); ctx.translate(-cx, -cy);
+      for (const [x0, x1, top] of room.pits) {
+        const X = x0 * TS, W = (x1 - x0 + 1) * TS;
+        if (X + W < cx || X > cx + vw || top > cy + vh) continue;
+        for (let k = 0; k < 3; k++) { ctx.fillStyle = pitPats[k]; ctx.fillRect(X, top + 4 + k * 2, W, 2); }
+        ctx.fillStyle = PIT; ctx.fillRect(X, top + 10, W, bot - top - 10);
       }
+      ctx.restore();
     }
     draw(ctx) {
       const room = this.room, cam = this.cam;
