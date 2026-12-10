@@ -1,0 +1,26 @@
+# L24 playtest (no hint behind it): the first cart. Drop into the cart, hop the ditch where the coin
+# arc starts (the eval waits for the cart to reach it), ram the juggler, crash into the buffer stop
+# and get flung over it. Then the second cart line: hop both pits and crash at its stop.
+# run: node tools/drive.js "level=24&x=9&y=10" .scratch/L24_midway @tools/replays/L24_midway.txt
+# expect: "hop 16..", then x 35..39 / y 13 past the stop, then "hop 104..", "hop 114..",
+# and last x 127..133 / y 13, "normal", 3 hearts
+wait:500
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const c = J.game.level.entities.find((e) => e.kind === 'minecart' && e.state === 1); if ((c && c.cx / 16 > 16.4) || Date.now() - t0 > 6000) { clearInterval(iv); r('hop ' + (c ? (c.cx / 16).toFixed(1) : 'no cart')); } }, 2); })
+down:KeyZ
+wait:500
+up:KeyZ
+wait:2500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+eval:(() => { const p = J.game.level.player; p.x = 96 * 16 + 3; p.y = 10 * 16 - p.h; p.vx = 0; p.vy = 0; return 'to cart 2'; })()
+wait:500
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const c = J.game.level.entities.find((e) => e.kind === 'minecart' && e.state === 1); if ((c && c.cx / 16 > 104.0) || Date.now() - t0 > 6000) { clearInterval(iv); r('hop ' + (c ? (c.cx / 16).toFixed(1) : 'no cart')); } }, 2); })
+down:KeyZ
+wait:450
+up:KeyZ
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const c = J.game.level.entities.find((e) => e.kind === 'minecart' && e.state === 1); if ((c && c.cx / 16 > 114.6) || Date.now() - t0 > 6000) { clearInterval(iv); r('hop ' + (c ? (c.cx / 16).toFixed(1) : 'no cart')); } }, 2); })
+down:KeyZ
+wait:450
+up:KeyZ
+wait:2500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot

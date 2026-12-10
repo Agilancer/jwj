@@ -1,0 +1,34 @@
+# L25 playtest (no hint behind it): act 1 and the climb. Jump onto the teeterboard over the spike trench,
+# ride it down and off the far end, walk into the human cannonball (barrel:u) and fly up the shaft to land
+# on tier B; then (re-placed by the vent) ride a vent bubble up through the hole to tier C. The two
+# jugglers on the way are taken out first (their pins would knock Jamie off the timing).
+# run: node tools/drive.js "level=25&x=21&y=46" .scratch/L25_climb @tools/replays/L25_climb.txt
+# expect: ["jugglers off",2], then x 40..43 / y 35 on tier B, ["riding",true,28.x], then x 7..10 / y 24 on tier C, "normal", 3 hearts
+wait:600
+eval:(() => { const js = J.game.level.entities.filter((e) => e.kind === 'juggler' && e.y > 30 * 16); js.forEach((j) => { j.dead = true; }); return ['jugglers off', js.length]; })()
+down:ArrowRight
+eval:new Promise((res) => { const t0 = Date.now(); const id = setInterval(() => { const p = J.game.level.player; if (p.cx > 23.4 * 16 || Date.now() - t0 > 3000) { clearInterval(id); res(+(p.cx / 16).toFixed(1)); } }, 4); })
+down:KeyZ
+wait:400
+up:KeyZ
+wait:2600
+up:ArrowRight
+wait:2500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state]; })()
+eval:(() => { const p = J.game.level.player; p.x = 6 * 16 + 8 - p.w / 2; p.y = 36 * 16 - p.h - 1; p.vx = 0; return 'at the vent'; })()
+eval:new Promise((res) => { const t0 = Date.now(); const id = setInterval(() => { const b = J.game.level.entities.find((e) => e.kind === 'bubble' && !e.dead && e.y < 548); if (b || Date.now() - t0 > 5000) { clearInterval(id); res(b ? 'bubble' : 'none'); } }, 4); })
+down:ArrowLeft
+down:KeyZ
+wait:250
+up:ArrowLeft
+wait:500
+up:KeyZ
+eval:new Promise((res) => { const t0 = Date.now(); const id = setInterval(() => { const p = J.game.level.player, on = p.onGround && p.ground && p.ground.kind === 'bubble'; if ((on && p.bottom < 28.2 * 16) || Date.now() - t0 > 4000) { clearInterval(id); res(['riding', on, +(p.bottom / 16).toFixed(1)]); } }, 4); })
+down:KeyZ
+down:ArrowRight
+wait:650
+up:KeyZ
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot

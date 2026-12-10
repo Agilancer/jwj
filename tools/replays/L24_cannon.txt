@@ -1,0 +1,42 @@
+# L24 playtest (no hint behind it; reach.js simulates barrels and boost pads): the human cannonball,
+# the prize tent's fake wall, and the boost-pad jump to gem 3. Walk into the barrel (it fires on its
+# own), land on the far side, walk into the booth's fake front to the hidden door, back out, climb
+# over the booth, then run over the boost pad and jump: gem 3 floats in the jump's path.
+# run: node tools/drive.js "level=24&x=224&y=11" .scratch/L24_cannon @tools/replays/L24_cannon.txt
+# expect: x 239..241 / y 11 after the flight; x 244..246 at the tent door (a door "^" shows);
+# last x 258..266 / y 13 (in the trench), gems [0,0,1], "normal", 3 hearts
+wait:600
+down:ArrowRight
+wait:900
+up:ArrowRight
+wait:1200
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state]; })()
+down:ArrowRight
+wait:1700
+up:ArrowRight
+wait:200
+eval:+(J.game.level.player.cx / 16).toFixed(1)
+shot
+down:ArrowLeft
+wait:1300
+up:ArrowLeft
+wait:200
+down:ArrowRight
+down:KeyZ
+wait:400
+up:KeyZ
+wait:900
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; p.x = 248 * 16 + 3; p.vx = 0; return +(p.cx / 16).toFixed(1); })()
+wait:300
+down:ArrowRight
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const p = J.game.level.player; if (p.cx / 16 > 250.2 || Date.now() - t0 > 3000) { clearInterval(iv); r('jump at ' + (p.cx / 16).toFixed(2)); } }, 2); })
+down:KeyZ
+wait:700
+up:KeyZ
+wait:400
+up:ArrowRight
+wait:900
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, J.game.level.gems, p.state, J.session.hearts]; })()
+shot

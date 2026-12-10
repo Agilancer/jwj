@@ -319,7 +319,7 @@
     m.set(33, 10, '?'); m.lucky(34, 10, 'bomb'); m.set(35, 10, '?');
     m.fill(39, 11, 43, 13, 'b'); m.fill(40, 12, 42, 13, '.'); m.e(41, 13, 'chest:coins');
     m.fill(47, 0, 63, 10, '#');
-    m.lucky(50, 10, 'bomb');
+    m.lucky(45, 10, 'bomb'); // the refill, in the open just before the corridor (an item can't rise out of a block set in a ceiling)
     m.e(55, 13, 'bombwall:3:3');
     m.coins(58, 12, 4);
     m.ground(67, 76, 11);
@@ -345,7 +345,7 @@
     //      walls, each with a TNT crate against it. Land on the TNT (or bomb the wall), back off,
     //      boom. Wind-up troopers march between the walls; a jack-in-the-box guards the way out.
     m.fill(141, 0, 172, 9, '#');
-    m.lucky(143, 9, 'bomb');
+    m.lucky(140, 10, 'bomb');
     for (const x of [147, 156, 165]) { m.fill(x, 10, x, 13, 'b'); m.e(x - 1, 13, 'tnt'); }
     m.e(151, 13, 'trooper'); m.e(160, 13, 'trooper'); m.e(169, 13, 'jackbox:1');
     m.coins(149, 12, 5); m.coins(158, 12, 5);
@@ -394,6 +394,229 @@
     J.addLevel(23, {
       name: 'Toybox Town', short: '23 TOYBOX TOWN', theme: 'toybox', music: 'candy', tagline: 'BLAST IT, PUSH IT, LIGHT IT!', secrets: 4, par: 260,
       rooms: { main, attic, toychest },
+    });
+  })();
+
+  // ============================================================
+  // LEVEL 24 - CARNIVAL COASTER (the VEHICLE level; HAMMER debut)
+  // One idea: ride the coaster - jump into a cart, hop its gaps, let it ram the clowns, and crash it
+  // into the buffer stop on purpose for the fling at the end. Every cart line can also be walked
+  // (gaps of at most 4 tiles), so a lost cart never strands Jamie.
+  // ============================================================
+  (() => {
+    const m = new R(277);
+    m.ground(0, 276);
+    // ---- A. THE MIDWAY (intro): the first cart on a safe line. Its one gap is a shallow ditch: miss
+    //      the hop and the cart crashes into the far side and throws Jamie on (no pit yet). A juggler
+    //      waits on the rails to be rammed. A hidden 1UP sits in the gap of a coin row above the line.
+    m.set(3, 13, '@');
+    m.e(6, 13, 'signpost:ALL_ABOARD!|JUMP_INTO_A_CART_TO_RIDE');
+    m.e(9, 13, 'minecart:r');
+    m.coins(11, 12, 7);
+    m.set(20, 14, '.'); m.set(21, 14, '.');
+    arc(m, 18, 11, 23, 11, 2, 5);
+    m.set(25, 9, 'o'); m.hidden(26, 9, '1up'); m.set(27, 9, 'o');
+    m.e(31, 13, 'juggler:1');
+    m.e(35, 13, 'cartstop');
+    arc(m, 36, 8, 41, 9, 2, 4); // the fling off the buffer stop
+    m.set(39, 10, '?'); m.e(40, 10, 'slotblock'); m.set(41, 10, '?'); // a carnival game: one pull
+    // ---- B. HAMMER DEBUT. The block; the safe first use: a prize booth with a brick door; the
+    //      forced use: two pegs in a 2-tall alley under a thick ceiling, with a refill block right
+    //      before it (nothing in between can hurt Jamie); the hammer's lock: the high striker, two
+    //      pegs barring an alcove in the mesa with gem 1 at the back.
+    m.e(45, 13, 'signpost:MIGHTY_HAMMER!|B_SMASHES_BRICKS_AND_PEGS');
+    m.set(48, 10, '?'); m.lucky(49, 10, 'hammer'); m.set(50, 10, '?');
+    m.fill(54, 11, 59, 11, '#'); m.set(54, 12, 'b'); m.set(54, 13, 'b'); m.fill(59, 12, 59, 13, '#');
+    m.coins(55, 12, 4); m.coins(55, 13, 4);
+    m.lucky(62, 10, 'hammer');
+    m.fill(64, 0, 77, 11, '#');
+    m.coins(65, 13, 4);
+    m.e(70, 13, 'peg'); m.e(71, 13, 'peg'); m.e(72, 13, 'peg'); // three thick, so no blink slips past
+    m.coins(74, 12, 3);
+    m.e(79, 13, 'signpost:TEST_YOUR_STRENGTH!');
+    m.ground(81, 90, 11);
+    m.fill(81, 12, 87, 13, '.');
+    m.e(82, 13, 'peg'); m.e(83, 13, 'peg'); m.e(84, 13, 'peg');
+    m.set(85, 13, 'o'); m.set(86, 13, 'o'); m.set(86, 12, '+');
+    m.set(87, 13, '1');
+    m.e(89, 10, 'gummy:red:edge'); // a low spring on the mesa top: bounce for the coin arc
+    arc(m, 83, 8, 89, 8, 2, 5);
+    m.set(93, 13, 'k');
+    // ---- C. DEVELOP: a real cart line, with lethal gaps to hop and two jugglers to ram, ending at a
+    //      buffer stop; then Big Barnaby's stage. His barbell is the lift to gem 2 on the one-way
+    //      ledge above (land on the bar from behind or above; walk up in front and he slams).
+    m.e(96, 13, 'minecart:r');
+    m.coins(98, 12, 5);
+    m.pit(105, 107); arc(m, 103, 11, 109, 11, 3, 5);
+    m.e(112, 13, 'juggler:1');
+    m.pit(116, 119); arc(m, 114, 11, 121, 11, 3, 6);
+    m.e(123, 13, 'juggler:1');
+    m.e(126, 13, 'cartstop');
+    m.e(131, 13, 'signpost:BIG_BARNABY!|LAND_ON_HIS_BARBELL');
+    m.e(133, 9, 'discoblock'); // party time: everyone on screen (Barnaby too) stops to dance for 5 s
+    m.ground(135, 148, 12);
+    m.e(143, 11, 'barnaby');
+    m.str(141, 6, '-----'); m.set(143, 5, '2'); m.set(141, 5, 'o'); m.set(142, 5, 'o'); m.set(144, 5, 'o'); m.set(145, 5, 'o');
+    m.coinCol(143, 8, 2);
+    m.ground(150, 171, 12);
+    m.set(152, 11, 'k');
+    // ---- D. SET PIECE "THE BIG DIPPER" (after checkpoint 2): a covered coaster (the canopy keeps a
+    //      carried-in jetpack down on the rails). The rails climb a lift hill over a pit, plunge into
+    //      the dip, hop a second pit, jump a 3-tile step, drop again and end at a buffer stop that
+    //      flings Jamie on. Three jugglers ride the rails: the cart rams them.
+    m.fill(158, 0, 227, 2, '#');
+    m.e(162, 11, 'minecart:r');
+    m.coins(164, 11, 6);
+    m.pit(172, 174);
+    m.ground(175, 182, 10);
+    m.ground(183, 190, 13);
+    m.pit(191, 193);
+    m.ground(194, 201, 11);
+    m.ground(202, 207, 8);
+    m.ground(208, 226, 12);
+    arc(m, 170, 10, 176, 8, 3, 5); arc(m, 189, 11, 195, 9, 3, 5); arc(m, 198, 9, 203, 6, 2, 4);
+    m.coins(184, 12, 3); m.coins(203, 7, 4);
+    m.e(180, 9, 'juggler:1'); m.e(187, 12, 'juggler:1'); m.e(213, 11, 'juggler:1');
+    m.e(218, 11, 'cartstop');
+    arc(m, 219, 7, 224, 10, 2, 4); // the fling off the buffer stop
+    // ---- E. CONCLUDE: the human cannonball (a barrel fires Jamie across the chasm), the prize tent
+    //      behind a fake wall (the coin trail runs into it), gem 3 on a floating slab that only a
+    //      boost-pad long jump reaches (a miss lands safely in the trench under a balloon bear), the goal.
+    m.pit(227, 238);
+    m.e(227, 10, 'barrel:r:auto:12');
+    m.coins(229, 10, 9);
+    m.ground(239, 250, 12);
+    m.fill(242, 9, 247, 11, '#'); m.fill(242, 10, 246, 11, 'f'); // the booth's front is a fake wall with the tent door inside
+    m.door(245, 11, { to: 'tent', door: 0, secret: true, hidden: true });
+    m.coins(239, 11, 3);
+    m.e(249, 11, 'boostpad:r');
+    m.fill(257, 9, 260, 9, '#'); m.set(258, 7, '3'); m.set(259, 8, 'o'); // the gem floats where the boost jump flies
+    arc(m, 251, 10, 257, 7, 2, 5);
+    m.e(265, 8, 'ballooner:1');
+    m.ground(268, 276, 12);
+    m.set(272, 11, 'E');
+    const main = m.room({
+      // reach.js simulates the pegs, barrel, boost pad and cart stops, and every cart line can be
+      // walked (so the carts it skips need no hint); it does not simulate Barnaby's barbell lift:
+      reachHints: [
+        [140, 11, 143, 5],   // land on Barnaby's bar from behind: the press to gem 2's ledge  (L24_barnaby)
+      ],
+    });
+
+    // ---- the PRIZE TENT (bonus): a red-coin ring. Run through the ring and grab the eight red coins
+    //      on the striped stands before the timer runs out for a 1UP; a pinata hangs over the top stand.
+    const t = new R(40, 17, { theme: 'carnival', indoor: true, music: 'candy', bgwall: 'all' });
+    t.fill(0, 0, 39, 1, '#'); t.ground(0, 39, 14); t.fill(0, 0, 0, 16, '#'); t.fill(39, 0, 39, 16, '#');
+    t.door(2, 13, { to: 'main', door: 0 });
+    t.e(6, 13, 'redring:1up:14');
+    for (const [x0, y] of [[9, 10], [14, 7], [19, 10], [24, 7], [29, 10], [34, 7]]) t.str(x0, y, '---');
+    for (const [x, y] of [[10, 9], [15, 6], [20, 9], [25, 6], [30, 9], [35, 6], [17, 13], [32, 13]]) t.e(x, y, 'redcoin');
+    t.e(25, 4, 'pinatablock:5:heart');
+    t.coins(9, 13, 6);
+    const tent = t.room();
+
+    J.addLevel(24, {
+      name: 'Carnival Coaster', short: '24 CARNIVAL COASTER', theme: 'carnival', music: 'candy', tagline: 'JUMP IN, HOLD ON, CRASH ON PURPOSE!', secrets: 3, par: 240,
+      rooms: { main, tent },
+    });
+  })();
+
+  // ============================================================
+  // LEVEL 25 - BIG TOP (VERTICAL; the boss level: the world's exam, no debut) -> JESTER JANGLES
+  // One idea: climb the circus tent act by act - every tier of the big top is a ring with one act
+  // built from something this world taught (springs, bubbles, bombs, carts' cousin the cannon,
+  // the strongman), up to the high wire and the ring master's door.
+  // Shape: a 44 x 50 tent climbed in a zig-zag: ring floor (right), tier B (left), tier C (right),
+  // the high wire (left) to the boss door. Each tier floor is 3 tiles thick, so a carried-in jetpack
+  // or blink cannot cut through; the only ways up are the acts' own openings.
+  // ============================================================
+  (() => {
+    const W = 44, H = 50;
+    const m = new R(W, H);
+    m.fill(0, 0, W - 1, 2, '#');                                  // the canvas (under the HUD)
+    m.fill(0, 0, 0, H - 1, '#'); m.fill(W - 1, 0, W - 1, H - 1, '#');
+    m.ground(0, W - 1, 47);                                       // the ring floor: stand on row 46
+    m.fill(1, 36, W - 2, 38, '#');                                // tier B: stand on row 35
+    m.fill(1, 25, W - 2, 27, '#');                                // tier C: stand on row 24
+    m.fill(1, 14, W - 2, 16, '#');                                // tier D (the high wire): stand on row 13
+    // ---- ACT 1, THE RING (intro, rightward): the bomb block and its secret booth (a bomb wall),
+    //      a juggler, the teeterboard (a seesaw over a spike trench, too wide to jump), a hidden
+    //      1UP in a coin gap, and the human cannonball up to tier B.
+    m.set(2, 46, '@');
+    m.e(4, 46, 'signpost:THE_BIG_TOP!|CLIMB_TO_THE_HIGH_WIRE');
+    m.set(7, 43, '?'); m.lucky(8, 43, 'bomb'); m.set(9, 43, '?');
+    m.fill(12, 44, 17, 44, '#'); m.e(12, 46, 'bombwall:2:3'); m.fill(17, 45, 17, 46, '#'); // three thick, so no blink slips in
+    m.e(15, 46, 'chest:1up'); m.set(16, 45, '+'); m.set(16, 46, 'o');
+    m.e(20, 46, 'juggler:2');
+    m.fill(24, 47, 31, 48, '.'); m.fill(24, 49, 31, 49, '^');
+    m.e(27, 46, 'seesaw:8');
+    m.coins(24, 44, 8);
+    m.set(34, 42, 'o'); m.hidden(35, 42, '1up'); m.set(36, 42, 'o');
+    m.e(40, 45, 'barrel:u:auto:11');
+    m.coinCol(40, 38, 5);
+    m.fill(38, 36, 42, 38, '.'); m.str(38, 36, '-----');           // the cannon shaft, capped by a tightrope
+    // ---- ACT 2, TIER B (develop, leftward): the bubble wand block, the strongman in his pen (two
+    //      kerbs keep him off the landing), gem 1 on a tightrope over the pen (a bubble double jump,
+    //      or Barnaby's press), then the bubble vent up through the hole in tier C.
+    m.set(35, 32, '?'); m.lucky(36, 32, 'bubble'); m.set(37, 32, '?');
+    m.set(33, 35, '#'); m.set(17, 35, '#');                        // the pen's kerbs
+    m.e(26, 35, 'barnaby');
+    m.str(23, 30, '----'); m.set(24, 29, '1'); m.set(23, 29, 'o'); m.set(25, 29, 'o');
+    m.e(11, 35, 'juggler:1');
+    m.fill(1, 25, 5, 27, '.');                                    // the hole up to tier C
+    m.e(3, 35, 'bubblespawner:120:12');
+    m.coinCol(3, 27, 4);
+    // ---- ACT 3, TIER C (the set piece "THE FLYING TRAPEZE", after the checkpoint, rightward):
+    //      three trapezes over a 22-tile gap (a fall lands on tier B: the safety net), gem 2 in the
+    //      flight between the first two, then a note block and a tightrope ledge up to the wire. The
+    //      trunk room's door hides in the pillar at the end (the coin trail runs into it).
+    m.set(8, 24, 'k');
+    m.fill(11, 25, 32, 27, '.');
+    m.e(13, 17, 'rope:6:45:0'); m.e(21, 17, 'rope:6:45:180'); m.e(29, 17, 'rope:6:45:0');
+    m.str(16, 20, '--'); m.set(17, 19, '2'); // the catcher's perch between the first two trapezes
+    arc(m, 9, 22, 13, 21, 1, 3); arc(m, 22, 20, 28, 20, 2, 5);
+    m.e(34, 24, 'note');
+    m.str(36, 19, '-----'); m.e(40, 18, 'note');
+    m.coinCol(34, 19, 3);
+    m.fill(41, 17, 42, 24, '#'); m.fill(41, 23, 42, 24, 'f');
+    m.door(42, 24, { to: 'trunk', door: 0, secret: true, hidden: true });
+    m.coins(37, 24, 4);
+    // ---- ACT 4, THE HIGH WIRE (conclusion, leftward): a one-way wire over the tier gap with a
+    //      juggler on it and a balloon bear above; then the hammer block, a heart block and the
+    //      disco block, the checkpoint and the ring master's door. Gem 3 hides behind the curtain
+    //      past the door (the coin trail keeps going into it).
+    m.fill(38, 14, 42, 16, '.'); m.str(38, 14, '-----');
+    m.fill(15, 14, 30, 16, '.'); m.str(15, 14, '-'.repeat(16));
+    m.e(24, 13, 'juggler:1');
+    m.e(20, 8, 'ballooner:1');
+    m.coins(31, 12, 4);
+    m.lucky(12, 10, 'hammer'); m.e(13, 10, 'heartblock'); m.e(14, 10, 'discoblock');
+    m.set(9, 13, 'k');
+    m.door(6, 13, { to: 'arena', door: 0 });
+    m.fill(1, 3, 3, 10, '#'); m.fill(3, 11, 3, 13, 'f');            // the curtain
+    m.set(1, 13, '3'); m.set(2, 13, '+'); m.set(4, 13, 'o'); m.set(5, 13, 'o');
+    const main = m.room({ reachHints: [[25, 35, 24, 29]] });   // bubble double jump or Barnaby's press (L25_gem1)
+
+    // ---- the TRUNK ROOM (bonus): a crate puzzle. Push the prop crate against the wardrobe trunk and
+    //      climb it to the 1UP chest on top; a pinata hangs over the floor.
+    const t = new R(30, 17, { theme: 'bigtop', indoor: true, music: 'candy', bgwall: 'all' });
+    t.fill(0, 0, 29, 1, '#'); t.ground(0, 29, 14); t.fill(0, 0, 0, 16, '#'); t.fill(29, 0, 29, 16, '#');
+    t.door(2, 13, { to: 'main', door: 1 });
+    t.e(8, 13, 'crate');
+    t.fill(18, 9, 27, 13, '#');
+    t.e(24, 8, 'chest:1up'); t.coins(19, 8, 4);
+    t.e(11, 6, 'pinatablock:5:heart');
+    t.coins(4, 10, 3);
+    const trunk = t.room();
+
+    // ---- the ring: Jester Jangles. The arena's '?' block by the door holds a hammer (the hammer
+    //      hurts him while he is dazed); its door leads back to the high wire's door.
+    const arena = J.BOSS_ARENAS.jangles ? J.BOSS_ARENAS.jangles({ item: 'hammer' }) : tempArena('bigtop', 'jangles');
+    Object.assign(arena.doors[0], { to: 'main', door: 0 });
+
+    J.addLevel(25, {
+      name: 'Big Top', short: '25 BIG TOP', theme: 'bigtop', music: 'candy', tagline: 'FACE JESTER JANGLES!', secrets: 4, par: 300, boss: true,
+      rooms: { main, trunk, arena },
     });
   })();
 })();
