@@ -1,0 +1,13 @@
+# Level 20 main (no reachHint; ropes and hanging flats are simulated by reach.js): the set piece, the
+# Grand Drape, rigging only (the masks and the clock bird are removed so the run tests the swings, not
+# the dodging): rope, the rest flat, rope, rope to the far side. Same controller as L20_rope_traps,
+# plus it slides down each rope (DOWN) before letting go at the forward end of the swing.
+# run: node tools/drive.js "level=20&x=96&y=13" .scratch/r20g @tools/replays/L20_grand_drape.txt
+# expect ["main",>=129,11..13,3]
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__tap=(ms)=>{__key("KeyZ",1);setTimeout(()=>__key("KeyZ",0),ms)}
+eval:window.__kill=setInterval(()=>J.game.level.room.entities.filter(e=>e.kind==="masks"||e.enemy).forEach(e=>{e.dead=true}),50);window.__goal=129*16+8;window.__rw=[0.9,1.01]
+eval:window.__rc=setInterval(()=>{const L=J.game.level,p=L.player,R=L.room,TS=16;if(window.__busy)return;const ropes=R.entities.filter(e=>e.kind==="rope"||e.kind==="swingplat");const vel=(r)=>r.amp*r.om*Math.cos(r.om*r.t+r.ph),ang=(r)=>r.amp*Math.sin(r.om*r.t+r.ph);if(p.cx>=__goal&&p.onGround){__key("ArrowRight",0);clearInterval(__rc);return}if(p.climbing&&!p.onGround){const r=p._ctl&&p._ctl.kind==="rope"?p._ctl:ropes.filter(e=>e.kind==="rope").sort((a,b)=>Math.abs(a.ax-p.cx)-Math.abs(b.ax-p.cx))[0];__key("ArrowRight",0);__key("ArrowDown",1);if(vel(r)>0&&ang(r)>r.amp*__rw[0]&&ang(r)<r.amp*__rw[1]){window.__busy=1;__key("ArrowDown",0);__tap(200);setTimeout(()=>window.__busy=0,400)}return}if(p.onGround&&p.ground&&p.ground.kind==="swingplat"){const s=p.ground;__key("ArrowRight",0);if(vel(s)>0&&ang(s)>s.amp*0.3){window.__busy=1;__key("ArrowRight",1);__tap(260);setTimeout(()=>window.__busy=0,500)}return}if(p.onGround){const tx=Math.floor((p.cx+12)/TS),ty=Math.floor((p.y+p.h+2)/TS);const below=L.room.tileAt(tx,ty);if(below===0){__key("ArrowRight",0);const nx=ropes.filter(e=>(e.ax||e.cx)>p.cx).sort((a,b)=>(a.ax||a.cx)-(b.ax||b.cx))[0];if(nx&&vel(nx)<0&&Math.abs(ang(nx))<nx.amp*0.15){window.__why=(window.__why||"")+" edge:"+Math.round(nx.ax)+":"+(ang(nx)/nx.amp).toFixed(2)+":"+(nx.a/nx.amp).toFixed(2);window.__busy=1;__key("ArrowRight",1);__tap(300);setTimeout(()=>window.__busy=0,500)}}else __key("ArrowRight",1);return}__key("ArrowRight",p.vy<0?0:(window.__airR||0))},4)
+wait:22000
+eval:(()=>{clearInterval(__rc);__key("ArrowRight",0);const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),p.hearts]})()
+shot

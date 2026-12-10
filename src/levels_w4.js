@@ -462,4 +462,96 @@
       rooms: { main, loft },
     });
   })();
+
+  // ============================================================
+  // LEVEL 20 - PHANTOM OPERA (swing through the backstage rigging to the stage) + MAESTRO PHANTASMO
+  // The approach is the world's exam: ropes and hanging flats over the open stage traps (lethal),
+  // the boomerang's corner switch, the Shygeist and the Cuckoo Clock again, and the Opera Masks.
+  // ============================================================
+  (() => {
+    const m = new R(150, 17, { indoor: true, bgwall: 'windows', ambient: 'sparkle' });
+    m.ground(0, 149);
+    m.pit(49, 57); m.pit(64, 78); m.pit(99, 127); // the stage traps (bottomless)
+    m.pit(86, 89); m.ground(86, 89, 16); // the orchestra rail: a dip in the boards
+    m.fill(0, 0, 149, 2, '#'); m.fill(0, 3, 0, 13, '#'); m.fill(149, 3, 149, 13, '#');
+    // -- the stage door: a practice rope swinging over the boards, then the Opera Masks (debut)
+    //    orbiting alone over open floor, and the Boomerang to answer them
+    m.set(3, 13, '@'); m.set(1, 9, 'T');
+    m.e(9, 3, 'rope:8:40:0'); m.coins(6, 11, 7, 1);
+    m.e(16, 9, 'masks:2');
+    m.str(21, 10, 'b'); m.lucky(22, 10, 'boomerang'); m.str(23, 10, 'b');
+    // -- gem 1 (corner-switch lock): the fly gallery is shut by a gate; the bullseye sits behind the
+    //    lip of a scenery crate, and only the boomerang's curl rings it. A refill block stands by.
+    m.lucky(27, 10, 'boomerang');
+    m.str(32, 11, '###'); m.e(33, 10, 'cornerswitch:fly');
+    m.str(34, 8, '---'); // the catwalk up from the crate
+    m.fill(37, 5, 45, 8, '#'); m.fill(38, 6, 44, 7, '.'); m.set(37, 6, '.'); m.set(37, 7, '.');
+    m.e(37, 7, 'gate:fly:2:u');
+    m.set(38, 7, 'o'); m.set(39, 7, 'o'); m.set(40, 7, '+'); m.set(41, 7, 'o'); m.set(42, 7, 'o'); m.set(43, 7, '1');
+    m.coins(38, 4, 7); // on the gallery roof
+    // -- the first trap: one rope
+    m.e(53, 3, 'rope:8:45:0'); m.coins(50, 9, 7, 1);
+    // -- the second trap: rope, a hanging flat, rope
+    m.e(67, 3, 'rope:8:45:0'); m.e(72, 3, 'swingplat:8:35:1:3:180'); m.e(77, 3, 'rope:8:45:180');
+    m.coins(69, 8, 6);
+    m.set(81, 10, 'o'); m.hidden(82, 10, '1up'); m.set(83, 10, 'o'); // the gap in the coin pair is the tell
+    // -- the orchestra rail: the coins dip into it, and a trapdoor leads down into the pit (bonus)
+    m.coins(85, 13, 6, 2);
+    m.door(88, 15, { to: 'pit', door: 0, secret: true });
+    m.set(94, 13, 'k'); // checkpoint 1, before the hardest part
+    m.e(96, 10, 'discoblock:5'); // the masks out there dance (and hold still) for five seconds
+    // -- the set piece, the Grand Drape: four swings and a rest flat over the long trap, a pair of
+    //    masks circling the flat. Gem 3 is up in the flies: climb the last rope (the coins run up it)
+    //    and leap off near its top onto the box ledge.
+    m.e(102, 3, 'rope:8:45:0');
+    m.str(106, 10, '------');
+    m.e(112, 6, 'masks:2'); // over the flat's far end: they clear his head, not his jump for the next rope
+    m.e(114, 3, 'rope:8:45:180'); m.e(119, 3, 'swingplat:8:40:1:3:90'); m.e(124, 3, 'rope:8:45:0');
+    m.coins(103, 12, 3); m.coins(115, 12, 3);
+    m.coinCol(124, 4, 4);
+    m.str(126, 5, '---'); m.set(127, 4, '3'); m.set(126, 4, '+'); m.set(128, 4, 'o');
+    // -- the wings: the prompter's box (a Cuckoo Clock on top: time the hop), checkpoint 2, a Heart
+    //    Block and the Flame block (fire hurts the Maestro while he's stunned), then the stage door
+    //    with a Shygeist behind it (no pit anywhere near, so its shove can't cost a life)
+    m.fill(133, 11, 134, 13, '#'); m.e(133, 10, 'cuckoo:2:0'); // set back from the trap's edge
+    m.coins(129, 13, 3);
+    m.set(137, 13, 'k'); // checkpoint 2, right before the boss door
+    m.e(139, 10, 'heartblock');
+    m.lucky(141, 10, 'flame');
+    m.coins(142, 13, 2);
+    m.set(143, 9, 'T'); m.set(147, 9, 'T');
+    m.door(145, 13, { to: 'arena', door: 0 });
+    m.e(147, 12, 'shygeist'); // the stage-door ghost: it only creeps while Jamie looks away
+    const main = m.room();
+    // -- bonus: the Orchestra Pit. Bounce up the music stands (note blocks play a rising scale) to
+    //    the domino row; knock one and the whole row falls, a coin each, the 1UP at the far end.
+    //    Gem 2 waits on the conductor's podium.
+    const o = new R(40, 15, { theme: 'opera', indoor: true, bgwall: 'all', ambient: 'sparkle', music: 'spooky' });
+    o.fill(0, 0, 39, 2, '#'); o.ground(0, 39, 13); o.fill(0, 0, 0, 14, '#'); o.fill(39, 0, 39, 14, '#');
+    o.door(2, 12, { to: 'main', door: 0 });
+    // (two-wide stands four tiles apart and one up: holding right, each bounce lands on the next)
+    for (const [x, y] of [[6, 12], [10, 11], [14, 10], [18, 9]]) { o.e(x, y, 'note'); o.e(x + 1, y, 'note'); o.set(x + 3, y - 3, 'o'); }
+    for (let x = 22; x <= 33; x++) o.e(x, 8, x === 33 ? 'domino:a:1up' : 'domino:a');
+    o.str(35, 6, '----'); o.set(37, 5, '2'); o.coins(23, 6, 10);
+    o.coins(22, 12, 14);
+    o.set(5, 9, 'T'); o.set(36, 10, 'T');
+    const pit = o.room();
+    // -- the stage: Maestro Phantasmo (a ? block by the door holds a Boomerang)
+    const tempArena = () => {
+      const t = new R(32, 16, { theme: 'opera', indoor: true, bgwall: 'all', music: 'boss', bossGoal: [28, 13] });
+      t.fill(0, 0, 31, 1, '#'); t.ground(0, 31, 14); t.fill(0, 0, 0, 15, '#'); t.fill(31, 0, 31, 15, '#');
+      t.door(2, 13, {});
+      t.str(3, 9, '-----'); t.str(24, 9, '-----');
+      t.lucky(9, 10, 'boomerang');
+      t.e(15, 13, 'boss:phantasmo');
+      return t.room();
+    };
+    const arena = J.BOSS_ARENAS && J.BOSS_ARENAS.phantasmo ? J.BOSS_ARENAS.phantasmo({ item: 'boomerang' }) : tempArena();
+    Object.assign(arena.doors[0], { to: 'main', door: 1 });
+    arena.music = 'boss2';
+    J.addLevel(20, {
+      name: 'Phantom Opera', short: '20 PHANTOM OPERA', theme: 'opera', music: 'spooky', tagline: 'FACE MAESTRO PHANTASMO!', secrets: 4, par: 240, boss: true,
+      rooms: { main, pit, arena },
+    });
+  })();
 })();
