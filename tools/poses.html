@@ -3,18 +3,22 @@
 <body><canvas id="game" style="display:none"></canvas><canvas id="out"></canvas>
 <script src="../src/core.js"></script><script src="../src/font.js"></script><script src="../src/art.js"></script><script src="../src/art_jamie.js"></script><script src="../src/art_things.js"></script>
 <script>
-/* Jamie contact sheet. Query parameters:
-   s=6        pixel scale                      v=flame     palette variant for the big sheet
-   f=run      only poses whose name contains   flip=1      face left
-   sil=1      silhouettes                      knot=0      hide the scarf knot
-   tail=1     draw a hanging scarf tail on the static poses
-   bg=#8fd0ff background                       rows=1      add one small row per power-up variant
-   only=strip show just the 1x/2x strips + animated previews (run, idle, dance, clear routine)
-   node tools/shot.js "file://$PWD/tools/poses.html?s=6" out.png 1700 1200 */
+/* Jamie contact sheet: every pose enlarged (with the 10x22 collision box and the scarf knot player.js
+   draws), animated previews at game speed (run, walk, idle, dance, the level-clear routine, climb),
+   every power-up palette, every head (and the HUD icon), tiny Jamie.
+   node tools/shot.js "file://$PWD/tools/poses.html?s=6" out.png 1700 1200
+   Query parameters:
+     s=6          pixel scale of the big sheet          p=run1,run2   exactly these poses
+     f=run        poses whose name contains this        v=flame       palette variant for the big sheet
+     flip=1       face left                             sil=1         silhouettes (dark)
+     knot=0       hide the scarf knot                   tail=1        hanging scarf tail on the big sheet
+     bg=#8fd0ff   background                            rows=0        hide the power-up variant rows
+     only=sheet|anim|vars|heads   one section           t=120 still=1 freeze the previews at frame t */
 const q = new URLSearchParams(location.search);
 const SC = +(q.get('s') || 6), v = q.get('v') || '', filt = q.get('f') || '', flip = q.get('flip') === '1';
 const knot = q.get('knot') !== '0', sil = q.get('sil') === '1', only = q.get('only') || '';
 const bg = q.get('bg') || '#8fd0ff', tail = q.get('tail') === '1';
+const show = (k) => !only || only === k;
 // the power-up palettes live in player.js (not loaded here): mirror them so every variant can be previewed
 const V = J.art.variant;
 V('flame', { J: '#6e0e1c', j: '#c02a26', i: '#ff7a4a', k: '#460818', R: '#c07a10', r: '#ffc22a', q: '#fff27a' });
@@ -28,107 +32,125 @@ V('jetpack', { J: '#3a3a58', j: '#6a6a90', i: '#b0b0d8', k: '#24243a', R: '#d04a
 V('dash', { J: '#1a1a4a', j: '#2e2e7a', i: '#5a5ac0', k: '#0e0e2e', R: '#c0208a', r: '#ff4ac0', q: '#ffb0f0' });
 V('umbrella', { J: '#5a3a8a', j: '#9a70d0', i: '#d0b0ff', k: '#3a2460', R: '#e0a020', r: '#ffd040', q: '#fff4a0' });
 V('lantern', { J: '#5a4a1a', j: '#8a7a3a', i: '#c8b870', k: '#3a2e10', R: '#a0302a', r: '#e85a3a', q: '#ffa070', t: '#e8dcc0' });
-const VARS = ['', 'flame', 'frost', 'yoyo', 'rocket', 'gecko', 'hardhat', 'pogo', 'jetpack', 'dash', 'umbrella', 'lantern', 'jstone'];
+const RAINBOW = ['#ff4a4a', '#ffa030', '#ffe040', '#5ae05a', '#40c0ff', '#a070ff'];
+V('rainbow0', { J: J.mixHex(RAINBOW[0], '#000000', 0.45), j: RAINBOW[0], i: J.mixHex(RAINBOW[0], '#ffffff', 0.5), k: J.mixHex(RAINBOW[0], '#000000', 0.65), r: RAINBOW[2], R: J.mixHex(RAINBOW[2], '#000000', 0.3), q: '#ffffff', p: RAINBOW[4], P: J.mixHex(RAINBOW[4], '#000000', 0.4) });
+const VARS = ['', 'flame', 'frost', 'yoyo', 'rocket', 'gecko', 'hardhat', 'pogo', 'jetpack', 'dash', 'umbrella', 'lantern', 'rainbow0', 'jstone'];
+const NO_KNOT = ['climb1', 'climb2', 'hurt']; // player.js skips the knot on these
 
 const plist = (q.get('p') || '').split(',').filter(Boolean);
 const names = plist.length ? plist : Object.keys(J.JAMIE_POSES).filter((n) => n.includes(filt));
 const CW = 30, CH = 42, per = Math.max(1, Math.min(names.length, Math.floor(1680 / (CW * SC))));
-const sheetRows = only ? 0 : Math.ceil(names.length / per);
-const VW = 24, VH = 34;
-const varRows = q.get('rows') === '1' ? VARS.length : 0;
-const STRIP_H = 150;
+const sheetRows = show('sheet') ? Math.ceil(names.length / per) : 0;
+const VW = 26, VH = 36;
+const VSOME = ['idle', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'jump', 'peak', 'fall', 'skid', 'crouch', 'climb1', 'hurt', 'wall', 'pound', 'dash', 'throw', 'win', 'dance1', 'dance2', 'dance3', 'dance4', 'front', 'thumbsup', 'swim1', 'swing1', 'swing2', 'hang', 'cast', 'surf', 'stone'];
+const varRows = show('vars') && q.get('rows') !== '0' ? VARS.length : 0;
+const ANIM_H = show('anim') ? 300 : 0, HEADS_H = show('heads') ? 150 : 0;
 const out = document.getElementById('out');
 const W = Math.max(per * CW * SC, 1680);
-out.width = W; out.height = sheetRows * CH * SC + varRows * VH * 2 + STRIP_H * 2 + 90;
+const Y0 = sheetRows * CH * SC + 6, Y1 = Y0 + varRows * VH * 2 + (varRows ? 6 : 0), Y2 = Y1 + ANIM_H;
+out.width = W; out.height = Y2 + HEADS_H + 4;
 const c = out.getContext('2d'); c.imageSmoothingEnabled = false;
 c.fillStyle = '#3d4658'; c.fillRect(0, 0, out.width, out.height);
 
+// draw a pose the way gameplay does: body, then the scarf knot over the collar
 function jam(ctx, n, x, y, o = {}) {
   const opt = Object.assign({ variant: v, flip }, o);
   if (sil) opt.sil = '#1c1028';
-  const hasKnot = knot && !sil && !['climb1', 'climb2', 'hurt'].includes(n);
-  if (!hasKnot || (!tail && !opt.t)) delete opt.scarf; else if (opt.scarf === undefined) opt.scarf = 'hang';
+  const hasKnot = knot && !sil && !NO_KNOT.includes(n);
+  if (!hasKnot || (!tail && !opt.t && !opt.scarf)) delete opt.scarf; else if (opt.scarf === undefined) opt.scarf = 'hang';
   const lay = J.drawJamie(ctx, n, x, y, opt);
-  // gameplay draws the knot over the collar (player.js): show it here too, even without a tail
-  if (hasKnot && !opt.scarf) J.drawScarfKnotAt(ctx, x, Math.round(y + (lay.neckY + 1) * (opt.scale || 1)), opt.flip ? -1 : 1, opt.scale || 1);
+  if (hasKnot && !opt.scarf) J.drawScarfKnotAt(ctx, x, Math.round(y + (lay.neckY + 1 + lay.squash) * (opt.scale || 1)), opt.flip ? -1 : 1, opt.scale || 1);
   return lay;
 }
-// ---- big contact sheet ----
+const label = (ctx, s, x, y, col = '#102030') => J.font.draw(ctx, s, x, y, { color: col, scale: 1 });
+
+// ---- big sheet: every pose enlarged, the 10x22 collision box behind it, the hand point in yellow ----
 if (sheetRows) {
   const low = J.makeCanvas(per * CW, sheetRows * CH);
   low.ctx.fillStyle = bg; low.ctx.fillRect(0, 0, low.width, low.height);
   names.forEach((n, i) => {
     const x = (i % per) * CW + 15, y = Math.floor(i / per) * CH + 36;
     low.ctx.fillStyle = '#5b8a3a'; low.ctx.fillRect(x - 14, y, 28, 5);
-    low.ctx.fillStyle = 'rgba(255,255,255,.18)'; low.ctx.fillRect(x - 5, y - 22, 10, 22); // the 10x22 collision box
-    jam(low.ctx, n, x, y);
+    low.ctx.fillStyle = 'rgba(255,255,255,.18)'; low.ctx.fillRect(x - 5, y - 22, 10, 22);
+    const lay = jam(low.ctx, n, x, y);
+    if (lay.hand && q.get('hand') === '1') { low.ctx.fillStyle = '#ffe040'; low.ctx.fillRect(x + (flip ? -lay.hand.x - 1 : lay.hand.x), y + lay.hand.y, 1, 1); }
   });
   c.drawImage(low, 0, 0, low.width * SC, low.height * SC);
   c.fillStyle = '#102030'; c.font = 'bold ' + Math.max(10, SC * 2) + 'px monospace';
   names.forEach((n, i) => c.fillText(n, (i % per) * CW * SC + 4, Math.floor(i / per) * CH * SC + SC * 2 + 4));
 }
-let Y = sheetRows * CH * SC + 6;
-// ---- every power-up variant, 2x ----
+// ---- every power-up palette at 2x ----
 if (varRows) {
-  const low = J.makeCanvas(Math.floor(W / 2), varRows * VH);
-  const some = ['idle', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'jump', 'peak', 'fall', 'skid', 'crouch', 'climb1', 'hurt', 'win', 'wall', 'pound', 'dash', 'throw', 'dance1', 'dance2', 'dance4', 'front', 'thumbsup', 'swim1', 'swing1', 'swing2', 'hang', 'cast', 'surf', 'stone'];
+  const low = J.makeCanvas(Math.ceil(W / 2), varRows * VH);
   VARS.forEach((vn, r) => {
     low.ctx.fillStyle = r % 2 ? '#86c4f0' : '#8fd0ff'; low.ctx.fillRect(0, r * VH, low.width, VH);
-    some.forEach((n, i) => J.drawJamie(low.ctx, n, 40 + i * VW, r * VH + VH - 3, { variant: vn, scarf: ['climb1', 'hurt'].includes(n) ? undefined : 'hang' }));
-    J.font.draw(low.ctx, vn || 'base', 2, r * VH + 2, { color: '#123', scale: 1 });
+    VSOME.forEach((n, i) => jam(low.ctx, n, 52 + i * VW, r * VH + VH - 3, { variant: vn, scarf: NO_KNOT.includes(n) ? undefined : 'hang' }));
+    label(low.ctx, vn || 'base', 2, r * VH + 2);
   });
-  c.drawImage(low, 0, Y, low.width * 2, low.height * 2);
-  Y += varRows * VH * 2 + 6;
+  c.drawImage(low, 0, Y0, low.width * 2, low.height * 2);
 }
-// ---- strips at game size (1x, 2x, 3x) and animated previews ----
-const strip = J.makeCanvas(W, STRIP_H * 2 + 70);
-const sx = strip.ctx; sx.imageSmoothingEnabled = false;
-const SEQ = {
-  run: ['run1', 'run2', 'run3', 'run4', 'run5', 'run6'],
-  idle: ['idle', 'idle2', 'blink'],
-  dance: ['dance1', 'dance2', 'dance3', 'dance4'],
-  air: ['crouch', 'jump', 'peak', 'fall', 'skid', 'wall', 'pound', 'dash'],
-  clear: ['front', 'thumbsup', 'win', 'swim1', 'swim2', 'swing1', 'swing2', 'hang', 'cast', 'surf', 'stone'],
-};
-let T = 0;
-// the level-clear routine: a few steps past the bell, a little dance, then a look and a thumbs up
+// ---- animated previews at game speed (3x and 1x) ----
+const anim = J.makeCanvas(Math.ceil(W / 3), Math.ceil(ANIM_H / 3));
+const ax = anim.ctx;
+const SEQ = { run: ['run1', 'run2', 'run3', 'run4', 'run5', 'run6'], dance: ['dance1', 'dance2', 'dance3', 'dance4'] };
+// suggested dance timing (frames per pose): a hip pop, a bounce, the other hip, a quick spin
+const DANCE_T = [12, 10, 12, 8], DANCE_LEN = DANCE_T.reduce((a, b) => a + b);
+const dancePose = (t) => { t %= DANCE_LEN; for (let k = 0; k < 4; k++) { if (t < DANCE_T[k]) return SEQ.dance[k]; t -= DANCE_T[k]; } return 'dance1'; };
+// the level-clear routine: walk a few steps past the bell, a little dance, then a look and a thumbs up
 function routine(t) {
-  t %= 330;
-  if (t < 60) return ['run' + (1 + Math.floor(t * 1.2 / 7.5) % 6), -30 + t * 0.6, false];
-  if (t < 240) { const k = Math.floor((t - 60) / 11) % 4; return ['dance' + (1 + k), 6, false, k === 1 ? 0 : -1]; }
-  if (t < 262) return ['front', 6, false];
-  return ['thumbsup', 6, false, t < 268 ? -1 : 0];
+  t %= 360;
+  if (t < 70) return ['run' + (1 + Math.floor(t * 1.2 / 7) % 6), -40 + t * 1.2 * 0.5, 'blow'];
+  if (t < 70 + DANCE_LEN * 2) { const d = dancePose(t - 70); return [d, -5, 'hang']; }
+  if (t < 70 + DANCE_LEN * 2 + 24) return ['front', -5, 'hang'];
+  return ['thumbsup', -5, 'hang'];
 }
-function drawStrips() {
-  sx.fillStyle = bg; sx.fillRect(0, 0, W, STRIP_H * 2 + 70);
-  sx.fillStyle = '#5b8a3a'; sx.fillRect(0, 44, W, 4); sx.fillRect(0, 118, W, 6); sx.fillRect(0, STRIP_H + 100, W, 8);
-  // 1x row: every pose, as it appears in the game
-  names.forEach((n, i) => jam(sx, n, 16 + i * 26, 44));
-  // 2x row: sequences side by side
-  let x = 20;
-  for (const k of Object.keys(SEQ)) { for (const n of SEQ[k]) { jam(sx, n, x, 118, { scale: 2 }); x += 50; } x += 16; }
-  // animated previews at game speed (3x): run, idle, dance, the clear routine; plus a 1x run on dark ground
-  const run = 'run' + (1 + Math.floor(T * 1.5 / 7.5) % 6);
+let T = +(q.get('t') || 0);
+const small = J.makeCanvas(W, 120), sx = small.ctx; // true 1x and 2x rows
+function drawAnim() {
+  if (!ANIM_H) return;
+  ax.fillStyle = bg; ax.fillRect(0, 0, anim.width, anim.height);
+  ax.fillStyle = '#5b8a3a'; ax.fillRect(0, 54, anim.width, 3);
+  const run = 'run' + (1 + Math.floor(T * 2.35 / 7.5) % 6), walk = 'run' + (1 + Math.floor(T * 1.2 / 7) % 6);
   const idle = T % 240 < 7 ? 'blink' : (Math.floor(T / 40) % 2 ? 'idle2' : 'idle');
-  const dance = 'dance' + (1 + Math.floor(T / 11) % 4);
-  const y3 = STRIP_H + 100;
-  jam(sx, run, 60, y3, { scale: 3, scarf: 'blow', t: T });
-  jam(sx, run, 180, y3, { scale: 3, flip: true, scarf: 'blow', t: T });
-  jam(sx, idle, 300, y3, { scale: 3, t: T });
-  jam(sx, dance, 420, y3 - (Math.floor(T / 11) % 4 === 1 ? 0 : 3), { scale: 3, t: T });
+  const dance = dancePose(T), climb = Math.floor(T / 10) % 2 ? 'climb1' : 'climb2';
   const r = routine(T);
-  jam(sx, r[0], 620 + Math.round(r[1]) * 3, y3 + (r[3] || 0) * 3, { scale: 3, t: T, scarf: r[0].startsWith('run') ? 'blow' : 'hang' });
-  jam(sx, run, 800, y3, { scarf: 'blow', t: T }); jam(sx, idle, 830, y3, { t: T }); jam(sx, dance, 860, y3, { t: T });
-  const r2 = routine(T + 40); jam(sx, r2[0], 920 + Math.round(r2[1]), y3 + (r2[3] || 0), { t: T, scarf: 'hang' });
-  // onion skin of the run cycle: checks volume consistency between frames
-  sx.globalAlpha = 0.34; for (const n of SEQ.run) J.drawJamie(sx, n, 1080, y3, { scale: 3 }); sx.globalAlpha = 1;
-  // HUD head + tiny Jamie
-  J.art.draw(sx, 'j_head', 1180, STRIP_H + 20, {}); J.art.draw(sx, 'j_head', 1210, STRIP_H + 20, { scale: 4 });
-  ['j_tiny_idle', 'j_tiny_run1', 'j_tiny_run2', 'j_tiny_jump'].forEach((n, i) => { J.art.draw(sx, n, 1300 + i * 16, y3, {}); J.art.draw(sx, n, 1390 + i * 50, y3, { scale: 4 }); });
-  ['j_head', 'j_head_blink', 'j_head_hurt', 'j_head_happy', 'j_head_up', 'j_head_grit', 'j_head_shock', 'j_head_front', 'j_head_front_blink', 'j_head_grin', 'j_head_back'].forEach((n, i) => J.art.draw(sx, n, 20 + i * 62, STRIP_H * 2 + 8, { scale: 4 }));
-  c.drawImage(strip, 0, Y);
+  const items = [['run', run, { scarf: 'blow' }], ['walk', walk, { scarf: 'blow' }], ['idle', idle, {}], ['dance', dance, {}], ['climb', climb, {}], ['clear', r[0], { scarf: r[2], dx: r[1], dy: r[3] || 0 }], ['back', run, { scarf: 'blow', flip: true }]];
+  const px = [22, 66, 110, 150, 190, 262, 330];
+  items.forEach(([nm, pose, o], i) => {
+    const x = px[i] + Math.round(o.dx || 0);
+    jam(ax, pose, x, 54 + (o.dy || 0), { t: T, scarf: o.scarf, flip: o.flip ? !flip : flip });
+    label(ax, nm, px[i] - 12, 2);
+  });
+  // onion skin of the run cycle: checks the volumes between frames
+  ax.globalAlpha = 0.3; for (const n of SEQ.run) J.drawJamie(ax, n, 400, 54); ax.globalAlpha = 1;
+  label(ax, 'onion', 388, 2);
+  c.drawImage(anim, 0, 0, anim.width, 58, 0, Y1, anim.width * 3, 58 * 3);
+  // true game size: the previews at 1x, then every pose at 1x and at 2x
+  sx.fillStyle = bg; sx.fillRect(0, 0, W, 120);
+  sx.fillStyle = '#5b8a3a'; sx.fillRect(0, 30, W, 2); sx.fillRect(0, 112, W, 3);
+  items.forEach(([nm, pose, o], i) => jam(sx, pose, 14 + i * 22 + Math.round((o.dx || 0) / 3), 30 + (o.dy || 0), { t: T, scarf: o.scarf, flip: o.flip ? !flip : flip }));
+  Object.keys(J.JAMIE_POSES).forEach((n, i) => jam(sx, n, 200 + i * 16, 30));
+  sx.save(); sx.translate(0, 112); sx.scale(2, 2);
+  Object.keys(J.JAMIE_POSES).forEach((n, i) => jam(sx, n, 10 + i * 19, 0));
+  sx.restore();
+  c.drawImage(small, 0, Y1 + 176);
 }
-function loop() { T++; drawStrips(); requestAnimationFrame(loop); }
-T = +(q.get('t') || 0); drawStrips(); document.title = 'ready';
+// ---- heads at 4x, the HUD lives icon at 1-4x on the HUD colour, tiny Jamie ----
+if (HEADS_H) {
+  const hs = J.makeCanvas(Math.ceil(W / 4), Math.ceil(HEADS_H / 4) + 1);
+  const hx = hs.ctx;
+  hx.fillStyle = bg; hx.fillRect(0, 0, hs.width, hs.height);
+  const heads = Object.keys(J.art.defs).filter((n) => /^j_head/.test(n) && !/_nb$/.test(n));
+  heads.forEach((n, i) => J.art.draw(hx, n, 2 + i * 16, 2, { variant: v }));
+  ['j_tiny_idle', 'j_tiny_run1', 'j_tiny_run2', 'j_tiny_jump'].forEach((n, i) => J.art.draw(hx, n, 8 + i * 13, 32, { variant: v }));
+  c.drawImage(hs, 0, Y2, hs.width * 4, hs.height * 4);
+  // the HUD icon at 1x..4x and tiny Jamie at 1x
+  c.fillStyle = '#1b2440'; c.fillRect(W - 300, Y2 + 70, 300, 76);
+  [1, 2, 3, 4].forEach((s, i) => J.art.draw(c, 'j_head', W - 290 + i * 34 + (s === 4 ? 10 : 0), Y2 + 76, { scale: s }));
+  ['j_tiny_idle', 'j_tiny_run1', 'j_tiny_run2', 'j_tiny_jump'].forEach((n, i) => J.art.draw(c, n, W - 280 + i * 14, Y2 + 140, {}));
+}
+function loop() { T++; drawAnim(); requestAnimationFrame(loop); }
+sx.imageSmoothingEnabled = false;
+drawAnim(); document.title = 'ready';
 if (q.get('still') !== '1') requestAnimationFrame(loop);
 </script></body></html>

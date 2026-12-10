@@ -147,13 +147,26 @@
     .....okJJJjko...
     .....oPGgPPo....
   `);
+  // leaning into a run: the chest (below the knot) a pixel ahead of the hips
   def('j_t_lean', `
-    ......oRrrqo....
-    .....oRrrrrro...
-    .....okJJrttjo..
-    .....okJJJtTjo..
+    .....oRrrqo.....
+    ....oRrrrrro....
+    ....okJJrttjo...
     ....okJJJtTjo...
-    ....okJJJtTio...
+    .....okJJJtTjo..
+    .....okJJJtTio..
+    ....okkJJtTjo...
+    .....okJJJjko...
+    .....oPGgPPo....
+  `);
+  // leaning back (skid, recoil): the chest a pixel behind the hips
+  def('j_t_recoil', `
+    .....oRrrqo.....
+    ....oRrrrrro....
+    ....okJJrttjo...
+    ....okJJJtTjo...
+    ...okJJJtTjo....
+    ...okJJJtTio....
     ....okkJJtTjo...
     .....okJJJjko...
     .....oPGgPPo....
@@ -305,14 +318,17 @@
     return L;
   };
   let armN = 0;
+  const armMemo = {};
   const arm = (sh, ua, fa, hand, layer, far) => {
+    const key = JSON.stringify([sh, ua, fa, hand, layer, far]);
+    if (armMemo[key]) return armMemo[key];
     const L = armLayer(sh, ua, fa, hand, far);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const k of L.keys()) { const [x, y] = k.split(',').map(Number); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const name = 'j_arm' + (armN++);
     const d = def(name, flatten([L], x1 - x0 + 3, y1 - y0 + 3, 1 - x0, 1 - y0));
     d.ox = x0 - 1; d.oy = y0 - 1; d.layer = layer || (far ? 'b' : 'f'); d.hand = L.hand;
-    return name;
+    return (armMemo[key] = name);
   };
   // shoulder sockets (torso cells): side view near / far, front & back view left / right
   const N = [6, 3], F = [10, 3], SL = [4, 3], SR = [11, 3];
@@ -332,8 +348,8 @@
   legs('j_l_run4', LN([-2, 2], [-2, 1], 'toe'), LF([2, 2], [2, 1], 'heel'));
   legs('j_l_run5', LN([-1, 2], [-3, 0], 'kick'), LF([2, 1], [-1, 1], 'flat'));
   legs('j_l_run6', LN([2, 1], [0, 2], 'point'), LF([0, 2], [0, 2], 'toe'));
-  legs('j_l_jump', LN([2, 1], [-1, 2], 'point'), LF([0, 2], [-1, 2], 'point'), { h: 9 });
-  legs('j_l_peak', LN([2, 1], [0, 2], 'point'), LF([1, 1], [-1, 2], 'point'), { h: 9 });
+  legs('j_l_jump', LN([3, 0], [0, 2], 'point'), LF([-1, 2], [-2, 2], 'point'), { h: 9 });
+  legs('j_l_peak', LN([2, 1], [-1, 2], 'point'), LF([-2, 1], [-1, 2], 'point'), { h: 9 });
   legs('j_l_fall', LN([1, 2], [0, 2], 'flat'), LF([-1, 2], [-1, 2], 'point'), { h: 9 });
   legs('j_l_skid', LN([2, 1], [2, 1], 'heel'), LF([-1, 2], [-1, 1], 'flat'));
   legs('j_l_crouch', LN([2, 0], [-1, 2], 'flat'), LF([3, 0], [-1, 2], 'flat'));
@@ -359,10 +375,11 @@
   // hand: [x, y] in torso cells, exported in the layout for held / hooked things.
   // =====================================================================================
   const DN = () => [AF([0, 2], [0, 1]), AN([0, 2], [0, 1])];
+  const REST = () => [AF([0, 2], [0, 1]), AN([-1, 2], [2, 1])]; // near hand resting on the front of the hip
   const POSES = {
-    idle: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', arms: DN() },
-    idle2: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', ty: 1, arms: [AF([0, 2], [1, 0]), AN([0, 2], [1, 0])], bun: [0, -1] },
-    blink: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_blink', arms: DN() },
+    idle: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', arms: REST() },
+    idle2: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', ty: 1, arms: REST(), bun: [0, -1] },
+    blink: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_blink', arms: REST() },
     run1: { l: 'j_l_run1', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([2, 1], [2, -1]), AN([-1, 2], [-2, 1])] },
     run2: { l: 'j_l_run2', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([1, 2], [2, -1]), AN([-1, 2], [-1, 1])], bun: [0, -1] },
     run3: { l: 'j_l_run3', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([0, 2], [1, 1]), AN([0, 2], [1, 0])], bun: [-1, 1] },
@@ -372,12 +389,12 @@
     jump: { l: 'j_l_jump', t: 'j_t_side', h: 'j_head', arms: [AF([2, -1], [2, -2]), AN([-1, 2], [-2, 1])], bun: [0, 1] },
     peak: { l: 'j_l_peak', t: 'j_t_side', h: 'j_head', arms: [AF([2, 0], [2, -1]), AN([-2, 1], [-2, -1])] },
     fall: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_shock', arms: [AF([2, -1], [1, -2]), AN([-2, -1], [-1, -2])], bun: [0, -1] },
-    skid: { l: 'j_l_skid', t: 'j_t_side', h: 'j_head_grit', ty: 1, hx: -1, arms: [AF([2, -1], [2, -1]), AN([-2, 0], [-2, -1])], bun: [1, 0] },
+    skid: { l: 'j_l_skid', t: 'j_t_recoil', h: 'j_head_grit', ty: 1, hx: -1, arms: [AF([2, -1], [2, -1]), AN([-2, 0], [-2, -1])], bun: [1, 0] },
     crouch: { l: 'j_l_crouch', t: 'j_t_low', h: 'j_head', hx: 1, arms: [AF([1, 1], [2, 1]), AN([1, 1], [2, 1])] },
     lookup: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_up', hx: -1, arms: DN() },
     climb1: { l: 'j_l_climbA', t: 'j_t_back', h: 'j_head_back', arms: [AR([1, -4], [0, -4]), AL([-1, -2], [0, -2])] },
     climb2: { l: 'j_l_climbB', t: 'j_t_back', h: 'j_head_back', arms: [AR([1, -2], [0, -2]), AL([-1, -4], [0, -4])], bun: [0, 1] },
-    hurt: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_hurt', hx: -1, arms: [AF([2, -1], [2, -1]), AN([-2, -1], [-2, -1])], bun: [0, -1] },
+    hurt: { l: 'j_l_fall', t: 'j_t_recoil', h: 'j_head_hurt', hx: -1, arms: [AF([2, -1], [2, -1]), AN([-2, -1], [-2, -1])], bun: [0, -1] },
     sad: { l: 'j_l_stand', t: 'j_t_low', h: 'j_head_blink', hy: 2, hx: 1, arms: [AN([0, 2], [0, 1])] },
     win: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_joy', arms: [AR([2, -2], [1, -2]), AL([-2, -2], [-1, -2])] },
     wall: { l: 'j_l_wall', t: 'j_t_side', h: 'j_head_grit', arms: [AF([2, -1], [1, -2]), AN([3, 0], [3, -1])], bun: [-1, -1] },
