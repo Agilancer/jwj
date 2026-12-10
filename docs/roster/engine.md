@@ -139,16 +139,40 @@ Abilities it simulates (always a little more cautious than the game):
 - air: `rocket` (one -5.7 air jump), `jetpack` (release, then hold: the real thrust and fuel),
   `umbrella` (1.1 glide, fan lift 3.2), `cloud` (stand on a cloud, once per air time),
   `dash` (13 frames at 5.2, gravity off; breaks cracked walls), `drill` (air drill 13 frames, ground
-  drill 20), `blink` (up to 64 px through walls 2 tiles thick), `grapple` (45 degrees or straight up,
-  124 px, reel, fling or hang and jump), `gecko` (wall slide 1.3, wall jump -5.8 / 2.8 away).
+  drill 20), `blink` (8-64 px, see below), `grapple` (45 degrees or straight up, 124 px, reel, fling
+  or hang and jump), `gecko` (wall slide 1.3, wall jump -5.8 / 2.8 away, off tiles and solid props).
   Each ability is pressed at three moments of each jump (early, apex, falling), two in a row at most.
 - ground/body: `pogo` (7.4 bounce, spikes bounce 6.5), `tiny` (6x11, jump 5.0, gravity 0.68, no
-  vines), `surf` (liquid surfaces are floors, 4 px low), `seed` (a 5-tile beanstalk at the feet).
+  vines), `surf` (liquid surfaces are floors, 4 px low), `seed` (a 5-tile beanstalk at the feet, see
+  below).
 - breaking (bricks `b`, cracked `x`, coin bricks `c` as the game allows): `hardhat` (head-bump
   bricks, pound down), `bomb` (blasts around the feet and 2 tiles ahead), `drill`/`hammer` (wall
   faces ahead), `dash` (cracked), `stone`/`drill` dive (down). Whole runs of breakable tiles open
   as the ability is repeated. An opened tile becomes a one-way floor (passable, and still a floor
   for a player who chose not to break it).
+- `blink` crosses tile walls at most 2 tiles thick and glass of any thickness. It never crosses a
+  solid PROP (the game's solid entities: a shut gate, a peg, a conduit, a key lock, an "on" switch
+  block, a switch, a crate, TNT, a note block, a cart stop, a fire bar hub, any of the 14 blocks), a
+  standing cell of `bigrock` or `bombwall`, or a `lasergrid` (cloaked or not). It passes open gates,
+  lift gates, plates, pinwheels, bird slots, corner switches, soil and hook rings (not solid).
+  One prop is enough to stop it: walls of three gates or three pegs are not needed against blink.
+  But every OTHER wall of a locked pocket must be 3+ tiles thick (or a prop): blink still crosses a
+  1-2 tile wall beside the lock (seen in L20's fly gallery, L25's bomb-wall booth, L28's gem closet
+  and L40's guard cell: a `needs blink|...` on a locked pocket is a real skip now).
+- `seed` takes root only on a solid tile or a one-way floor, in an empty cell. On a prop (gate,
+  glass, peg, conduit, crate, block), a platform, a spring, spikes, liquid, or the top of a lock
+  (rock and bomb walls included: they turn the seed away) it fizzles.
+
+What each ability does at each lock, as the game plays it (checked with drive.js headless runs):
+
+| lock | blink | seed | gecko | grapple | everything else |
+|---|---|---|---|---|---|
+| shut gate (`u`, `d`) | stopped | no root on top; turned away when it touches | clings | hooks | stopped |
+| `lasergrid` | stopped, even cloaked | turned away | zapped, no cling | the hook flies through; reeling in zaps (counted as a miss) | zapped; `cloak` walks through |
+| `glasswall` | crosses any thickness | no root on top; turned away | clings | hooks | stopped |
+| `peg`, `conduit` | stopped | no root on top; turned away | clings | hooks | stopped (`hammer` drives a peg) |
+| `bigrock`, `bombwall` | stopped | no root on top; turned away | clings | hooks | stopped (`drill`, `bomb` open them) |
+| `soil` | passes | a thrown seed that lands on it: a 10-tile stalk | | | |
 
 Blocks (`src/blocks.js`): all 14 are solid 16x16 tiles Jamie can stand on. A block is hit by a
 head bonk from 2-5 tiles below, a pound from on top (`hardhat`, `stone`, `drill`) or a side hit from
@@ -170,16 +194,20 @@ ability is in hand, carried in or picked up in the level.
 - `bigrock` (drill bores it, sideways or diving), `bombwall` (bomb), `peg` (hammer): solid, opened
   like bricks by that ability.
 - `glasswall`: solid; `blink` crosses glass of any thickness within its 64 px.
-- `lasergrid`: a solid, unstandable column; open while `cloak` is held.
+- `lasergrid`: a solid, unstandable column; open while `cloak` is held. Blink never crosses it, the
+  gecko does not cling to it and the grapple does not hold on it.
 - `current`: a surface and liquid rows with no swimming; `surf` rides its surface.
-- `soil`: `seed` from up to 3 tiles away grows a 10-tile stalk on it.
+- `soil`: a seed thrown from where Jamie stands (dropped, or lobbed from a stand or a run, either
+  way) that lands on the patch grows a 10-tile stalk. The throw is flown: walls, shut gates and locks
+  on the way stop it (a lock it touches turns it away), so soil behind a gate needs the gate open.
 - `hookring`: the grapple takes the nearest ring in reach (124 px, above, ahead, in sight) instead
   of a tile; the swing is pumped from a dead hang for 10 s with a JUMP release at every new point
   of the arc (the game's release speeds).
 - `gate:id`: `u`/`d` gates are solid until an opener with the same id in the room has its ability
   in hand (`conduit` thunder, `pinwheel` gale, `plate` stone, `birdslot` buddy, `cornerswitch`
   boomerang); where it is is not checked. A `lift` gate is a platform that, opened, carries Jamie
-  up `h` tiles. A gate with no opener stays shut (named once).
+  up `h` tiles. A gate with no opener stays shut (named once). A shut gate is a solid prop: no blink
+  across it, no seed on it.
 - `conduit` is solid; the other openers are not. Lock abilities picked up in a level count only
   when a lock there takes them.
 
@@ -187,6 +215,10 @@ Rising rooms: the route the BFS finds to the room's goal or exit door sums its i
 `to` (moving platform: half its swing cycle; lift: its range; tplat/swingplat/scale/turtle: 90;
 geyser and bubbles: half their period; aiming barrel: 96; auto barrel: 16; rope: 40) and prints
 `!!  rise <room>: the route idles ~N frames below row <to>` above 60.
+
+Marks: a gem, secret, checkpoint or goal counts as reached when a reached cell is beside it, one
+row above it, or up to two rows below it, but not from two rows below through a solid tile (a
+gem on a ledge is not taken from under the ledge).
 
 reachHints stay supported: `[x0, y0, x1, y1(, 'room')]` = standing near x0,y0 reaches x1,y1; a
 target inside a solid tile resolves to the first free spot above it.
