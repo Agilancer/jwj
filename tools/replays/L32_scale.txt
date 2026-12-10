@@ -1,0 +1,29 @@
+# L32 reachHint [150,9 -> 163,9]: cross the sea on the two pans of the scale; each pan sinks under Jamie and lifts the other.
+# run: node tools/drive.js "level=32&x=149&y=9" .scratch/r32s @tools/replays/L32_scale.txt
+wait:400
+down:ArrowRight
+wait:300
+down:z
+wait:200
+up:z
+wait:500
+up:ArrowRight
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,on:p.ground&&p.ground.kind}})()
+shot
+down:ArrowRight
+down:z
+wait:250
+up:z
+wait:450
+up:ArrowRight
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,on:p.ground&&p.ground.kind}})()
+shot
+down:ArrowRight
+down:z
+wait:250
+up:z
+wait:500
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state}})()

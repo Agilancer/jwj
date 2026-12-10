@@ -1,0 +1,25 @@
+# L32 reachHint [166,9 -> 165,12]: with the Drill Mitts (from the blocks just above), jump and press DOWN+B over the crate
+# hatch in the foredeck: the dive bores through both crates into the forward hold with gem 2. Then drill east out of the hold.
+# run: node tools/drive.js "level=32&x=166&y=9&power=drill" .scratch/r32g2 @tools/replays/L32_gem2_drillhold.txt
+wait:400
+down:z
+wait:200
+up:z
+down:ArrowDown
+tap:x
+wait:200
+up:ArrowDown
+wait:700
+shot
+eval:(()=>{const L=J.game.level;return {p:[L.player.x/16|0,L.player.y/16|0],gems:L.gems}})()
+down:ArrowLeft
+wait:500
+up:ArrowLeft
+down:ArrowRight
+wait:250
+tap:x
+wait:600
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const L=J.game.level;return {p:[L.player.x/16|0,L.player.y/16|0],gems:L.gems}})()

@@ -204,7 +204,7 @@
 
     // ---------- the channel: Ferryback carries Jamie across ----------
     m.e(60, 14, 'turtle:0');
-    m.coins(62, 12, 12);
+    m.coins(63, 13, 11);
     m.fill(77, 13, 80, 16, '#'); // sandbar
 
     // ---------- wreck 2 (deck row 10): crab, gull, a cannon at the bow ----------
@@ -212,11 +212,11 @@
     m.str(86, 6, '?c?');
     m.e(92, 4, 'gull');
     m.e(96, 9, 'crab:edge');
-    m.e(103, 9, 'cannon:l');
+    m.e(101, 9, 'cannon:l');
     m.coins(84, 9, 4);
 
     // ---------- the barrel chain: an auto barrel hands Jamie to an aiming barrel ----------
-    m.e(106, 8, 'barrel:r:auto:9');
+    m.e(105, 8, 'barrel:r:auto:10'); // level with the deck: just walk in
     m.e(115, 8, 'barrel:r:aim:10:ur'); // flips between RIGHT (wreck 3) and UP-RIGHT (gem 1)
     for (const [cx, cy] of [[117, 6], [118, 5], [119, 4], [120, 3]]) m.set(cx, cy, 'o'); // the up-right line
     m.coins(118, 8, 5); // the right line
@@ -264,12 +264,13 @@
     m.fill(227, 13, 233, 16, '#'); // the ghost ship's gangway
     m.door(228, 12, { to: 'ghost', door: 2 });
     m.set(231, 12, 'k');
-    m.e(235, 9, 'barrel:ur:hold:12');
-    m.e(239, 5, 'barrel:dr:hold:12');
-    m.e(243, 9, 'barrel:ur:hold:12');
-    m.e(247, 5, 'barrel:r:hold:9');
-    m.fill(250, 8, 251, 16, '#'); m.e(251, 7, 'cannon:l'); // a sea stack with a cannon on it
-    m.e(241, 16, 'puffer:2'); m.e(245, 16, 'puffer:0');
+    // the barrels sit on rows 10 and 6; the cannon's line (row 8) only crosses the flights between them
+    m.e(234, 10, 'barrel:ur:hold:12');
+    m.e(238, 6, 'barrel:dr:hold:12');
+    m.e(242, 10, 'barrel:ur:hold:12');
+    m.e(246, 6, 'barrel:r:hold:9');
+    m.fill(250, 9, 251, 16, '#'); m.e(250, 8, 'cannon:l'); // a sea stack with a cannon on it
+    for (const cx of [236, 240, 244]) m.set(cx, 8, 'o'); // coins where the flights cross the cannon's line
     m.fill(254, 13, W - 1, 16, '#'); // the far beach
     m.coins(255, 12, 4);
     m.set(262, 12, 'E');
@@ -305,7 +306,7 @@
     h.e(6, 12, 'pswitch:10');
     // a brick tower with coin stairs inside: on the switch the bricks turn to coins and the coins to blocks
     h.fill(12, 5, 19, 12, 'b');
-    for (const [cx, cy] of [[13, 11], [15, 9], [17, 7], [19, 5]]) h.set(cx, cy, 'o');
+    for (const [cx, cy] of [[13, 11], [14, 11], [15, 9], [16, 9], [17, 7], [18, 7], [19, 5]]) h.set(cx, cy, 'o');
     h.fill(20, 5, 24, 5, '#'); h.set(23, 4, '3'); h.set(22, 4, '+');
     h.fill(26, 4, 33, 12, 'b'); // the coin rush
     h.coins(3, 8, 6);

@@ -1,0 +1,14 @@
+# L32 reachHint [24,12 -> 36,10]: hop into the first barrel on the beach, press JUMP, land on wreck 1.
+# run: node tools/drive.js "level=32&x=23&y=12" .scratch/r32b1 @tools/replays/L32_barrel1.txt
+wait:500
+down:ArrowRight
+down:z
+wait:250
+up:z
+up:ArrowRight
+wait:300
+shot
+tap:z
+wait:1400
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state}})()
