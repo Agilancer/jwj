@@ -1,7 +1,8 @@
-# Level 38 super-secret (needs the PAIR Blink Charm + Thunder Rod): the Reliquary.
-# Walk left against the 2-thick wall beside the start and Blink through it into the pocket, take its door; inside, a
-# Thunder bolt sets off the lucky block on the floor (nothing else can bump it), a vine grows up
-# through the ceiling hole and Jamie climbs to the relic attic. Reach hint: reliquary [11,23 -> 10,8].
+# Level 38 pair super-secret (needs Blink Charm + Thunder Rod, both from the item-block fork at the
+# start): the Reliquary. Two locks in sequence. Lock 1: walk left against the glass wall beside the
+# start and Blink through it into the pocket, then take its door. Lock 2: inside, Thunder the dead
+# conduit on the floor; while it is lit (10 s) the portcullis to the relic hall is up. Hop the
+# conduit and run in. No reach hint is needed (reach.js treats lock entities as open).
 # Run: node tools/drive.js "level=38&power=blink&power2=thunder" /tmp/l38r @tools/replays/L38_reliquary.txt
 # (x = slot 1 action = Blink, c = slot 2 action = Thunder)
 wait:600
@@ -21,25 +22,18 @@ up:ArrowUp
 wait:1200
 eval:J.game.level.room.name
 down:ArrowRight
-wait:520
-up:ArrowRight
-wait:300
-tap:c
 wait:900
-down:ArrowRight
-wait:450
-down:ArrowUp
-down:z
-wait:110
 up:ArrowRight
 wait:200
+tap:c
+wait:500
+eval:(() => { const g = J.game.level.entities.find((e) => e.isLock && e.mode); return g ? 'gate off ' + Math.round(g.off) : 'no gate'; })()
+down:ArrowRight
+down:z
+wait:250
 up:z
-wait:3050
-down:ArrowLeft
-tap:z
-up:ArrowUp
-wait:600
-up:ArrowLeft
+wait:1500
+up:ArrowRight
 wait:300
 shot
-eval:(() => { const L = J.game.level, p = L.player; return { room: L.room.name, tx: +(p.cx / 16).toFixed(1), ty: +(p.bottom / 16 - 1).toFixed(1), state: p.state, secrets: L.secretsFound && L.secretsFound.size }; })()
+eval:(() => { const L = J.game.level, p = L.player; return { room: L.room.name, tx: +(p.cx / 16).toFixed(1), ty: +(p.bottom / 16 - 1).toFixed(1), state: p.state, hearts: p.hearts, secrets: L.secretsFound && L.secretsFound.size }; })()

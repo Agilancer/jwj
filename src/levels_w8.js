@@ -431,15 +431,18 @@
   (() => {
     const m = new R(232);
     m.ground(0, 231);
-    // the far west: the Reliquary pocket behind a 2-thick wall of glass-rock (the world's super-
-    // secret: Blink through the wall, then Thunder the block inside). A torch marks the wall.
-    m.fill(0, 0, 1, 16, 'X'); m.fill(2, 0, 4, 9, 'X'); m.fill(5, 3, 6, 13, 'X');
+    // the far west: the Reliquary pocket behind a pane of glass (the world's pair super-secret:
+    // Blink through the glass wall, then Thunder the conduit inside). A torch marks the glass.
+    m.fill(0, 0, 1, 16, 'X'); m.fill(2, 0, 4, 9, 'X'); m.fill(5, 3, 6, 9, 'X');
+    m.e(5, 13, 'glasswall:4:2');
     m.door(3, 13, { to: 'reliquary', door: 0, secret: true });
     m.set(7, 10, 'T');
     m.set(9, 13, '@');
     m.e(11, 13, 'lamp:120:on');
-    // -- INTRO: a Thunder Rod (it lights the dark), lamps along the floor, the Gloomhound's debut
-    m.str(14, 10, 'b!b'); m.items.push({ x: 15, y: 10, item: 'thunder' });
+    // -- INTRO: the ability fork, three item blocks for two slots: Thunder Rod, Blink Charm,
+    //    Shadow Cloak. Thunder downs hound pairs, Cloak opens the laser cache in the gallery, and
+    //    only Blink + Thunder together open the Reliquary behind Jamie. Lamps, the Gloomhound's debut.
+    m.lucky(13, 10, 'thunder'); m.set(14, 10, 'b'); m.lucky(15, 10, 'blink'); m.set(16, 10, 'b'); m.lucky(17, 10, 'cloak');
     m.e(19, 13, 'lamp');
     m.coins(21, 12, 3);
     m.e(28, 13, 'hound');
@@ -455,13 +458,16 @@
     m.e(57, 6, 'mage');
     m.set(55, 4, '1'); m.coins(60, 5, 3);
     m.e(64, 6, 'key');
+    // the gallery's far end: a laser grid (Shadow Cloak only) seals a little relic cache
+    m.fill(67, 3, 72, 6, '.'); m.e(67, 6, 'lasergrid:4');
+    m.set(70, 6, '+'); m.e(71, 6, 'chest:1up'); m.coins(68, 4, 3);
     m.e(62, 6, 'lamp');
     m.e(72, 9, 'lock:5');
     m.e(69, 13, 'lamp');
     m.set(76, 13, 'k');
-    // -- GATE 2: the switch-block stair. A Blink Charm first. Bump the red switch: the stair to key 2
-    //    appears, but the red bridge over the lava goes. Climb, take the key, flip it back, cross.
-    m.str(81, 10, '!'); m.items.push({ x: 81, y: 10, item: 'blink' });
+    // -- GATE 2: the switch-block stair. Bump the red switch: the stair to key 2 appears, but the
+    //    red bridge over the lava goes. Climb, take the key, flip it back, cross.
+    m.set(81, 10, '?');
     m.e(84, 13, 'lamp');
     m.e(88, 10, 'switch:red');
     for (const [x, y] of [[91, 11], [92, 11], [94, 9], [95, 9], [97, 7], [98, 7]]) m.e(x, y, 'sblock:red:off');
@@ -506,16 +512,20 @@
       reachHints: [[52, 13, 46, 6], [46, 6, 52, 13], [88, 13, 99, 5], [105, 13, 114, 13], [134, 13, 138, 7]],
     });
 
-    // the Reliquary (super-secret: Blink + Thunder). Blink through the wall at the west end; inside,
-    // a lucky block sits on the floor (nothing can bump it from below): a Thunder bolt sets it off
-    // and a vine grows up through the hole in the ceiling to the relic attic.
-    const r = new R(22, 26, { theme: 'obsidian', indoor: true, bgwall: 'all', ambient: 'motes', music: 'dominion' });
-    r.fill(0, 0, 21, 25, 'X'); r.fill(2, 4, 19, 8, '.'); r.fill(2, 12, 19, 23, '.'); r.fill(11, 9, 12, 11, '.');
-    r.door(4, 23, { to: 'main', door: 0 });
-    r.lucky(12, 23, 'vine');
-    r.e(7, 23, 'lamp:120:on');
-    r.set(5, 8, '+'); r.e(8, 8, 'chest:1up'); r.coins(15, 7, 4); r.e(17, 8, 'lamp:100:on');
-    r.e(16, 23, 'chest:coins20');
+    // the Reliquary (pair super-secret, lock 2 of 2): a dead conduit on the floor of the
+    // antechamber. Only a Thunder bolt lights it, and while it is lit the portcullis to the relic
+    // hall stays up (10 s). Jamie can only be in here with Blink, so the pair is Blink + Thunder.
+    const r = new R(32, 17, { theme: 'obsidian', indoor: true, bgwall: 'all', ambient: 'motes', music: 'dominion' });
+    r.ground(0, 31); r.fill(0, 0, 31, 3, 'X'); r.fill(0, 0, 1, 16, 'X'); r.fill(30, 0, 31, 16, 'X');
+    r.fill(2, 4, 12, 8, 'X'); r.fill(13, 4, 17, 10, 'X');
+    r.door(4, 13, { to: 'main', door: 0 });
+    r.e(6, 13, 'lamp:120:on');
+    r.e(10, 13, 'conduit:a:10');
+    r.e(15, 13, 'gate:a:3');
+    r.e(19, 13, 'lamp:120:on'); r.e(28, 13, 'lamp:120:on');
+    r.fill(21, 10, 26, 10, 'X'); r.set(22, 9, '+'); r.e(25, 9, 'chest:1up');
+    r.coins(21, 12, 6); r.coins(22, 7, 4);
+    r.e(27, 13, 'chest:coins30');
 
     // bonus: the switch vault (mini-puzzle): the red stair takes Jamie up, but the red wall stays
     // shut while the stair stands; flip it again from the landing to open the way to gem 3
@@ -531,7 +541,7 @@
     v.coins(10, 13, 6); v.e(24, 13, 'lamp:110:on');
     J.addLevel(38, {
       name: 'Obsidian Labyrinth', short: '38 OBSIDIAN LABYRINTH', theme: 'obsidian', music: 'dominion', tagline: 'THREE GATES, THREE KEYS', secrets: 4, par: 300,
-      rooms: { main, reliquary: r.room({ reachHints: [[11, 23, 10, 8]] }), vault: v.room({ reachHints: [[8, 13, 19, 5], [19, 5, 25, 5]] }) },
+      rooms: { main, reliquary: r.room(), vault: v.room({ reachHints: [[8, 13, 19, 5], [19, 5, 25, 5]] }) },
     });
   })();
 
