@@ -1,0 +1,27 @@
+# Level 18 main (no reachHint; demonstration of the forced cloak and the key-C backtrack): cloak at the
+# mouth of the iron-maiden Ward, walk through untouched, take key C, ride the mirror home behind the
+# stair landing and let the key open lock C (the upper hall to the goal is then open).
+# run: node tools/drive.js "level=18&x=201&y=13&power=cloak" .scratch/r18w @tools/replays/L18_cloak_ward.txt
+# expect "after ward" with 3 hearts and the cloak kept, then ["main",185,7,3,"cloak",[40,100]]
+# (locks A and B still shut because this run starts past them; lock C at 183 is gone)
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{const t=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+wait:700
+eval:__walkTo(203*16+6)
+wait:600
+tap:KeyX
+eval:__walkTo(213*16+8)
+wait:1400
+eval:(()=>{const p=J.game.level.player;return ["after ward",Math.floor(p.cx/16),p.hearts,p.powers[0]]})()
+eval:__walkTo(222*16+8)
+wait:1200
+eval:__walkTo(222*16+8)
+wait:500
+down:ArrowUp
+wait:300
+up:ArrowUp
+wait:900
+eval:__walkTo(185*16+8)
+wait:2200
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),p.hearts,p.powers[0],L.room.entities.filter(e=>e.kind==='lock'&&!e.dead&&!e.opening).map(e=>Math.floor(e.x/16))]})()

@@ -25,6 +25,7 @@
     // -- calm: the farm gate, then the first Jack-o'-Trot alone on open ground
     m.set(26, 13, '@');
     m.set(21, 9, 'T');
+    m.e(30, 10, 'seerblock:12'); // the Seer Block debut: its eye peeks back at the pocket behind the start
     m.coins(31, 11, 4);
     m.e(43, 13, 'jacko');
     // -- intro: a cider barrel at the foot of a hay bank too tall to jump; it only fires upward
@@ -55,7 +56,7 @@
     m.coins(117, 9, 3); m.coins(123, 9, 4);
     // -- rest: checkpoint bell and a Frost Mint (frozen Jack-o'-Trots leave no flame)
     m.set(133, 13, 'k');
-    m.str(136, 10, '?'); m.lucky(137, 10, 'frost'); m.str(138, 10, '?');
+    m.str(136, 10, '?'); m.lucky(137, 10, 'frost'); m.e(138, 10, 'magnetblock:14'); // the magnet pulls the barrel-line coins
     m.ground(139, 143, 13); m.e(141, 12, 'jacko:edge');
     // -- twist: aiming barrels over the bog. They tick up / up-right / right: fire on the arrow.
     //    Right = the low road, up-right = a high barrel and coins, up = straight back in.
@@ -113,7 +114,7 @@
       ],
     });
     // -- bonus: the Cider Cellar. A red ring starts the clock; the red coins hang on barrel lines.
-    const c = new R(30, 15, { theme: 'pumpkin', indoor: true, bgwall: 'all', music: 'spooky' });
+    const c = new R(30, 15, { theme: 'pumpkin', indoor: true, bgwall: 'all', music: 'spooky', ambient: 'motes' });
     c.fill(0, 0, 29, 1, '#'); c.ground(0, 29, 13); c.fill(0, 0, 0, 14, '#'); c.fill(29, 0, 29, 14, '#');
     c.door(2, 12, { to: 'main', door: 1 });
     c.e(5, 12, 'redring:1up:12');
@@ -199,6 +200,7 @@
     m.door(184, 5, { to: 'crypt', door: 0, secret: true });
     m.door(189, 13, { hidden: true }); // the crypt's way out
     m.e(184, 10, 'bat'); // hangs under the gatehouse
+    m.e(201, 10, 'heartblock'); // a landmark and a heart before the gauntlet
     m.e(197, 13, 'grabber:4');
     m.coins(192, 11, 4);
     // -- conclusion: the bell gauntlet. Ghost platforms over the pit swap every time a bell is
@@ -213,6 +215,8 @@
     // -- home: the Shygeist, alone on safe ground at the end (it follows whoever turns their back,
     //    so it must not meet Jamie before the gauntlet)
     m.e(238, 8, 'shygeist');
+    m.e(232, 10, 'frostblock'); // freeze the Shygeist and the Grabber's hand
+    m.e(234, 13, 'grabber:3');
     m.coins(235, 11, 5, -1);
     m.set(247, 13, 'E');
     const main = m.room({
@@ -225,7 +229,7 @@
       ],
     });
     // -- bonus: the Crypt. Its bells only ring in here (colour state is per room).
-    const c = new R(44, 15, { theme: 'graveyard', indoor: true, bgwall: 'all', music: 'spooky' });
+    const c = new R(44, 15, { theme: 'graveyard', indoor: true, bgwall: 'all', music: 'spooky', ambient: 'motes' });
     c.fill(0, 0, 43, 5, '#'); c.ground(0, 43, 13); c.fill(0, 0, 0, 14, '#'); c.fill(43, 0, 43, 14, '#');
     c.door(2, 12, { to: 'main', door: 1 });
     c.e(9, 8, 'switch:red'); c.e(5, 8, 'switch:yellow');
@@ -242,6 +246,117 @@
     J.addLevel(17, {
       name: 'Gravestone Grove', short: '17 GRAVESTONE GROVE', theme: 'graveyard', music: 'spooky', tagline: 'RING THE SPIRIT BELLS!', secrets: 3, par: 260,
       rooms: { main, crypt },
+    });
+  })();
+
+  // ============================================================
+  // LEVEL 18 - HAUNTED MANOR (find the three keys to open the grand stair)
+  // A key chain with backtracking: each lock is met before its key. Key A is west of the foyer,
+  // key B is in the dark library, key C is past the cloak ward, and its mirror carries Jamie back
+  // behind the last lock. Checkpoints sit just past locks A and B, so a respawn never puts
+  // Jamie behind a lock that has closed again (the level is rebuilt on respawn).
+  // ============================================================
+  (() => {
+    const m = new R(230, 17, { indoor: true, bgwall: 'windows', ambient: 'motes' });
+    m.ground(0, 229); m.fill(0, 0, 229, 2, '#'); m.fill(0, 3, 0, 13, '#'); m.fill(229, 3, 229, 13, '#');
+    // -- the West Gallery: key A on its plinth, guarded by Mr. Vanish (alone). A mirror pair
+    //    reaches a sealed portrait alcove with gem 1.
+    m.set(3, 13, 'X'); m.e(3, 12, 'key');
+    m.e(14, 9, 'vanish:8');
+    m.fill(3, 3, 9, 3, '#'); m.fill(3, 7, 9, 7, '#'); m.fill(3, 4, 3, 6, '#'); m.fill(9, 4, 9, 6, '#');
+    m.e(5, 6, 'tele:g'); m.e(20, 13, 'tele:g');
+    m.set(7, 5, '1'); m.set(8, 6, 'o'); m.set(6, 5, 'o');
+    m.set(9, 10, 'o'); m.set(10, 10, 'o'); m.hidden(11, 10, '1up'); m.set(12, 10, 'o');
+    m.coins(16, 12, 3);
+    // -- the Foyer: Jamie starts between the first lock and the gallery. The Seer Block shows
+    //    the gallery's hidden block from here.
+    m.set(30, 13, '@');
+    m.e(33, 10, 'seerblock:12');
+    m.set(27, 9, 'T'); m.set(37, 9, 'T');
+    m.fill(40, 3, 40, 10, '#'); m.e(40, 11, 'lock:3');
+    m.set(43, 13, 'k');
+    // -- the East Hall: a Bonestack alone, the library door, a bomb-sealed treasury alcove
+    m.e(52, 13, 'bonestack:2');
+    m.coins(46, 11, 4, -1);
+    m.door(60, 13, { to: 'library', door: 0 });
+    m.set(58, 9, 'T'); m.set(62, 9, 'T');
+    m.e(68, 3, 'bat');
+    m.coins(65, 11, 6, -1);
+    m.e(84, 13, 'bonestack:3');
+    m.coins(80, 10, 3);
+    // lock B hangs under a thick lintel; high in it, a treasury alcove sealed with crates. The
+    // Bomb Block beside the seal is the tell (and the key).
+    m.fill(96, 3, 100, 10, '#'); m.fill(97, 8, 99, 9, '.');
+    m.set(96, 8, 'b'); m.set(96, 9, 'b');
+    m.door(98, 9, { to: 'treasury', door: 0, secret: true });
+    m.str(92, 12, '----'); m.e(95, 8, 'bombblock');
+    m.e(100, 11, 'lock:3');
+    m.set(103, 13, 'k');
+    // -- the Cloak wing: the Shadow Cloak debut. First use: a Bonestack too tall to jump in a
+    //    low corridor (phase through it).
+    m.str(107, 10, 'b'); m.lucky(108, 10, 'cloak'); m.str(109, 10, 'b');
+    m.fill(114, 3, 124, 10, '#');
+    m.e(122, 13, 'bonestack:3');
+    m.coins(115, 12, 9);
+    m.coins(128, 11, 5, -1);
+    // -- under the upper hall: the slab overhead is the floor of the last corridor
+    m.fill(140, 8, 189, 8, '#');
+    m.fill(137, 3, 139, 8, '#'); // the upper hall is sealed at its west end: no flying in from below
+    m.e(150, 9, 'bat');
+    m.coins(143, 12, 4); m.coins(170, 12, 4);
+    // -- the grand stair: floating steps up to the landing, where lock C bars the upper hall
+    m.str(195, 11, '---'); m.str(191, 9, '---');
+    m.e(183, 3, 'lock:5');
+    // -- the Ward (forced cloak): an iron-maiden passage, spikes above and below, too low to jump
+    //    and too long to hop. A refill block waits at its mouth.
+    m.str(199, 10, 'b'); m.lucky(200, 10, 'cloak'); m.str(201, 10, 'b');
+    m.fill(204, 3, 211, 9, '#'); m.fill(204, 10, 211, 10, 'v'); m.fill(204, 14, 211, 14, '^');
+    // -- key C, the mirror home (it lands behind lock C), and the iron-maiden closet: a spiked
+    //    pocket only the cloak walks safely (laser-grid lock spot), gem 3 at the back
+    m.e(220, 13, 'key');
+    m.e(222, 13, 'tele:m'); m.e(187, 7, 'tele:m');
+    m.fill(224, 14, 228, 14, '^'); m.fill(224, 11, 228, 11, 'v'); m.fill(224, 3, 228, 10, '#');
+    m.set(228, 13, '3'); m.set(226, 13, 'o'); m.set(225, 12, '+');
+    m.coins(215, 11, 3);
+    // -- the upper hall: the walk home to the bell, a Shygeist and Mr. Vanish
+    m.e(170, 7, 'bonestack:2');
+    m.e(158, 5, 'vanish:6');
+    m.coins(176, 6, 5); m.coins(150, 6, 5);
+    m.set(143, 7, 'E');
+    const main = m.room({
+      reachHints: [
+        [20, 13, 5, 6], // the gallery mirror pair to the portrait alcove (gem 1)
+        [94, 11, 97, 9], // the Bomb Block blows the crate seal of the treasury alcove
+      ],
+    });
+    // -- the Library: dark, lamps to light, shelves to climb; key B on the top shelf, gem 2 in
+    //    the far top corner
+    const l = new R(48, 17, { theme: 'manor', indoor: true, bgwall: 'all', dark: true, ambient: 'motes', music: 'spooky' });
+    l.ground(0, 47); l.fill(0, 0, 47, 2, '#'); l.fill(0, 3, 0, 13, '#'); l.fill(47, 3, 47, 13, '#');
+    l.door(3, 13, { to: 'main', door: 0 });
+    for (const [a, b, y] of [[8, 14, 11], [16, 22, 8], [24, 30, 11], [32, 38, 8], [40, 46, 5], [11, 13, 6], [4, 8, 5]]) l.str(a, y, '-'.repeat(b - a + 1));
+    l.e(44, 4, 'key');
+    l.set(5, 4, '2'); l.set(7, 4, 'o'); l.set(6, 4, '+');
+    for (const x of [6, 19, 28, 36]) l.e(x, 12, 'lamp:110');
+    l.e(35, 5, 'shygeist');
+    l.e(20, 3, 'spider:5');
+    l.coins(9, 10, 5); l.coins(25, 10, 5); l.coins(33, 7, 5); l.coins(41, 4, 3);
+    const library = l.room();
+    // -- bonus: the Treasury. The P-switch turns the coin trail into steps up to the shelf.
+    const t = new R(36, 15, { theme: 'manor', indoor: true, bgwall: 'all', ambient: 'motes', music: 'spooky' });
+    t.fill(0, 0, 35, 1, '#'); t.ground(0, 35, 13); t.fill(0, 0, 0, 14, '#'); t.fill(35, 0, 35, 14, '#');
+    t.door(2, 12, { to: 'main', door: 1 });
+    t.e(7, 12, 'pswitch:9');
+    for (const [x, y] of [[11, 11], [12, 11], [14, 9], [15, 9], [17, 7], [18, 7], [20, 5], [21, 5]]) t.set(x, y, 'o');
+    t.str(24, 7, '##########');
+    t.e(28, 3, 'slotblock'); t.e(32, 6, 'chest:coins15');
+    t.fill(26, 10, 33, 12, 'b');
+    t.coins(4, 12, 2); t.coins(26, 6, 3);
+    t.set(5, 9, 'T'); t.set(23, 9, 'T');
+    const treasury = t.room();
+    J.addLevel(18, {
+      name: 'Haunted Manor', short: '18 HAUNTED MANOR', theme: 'manor', music: 'spooky', tagline: 'FIND THE THREE KEYS!', secrets: 4, par: 300,
+      rooms: { main, library, treasury },
     });
   })();
 })();
