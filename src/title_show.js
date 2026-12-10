@@ -49,6 +49,22 @@
       if (Math.abs(this.px) < 0.3) this.px = 0; if (Math.abs(this.py) < 0.3) this.py = 0;
     },
   };
+  // shared particle specs: effects that are emitted every few frames fill one of these in and the pool
+  // copies it, so nothing is allocated per frame
+  const DUSTO = { type: 'smoke', color: ['#fff6e0', '#e8dcc8', '#c8b8a8'], speed: 1.2, angle: 0, spread: 0, life: 20, size: 2, drag: 0.9, g: -0.02 };
+  const SPK1 = { type: 'star', color: null, speed: 1.6, life: 26, size: 1, fade: true, drag: 0.9 };
+  const SPK2 = { color: null, speed: 2, life: 24, size: 1, fade: true, drag: 0.92 };
+  const P_COIN = { type: 'star', x: 0, y: 0, vx: 0, vy: 0, life: 12, color: '#ffe27a', fade: true };
+  const P_LEAF = { type: 'leaf', x: 0, y: 0, vx: 0, vy: 0, life: 50, color: '#6cc04a' };
+  const P_LEAF2 = { type: 'leaf', x: 0, y: 0, vx: 0, vy: 0, life: 60, color: '#b8a040' };
+  const P_SNOW = { type: 'smoke', x: 0, y: 0, vx: 0, vy: 0, life: 14, size: 1.5, color: '#ffffff' };
+  const P_EMBER = { type: 'ember', x: 0, y: 0, vx: 0, vy: 0, life: 26, size: 2 };
+  const P_SMOKE = { type: 'smoke', x: 0, y: 0, vx: 0, vy: 0, life: 40, size: 2.5, color: '#5a4a5a' };
+  const P_FUSE = { type: 'spark', x: 0, y: 0, vx: 0, vy: 0, life: 8, len: 2, color: '#ffe070' };
+  const P_GUST = { type: 'spark', x: 0, y: 0, vx: 0, vy: 0, life: 18, len: 6, color: '#ffffff', fade: true };
+  const P_SPRAY = { type: 'bubble', x: 0, y: 0, vx: 0, vy: 0, life: 14, size: 1, color: '#ffffff' };
+  const P_ICE = { type: 'star', x: 0, y: 0, vx: 0, vy: 0, life: 10, color: '#c8f0ff', fade: true };
+  const spit = (o, x, y, vx = 0, vy = 0) => { o.x = x; o.y = y; o.vx = vx; o.vy = vy; return W.particles.add(o); };
   const W = {
     t: 0, wind: 0, room: null, player: null, cam, ents: [], stopT: 0, slow: 0,
     fl: { c: '#ffffff', t: 0, n: 1, a: 0 },
@@ -59,11 +75,11 @@
     add(e) { if (W.ents.length < 12) W.ents.push(e); },
     popScore(x, y, n, c) { if (n) this.particles.add({ type: 'text', text: num(n), x, y, life: 40, color: c || '#fff6d0' }); },
     popText(x, y, s, c) { this.particles.add({ type: 'text', text: s, x, y, life: 60, color: c || '#ffe27a' }); },
-    dust(x, y, n = 4, dir = 0) { this.particles.burst(x, y, n, { type: 'smoke', color: ['#fff6e0', '#e8dcc8', '#c8b8a8'], speed: 1.2, angle: dir ? (dir > 0 ? 0 : Math.PI) : -Math.PI / 2, spread: dir ? 1.2 : Math.PI, life: 20, size: 2, drag: 0.9, g: -0.02 }); },
+    dust(x, y, n = 4, dir = 0) { DUSTO.angle = dir ? (dir > 0 ? 0 : Math.PI) : -Math.PI / 2; DUSTO.spread = dir ? 1.2 : Math.PI; this.particles.burst(x, y, n, DUSTO); },
     sparkle(x, y, n = 6, color = SPARK) {
       const stars = (n + 1) >> 1;
-      this.particles.burst(x, y, stars, { type: 'star', color, speed: 1.6, life: 26, size: n > 8 ? 2 : 1, fade: true, drag: 0.9 });
-      if (n - stars > 0) this.particles.burst(x, y, n - stars, { color, speed: 2, life: 24, size: 1, fade: true, drag: 0.92 });
+      SPK1.color = color; SPK1.size = n > 8 ? 2 : 1; this.particles.burst(x, y, stars, SPK1);
+      if (n - stars > 0) { SPK2.color = color; this.particles.burst(x, y, n - stars, SPK2); }
     },
   };
   W.particles = new J.Particles(W);
@@ -308,8 +324,9 @@
   });
   const hop = (h = 10) => jump((a) => a.x, undefined, h);
   // jump on a foe (homing on it); done once Jamie bounces off it (the bounce goes on into the next command)
-  const stomp = (foe, h = 18) => {
-    const j = jump(() => foe.x, () => foe.y - foe.h, h);
+  const THRU = { thru: true }; // jump option: pass through the logo letters
+  const stomp = (foe, h = 18, o) => {
+    const j = jump(() => foe.x, () => foe.y - foe.h, h, o);
     return { s(a) { j.s(a); }, u(a) { if (a.lastStomp === foe) return true; if (!foe.active || foe.dying) { return j.u(a); } return j.u(a); } };
   };
   // bonk a block from below (head first), then fall back down
@@ -428,7 +445,7 @@
     if (a.emoT > 0 && --a.emoT === 0) a.emo = '';
     if (a.bumpT > 0) a.bumpT--;
     if (a.kind !== 'jamie' && (a.anim === 2 || (a.anim === 1 && (Math.abs(a.vx) > 0.05 || !a.phys || !a.on)))) a.ft++;
-    if (a.kind === 'coin' && a.popT) { a.popT--; if (a.popT % 3 === 0) W.particles.add({ type: 'star', x: a.x + J.rr(-3, 3), y: a.y - 4, life: 12, color: '#ffe27a', fade: true }); if (!a.popT) { W.sparkle(a.x, a.y - 7, 6); W.particles.add({ type: 'pow', x: a.x, y: a.y - 7, size: 2, color: '#ffe27a' }); W.popScore(a.x, a.y - 12, 200); despawn(a); } }
+    if (a.kind === 'coin' && a.popT) { a.popT--; if (a.popT % 3 === 0) spit(P_COIN, a.x + J.rr(-3, 3), a.y - 4); if (!a.popT) { W.sparkle(a.x, a.y - 7, 6); W.particles.add({ type: 'pow', x: a.x, y: a.y - 7, size: 2, color: '#ffe27a' }); W.popScore(a.x, a.y - 12, 200); despawn(a); } }
     if (a.trail && (W.t & 3) === 0) J.fx.trail(W, a.x, a.y - a.h / 2, a.trail, a.trailC);
     if (a.dying) {
       a.dieT++;
@@ -714,7 +731,7 @@
     const j = S.jamie(-20);
     S.run(
       on(j, seq(run(w * 0.11), jump(w * 0.35, 'floor', 46), run(w * 0.37), jump(w * 0.61, 'floor', 54), run(blk.x), wait(4),
-        rep(5, seq(bump(blk), wait(10))), until(() => !LIST.some((b) => b.active && b.kind === 'item')), pose('win', 40), wait(10), exit(1))),
+        rep(5, seq(bump(blk), wait(10))), until(() => !anyKind('item')), pose('win', 40), wait(10), exit(1))),
       waitFor(j), wait(10),
     );
   });
@@ -781,7 +798,7 @@
     j.onGet = null;
     S.run(
       on(j, seq(run(bl[0].x), bump(bl[0]), run(bl[1].x), bump(bl[1]), run(bl[2].x), bump(bl[2]), run(bl[3].x), bump(bl[3]), wait(20),
-        run(S.vw * 0.8), until(() => !LIST.some((b) => b.active && b.kind === 'item')), call((a) => { a.variant = 'flame'; a.sil = '#ffffff'; S.flash('#fff6c0', 4, 0.3); }), wait(4), call((a) => { a.sil = ''; }),
+        run(S.vw * 0.8), until(() => !anyKind('item')), call((a) => { a.variant = 'flame'; a.sil = '#ffffff'; S.flash('#fff6c0', 4, 0.3); }), wait(4), call((a) => { a.sil = ''; }),
         pose('win', 36), exit(1))),
       waitFor(j), wait(10),
     );
@@ -861,12 +878,12 @@
       spr(ctx, 'bean_bud', X + Math.round(Math.sin((GY - h) * 0.09) * 2), GY - h + 4);
     }, { x: sx, y: GY, layer: 1, k1: 0 });
     const j = S.jamie(S.vw + 20, { variant: 'seed', gearB: (ctx, a, X, Y) => spr(ctx, 'acc_seedbag', X - (a.flip ? -1 : 1) * 6, Y - 6, a.flip) });
-    const grow = { s() {}, u() { const H = GY - topY(); stalk.k1 = Math.min(H, stalk.k1 + 2.2); if ((W.t & 7) === 0) W.particles.add({ type: 'leaf', x: sx + J.rr(-4, 4), y: GY - stalk.k1, vx: J.rr(-0.6, 0.6), vy: -0.4, life: 50, color: '#6cc04a' }); return stalk.k1 >= H; } };
-    const wither = { s() {}, u(a) { stalk.k1 = Math.max(0, stalk.k1 - 1.1); a.y = Math.min(GY, Math.max(a.y, GY - stalk.k1 + 10)); a.pose = 'climb1'; if ((W.t & 5) === 0) W.particles.add({ type: 'leaf', x: sx + J.rr(-6, 6), y: GY - stalk.k1, vx: J.rr(-0.8, 0.8), vy: 0.3, life: 60, color: '#b8a040' }); return stalk.k1 <= 0 || a.y >= GY; } };
+    const grow = { s() {}, u() { const H = GY - topY(); stalk.k1 = Math.min(H, stalk.k1 + 2.6); if ((W.t & 7) === 0) spit(P_LEAF, sx + J.rr(-4, 4), GY - stalk.k1, J.rr(-0.6, 0.6), -0.4); return stalk.k1 >= H; } };
+    const wither = { s() {}, u(a) { stalk.k1 = Math.max(0, stalk.k1 - 1.1); a.y = Math.min(GY, Math.max(a.y, GY - stalk.k1 + 10)); a.pose = 'climb1'; if ((W.t & 5) === 0) spit(P_LEAF2, sx + J.rr(-6, 6), GY - stalk.k1, J.rr(-0.8, 0.8), 0.3); return stalk.k1 <= 0 || a.y >= GY; } };
     S.run(
       on(j, seq(walk(sx + 12), face(-1), pose('crouch', 14), call(() => { const s = S.prop('seed', sx, GY - 8, { phys: true, lands: true, vx: -0.3, vy: -1 }); if (s) s.run(fall(), wait(10), remove()); sfx('sprout', 2); }), wait(24),
-        set({ pose: 'lookup' }), grow, set({ pose: '' }), emote('ts_bang', 30), wait(20), walk(sx), climbTo(() => topY() + 6, 1.1), call((a) => { a.phys = true; }), jump(R.cx, 'logo', 10),
-        wait(10), routine(2, 50), walk(R.x1 - 4), call((a) => { a.x = sx; }), climbTo(() => topY() + 18, 2), wither, call((a) => { a.pose = ''; a.phys = true; a.y = GY; a.on = 'floor'; }), pose('sad', 30), exit(-1))),
+        set({ pose: 'lookup' }), grow, set({ pose: '' }), emote('ts_bang', 30), wait(20), walk(sx), climbTo(() => topY() + 6, 1.3), call((a) => { a.phys = true; }), jump(R.cx, 'logo', 10),
+        wait(10), routine(2, 40), walk(R.x1 - 4), call((a) => { a.x = sx; }), climbTo(() => topY() + 18, 2), wither, call((a) => { a.pose = ''; a.phys = true; a.y = GY; a.on = 'floor'; }), pose('sad', 30), exit(-1))),
       waitFor(j), wait(10),
     );
   });
@@ -1138,7 +1155,7 @@
       on(crab, walk(mx, 0.8)),
       on(j, seq(run(mx - 64), face(1), until(() => !crab.cmd), pose('throw', 12),
         call(() => { const s = S.prop('bubble_s', j.x + 10, j.y - 14, { phys: false, vx: 2.4 }); if (s) s.run(until((a) => a.x >= crab.x - 4), remove()); sfx('bubble', 2); }), wait(10))),
-      waitFor(j), until(() => !LIST.some((a) => a.active && a.frame === 'bubble_s')), call(() => {
+      waitFor(j), until(() => !anyFrame('bubble_s')), call(() => {
         crab.phys = false; crab.vx = 0; crab.anim = 2; crab.stompable = false; crab.solid = true; crab.h = 22; crab.y -= 4;
         crab.gearF = drawB; sfx('bubble', 2);
       }),
@@ -1166,14 +1183,15 @@
     });
     const dodge = { s() {}, u(a) { for (let i = 0; i < fb.length; i++) { const f = fb[i]; if (f.active && f.x > a.x && f.x - a.x < 30 && f.x - a.x > 18 && a.on) { a.vy = -5.6; a.on = null; a.sq = -4; } } return false; } };
     let dj = null;
+    const fbLeft = () => { for (let i = 0; i < fb.length; i++) if (fb[i].active && fb[i].x > j.x - 10) return true; return false; };
     S.run(
       on(j, seq(run(S.vw * 0.22), face(1))),
       on(b, seq(walk(S.vw * 0.78, 1), set({ anim: 0 }), anim(framesOf('baron_roar'), 7, 2), call(() => { cam.addTrauma(0.2); }),
         rep(4, seq(anim(['baron_aim1', 'baron_aim2', 'baron_aim3'], 5), set({ frame: 'baron_breath1' }), shoot, wait(6), set({ frame: 'baron_breath2' }), wait(24))), set({ frame: 'baron_inhale1' }))),
       wait(70), call(() => { dj = S.task(dodge); }),
-      until(() => !b.cmd && !fb.some((f) => f.active && f.x > j.x - 10)), wait(20), call(() => despawn(dj)),
+      until(() => !b.cmd && !fbLeft()), wait(20), call(() => despawn(dj)),
       on(j, seq(pose('throw', 8), call((a) => { const s = S.prop('iceshard', a.x + 10, a.y - 18, { phys: true, lands: false, logo: false, plat: false, vx: 3.4, vy: -3.6, gm: 0.6 }); if (s) s.run(until(() => s.x >= b.x - 30), call(() => { W.sparkle(s.x, s.y, 8, ['#ffffff', '#8ee0ff']); despawn(s); })); sfx('ice', 2); }))),
-      until(() => !LIST.some((a) => a.active && a.frame === 'iceshard')),
+      until(() => !anyFrame('iceshard')),
       on(b, seq(set({ sil: '#c8f0ff', frame: 'baron_hurt1' }), wait(6), set({ sil: '' }), anim(['baron_hurt1', 'baron_hurt2'], 6, 3), call((a) => { J.fx.poof(W, a.x - 30, a.y - 50, 1.2, ['#dddddd', '#aaaaaa']); sfx('boom', 2); cam.addTrauma(0.2); }), anim(['baron_stagger1', 'baron_stagger2'], 8, 2),
         set({ frame: '', anim: 1, flip: false, frames: framesOf('baron_walk'), rate: 4 }), walk(S.vw + 60, 1.8), remove())),
       on(j, seq(wait(40), pose('win', 40), thumbs(40), exit(1))), waitFor(b), waitFor(j), wait(10),
@@ -1275,12 +1293,15 @@
     const balls = FO.map((f, i) => S.foe(f, jg.x, GY - 60, { phys: false, rate: 6, anim: 2, k0: i * 30, stompable: true }));
     const jug = { s() {}, u() { for (let i = 0; i < balls.length; i++) { const b = balls[i]; if (!b.active || b.dying || b.k3) continue; const u = ((W.t * 1.1 + b.k0) % 90) / 90, side = u < 0.5 ? -1 : 1, v = u < 0.5 ? u * 2 : (u - 0.5) * 2; b.x = jg.x + side * (16 - 32 * v); b.y = GY - 30 - Math.sin(v * Math.PI) * 58; b.rot = (W.t * 12) % 360; } return false; } };
     const j = S.jamie(-20);
+    const settled = () => { for (let i = 0; i < balls.length; i++) { const b = balls[i]; if (b.active && !b.dying && !b.on) return false; } return true; };
     let juggler = null;
     S.run(
       call(() => { juggler = S.task(jug); }), on(j, run(S.vw * 0.3)), wait(30), on(j, seq(face(1), emote('ts_q', 50))), wait(80),
-      on(j, seq(until(() => balls[1].y < GY - 70 && balls[1].x > jg.x - 4), stomp(balls[1], 20))), until(() => !balls[1].active || balls[1].dying),
+      // keep trying (a miss just lands him back on the floor); jumps pass through the logo letters
+      on(j, forever(seq(until(() => balls[1].active && !balls[1].dying && balls[1].y < GY - 70 && balls[1].x > jg.x - 4), stomp(balls[1], 20, THRU), until((a) => !!a.on), set({ logo: true })))),
+      until(() => !balls[1].active || balls[1].dying),
       call(() => { despawn(juggler); jg.str = 'shock'; for (const b of balls) if (b.active && !b.dying) { b.k3 = 1; b.rot = 0; b.phys = true; b.on = null; b.vx = 0; } }),
-      until(() => balls.every((b) => !b.active || b.dying || b.on)), call(() => { jg.str = 'dizzy'; jg.emote('ts_star', 90); cam.addTrauma(0.15); sfx('bump', 2); for (const b of balls) if (b.active && !b.dying) killActor(b, 'spin', b.x < jg.x ? -1 : 1); }),
+      until(settled), call(() => { jg.str = 'dizzy'; jg.emote('ts_star', 90); cam.addTrauma(0.15); sfx('bump', 2); for (const b of balls) if (b.active && !b.dying) killActor(b, 'spin', b.x < jg.x ? -1 : 1); }),
       wait(40), on(j, seq(fall(), pose('win', 30))), on(jg, seq(call((a) => { a.vx = 0; }), { s() {}, u(a) { a.x += 0.9; a.flip = ((W.t >> 4) & 1) === 1; return a.x > S.vw + 40; } }, remove())),
       waitFor(jg), on(j, seq(thumbs(40), exit(1))), waitFor(j), wait(10),
     );
@@ -1475,7 +1496,7 @@
     }, { x: sx, y: GY, layer: 1 });
     S.fn(() => {}, { hide: true });
     const j = S.jamie(-20, { variant: 'frost', gearF: (ctx, a, X, Y) => { if (parts.carry) spr(ctx, parts.carry, X, Y - 27); } });
-    const roll = (from, size) => seq(call((a) => { a.x = from; }), call(() => { parts.roll = 1; parts.rs = size; }), { s() {}, u(a) { a.vx = 1.2; a.flip = false; parts.rx = a.x + 12; if ((W.t & 7) === 0) W.particles.add({ type: 'smoke', x: a.x + 6, y: GY, vy: -0.2, life: 14, size: 1.5, color: '#ffffff' }); return a.x >= sx - 12; } }, call((a) => { a.vx = 0; parts.roll = 0; }));
+    const roll = (from, size) => seq(call((a) => { a.x = from; }), call(() => { parts.roll = 1; parts.rs = size; }), { s() {}, u(a) { a.vx = 1.2; a.flip = false; parts.rx = a.x + 12; if ((W.t & 7) === 0) spit(P_SNOW, a.x + 6, GY, 0, -0.2); return a.x >= sx - 12; } }, call((a) => { a.vx = 0; parts.roll = 0; }));
     S.run(
       on(j, seq(run(S.vw * 0.2), roll(S.vw * 0.2, 'ts_snow8'), call(() => { parts.b = 1; sfx('thud', 4); }), run(S.vw * 0.3), pose('crouch', 14), call((a) => { a.pose = 'hold'; parts.carry = 'ts_snow6'; }), walk(sx - 14, 1.4), hop(8), call(() => { parts.m = 1; parts.carry = ''; sfx('bump', 4); }), set({ pose: '' }),
         run(S.vw * 0.3), pose('crouch', 14), call((a) => { a.pose = 'hold'; parts.carry = 'ts_snow4'; }), walk(sx - 14, 1.4), hop(14), call(() => { parts.t = 1; parts.carry = ''; sfx('bump', 4); }), set({ pose: '' }),
@@ -1506,7 +1527,7 @@
     const GY = S.GY, fx0 = Math.round(S.vw * 0.5);
     S.prop('ts_logs', fx0, GY, { layer: 1 });
     const fire = S.fn((ctx, a, X, Y) => { A.drawGlow(ctx, X, Y - 8, 44 + ((W.t >> 3) & 1) * 3, '#ffb040', 0.6); }, { x: fx0, y: GY, layer: 1 });
-    fire.upd = (a) => { if ((W.t & 1) === 0) W.particles.add({ type: 'ember', x: a.x + J.rr(-5, 5), y: a.y - 3, vx: J.rr(-0.3, 0.3), vy: J.rr(-1.2, -0.5), life: 26, size: 2 }); if ((W.t % 9) === 0) W.particles.add({ type: 'smoke', x: a.x, y: a.y - 14, vy: -0.4, life: 40, size: 2.5, color: '#5a4a5a' }); };
+    fire.upd = (a) => { if ((W.t & 1) === 0) spit(P_EMBER, a.x + J.rr(-5, 5), a.y - 3, J.rr(-0.3, 0.3), J.rr(-1.2, -0.5)); if ((W.t % 9) === 0) spit(P_SMOKE, a.x, a.y - 14, 0, -0.4); };
     S.prop('ts_logs', Math.round(S.vw * 0.82), GY, { layer: 1 });
     const owl = S.foe('e_owl', Math.round(S.vw * 0.82), GY - 6, { phys: false, anim: 0, stompable: false, flip: true });
     const mal = { name: 'ts_mallow' };
@@ -1598,6 +1619,8 @@
   const BRICKC = ['#c86a3a', '#8a4a2a', '#f0a060'];
   const shards = (x, y, n, cols) => { SHARD.color = cols; W.particles.burst(x, y, n, SHARD); };
   const breakBlock = (b, cols = BRICKC) => { if (!b || !b.active) return; shards(b.x, b.y - 8, 8, cols); sfx('break', 3); W.popScore(b.x, b.y - 16, 50); despawn(b); };
+  const anyKind = (kind) => { for (let i = 0; i < LIST.length; i++) { const b = LIST[i]; if (b.active && b.kind === kind) return true; } return false; };
+  const anyFrame = (fr) => { for (let i = 0; i < LIST.length; i++) { const b = LIST[i]; if (b.active && b.frame === fr) return true; } return false; };
   const anyNear = (arr, x, d) => { for (let i = 0; i < arr.length; i++) { const f = arr[i]; if (f && f.active && !f.dying && Math.abs(f.x - x) < d) return true; } return false; };
   const anyAlive = (arr) => { for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].active && !arr[i].dying) return true; return false; };
   // a ground-pound from where he stands: up, hang, slam down onto whatever is below
@@ -1713,7 +1736,7 @@
         const b = S.prop('bomb0', a.x + 8, a.y - 18, { frames: ['bomb0', 'bomb1'], frame: '', rate: 4, anim: 2, phys: true, lands: true, logo: false, plat: true, vx: 1.1, vy: -3.4, k0: 80 });
         if (b) b.upd = (o) => {
           if (o.on) o.vx = 0;
-          if ((W.t & 3) === 0) W.particles.add({ type: 'spark', x: o.x + 3, y: o.y - 12, vx: J.rr(-0.6, 0.6), vy: -0.8, life: 8, len: 2, color: '#ffe070' });
+          if ((W.t & 3) === 0) spit(P_FUSE, o.x + 3, o.y - 12, J.rr(-0.6, 0.6), -0.8);
           if (--o.k0 <= 0) { J.fx.explosion(W, o.x, o.y - 6, 1); sfx('explode', 2); cam.addTrauma(0.4); for (let i = 0; i < wall.length; i++) breakBlock(wall[i]); despawn(o); S.sig.boom = 1; }
         };
         sfx('lob', 4);
@@ -1754,7 +1777,7 @@
     const fb = S.prop('fireball0', S.vw + 70, GY - 12, { frames: ['fireball0', 'fireball1'], frame: '', rate: 3, anim: 2, hide: true, trail: 'fire' });
     const gust = { k: 0, s(a) { this.k = 0; a.pose = 'cast'; a.k2 = 80; sfx('gale', 2); W.wind = 3; }, u(a) {
       this.k++;
-      if ((this.k & 1) === 0) W.particles.add({ type: 'spark', x: a.x + 12, y: a.y - 20 + J.rr(-14, 14), vx: 5, vy: 0, life: 18, len: 6, color: '#ffffff', fade: true });
+      if ((this.k & 1) === 0) spit(P_GUST, a.x + 12, a.y - 20 + J.rr(-14, 14), 5, 0);
       if (fb.active) { fb.vx = Math.min(4, fb.vx + 0.4); fb.flip = false; }
       for (let i = 0; i < foes.length; i++) {
         const f = foes[i]; if (!f || !f.active || f.dying) continue;
@@ -1821,7 +1844,7 @@
       a.vx = 1.4; // (not physics-driven: the stage moves it by vx / vy each frame)
       if (!a.k0) {
         a.y = WY - 3 + Math.round(Math.sin(W.t * 0.12 + a.x * 0.05) * 1.5);
-        if ((W.t & 1) === 0) W.particles.add({ type: 'bubble', x: a.x - 12, y: WY - 1, vx: -0.9, vy: -0.7, life: 14, size: 1, color: '#ffffff' });
+        if ((W.t & 1) === 0) spit(P_SPRAY, a.x - 12, WY - 1, -0.9, -0.7);
         const p = pfs[a.k1]; if (p && a.x > p.x - 30) { a.k0 = 1; a.k1++; a.vy = -4.8; sfx('jump', 4); J.fx.splash(W, a.x, WY, 'water', 0.5); }
       } else { a.vy += GD * 0.7; if (a.y + a.vy >= WY - 3) { a.y = WY - 3; a.k0 = 0; a.vy = 0; J.fx.splash(W, a.x, WY, 'water', 0.6); } }
       return a.x > S.vw + 30;
@@ -1839,8 +1862,8 @@
     const j = S.jamie(-20, { variant: 'cloak', gearB: HELD.cape });
     S.run(
       on(j, seq(walk(kx - 110, 0.9), face(1), emote('ts_bang', 30), wait(30), call((a) => { a.alpha = 0.45; W.sparkle(a.x, a.y - 14, 6, ['#8a6ac8', '#3a2a5a']); sfx('cloak', 2); }),
-        walk(kx - 12, 0.45), call(() => { k.emote('ts_dots', 70); }), call((a) => { a.emote('ts_drop', 70); }), wait(80), call(() => { k.emote('zzz', 99999); }), wait(20),
-        walk(kx + 70, 0.45), call((a) => { a.alpha = 1; W.sparkle(a.x, a.y - 14, 6, ['#8a6ac8', '#ffffff']); sfx('uncloak', 2); }), face(-1), emote('ts_heart', 40), wait(40), face(1), walk(S.vw + 30, 0.9), remove())),
+        walk(kx - 12, 0.55), call(() => { k.emote('ts_dots', 70); }), call((a) => { a.emote('ts_drop', 70); }), wait(70), call(() => { k.emote('zzz', 99999); }), wait(20),
+        walk(kx + 70, 0.55), call((a) => { a.alpha = 1; W.sparkle(a.x, a.y - 14, 6, ['#8a6ac8', '#ffffff']); sfx('uncloak', 2); }), face(-1), emote('ts_heart', 40), wait(40), face(1), walk(S.vw + 30, 0.9), remove())),
       waitFor(j), wait(10),
     );
   });
@@ -1936,7 +1959,7 @@
         cube.upd = (a) => {
           for (let i = 0; i < line.length; i++) { const f = line[i]; if (f && f.active && !f.dying && Math.abs(f.x - a.x) < 16) { killActor(f, 'spin', 1); a.chain = (a.chain | 0) + 1; W.popScore(f.x, f.y - f.h, CHAIN[a.chain - 1]); sfx('kick', 2); } }
           if (a.x > S.vw + 40) despawn(a);
-          if ((W.t & 3) === 0) W.particles.add({ type: 'star', x: a.x - 10, y: a.y - 2, life: 10, color: '#c8f0ff', fade: true });
+          if ((W.t & 3) === 0) spit(P_ICE, a.x - 10, a.y - 2);
         };
       }), wait(40), emote('ts_heart', 60), until((a) => a.x > S.vw + 24), remove())),
       waitFor(j), wait(10),
