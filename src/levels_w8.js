@@ -534,4 +534,99 @@
       rooms: { main, reliquary: r.room({ reachHints: [[11, 23, 10, 8]] }), vault: v.room({ reachHints: [[8, 13, 19, 5], [19, 5, 25, 5]] }) },
     });
   })();
+
+  // ============================================================
+  // LEVEL 39 - GAUNTLET OF ECHOES
+  // Idea: a tower of short chambers, each an echo of an earlier world's trick at full difficulty:
+  // jungle ropes, cannon barrels, the moon's low gravity, a flooded vault, then the storm spire
+  // where they all come back at once. A bell every two chambers. Climb from the bottom to the top.
+  // ============================================================
+  (() => {
+    const W = 34, H = 122, m = new R(W, H, { music: 'dominion' });
+    m.ground(0, W - 1, 119);
+    m.fill(0, 0, 1, H - 1, 'X'); m.fill(W - 2, 0, W - 1, H - 1, 'X');
+    // -- CHAMBER 1, the rope garden (World 2's jungle): two ropes over floors of crystal spikes,
+    //    a little island between them
+    m.set(4, 118, '@');
+    m.fill(8, 118, 15, 118, '^'); m.fill(19, 118, 25, 118, '^');
+    m.e(12, 110, 'rope:6:50:0'); m.e(21, 110, 'rope:6:50:180');
+    m.coins(16, 117, 3); arc(m, 9, 115, 6, 1); arc(m, 19, 115, 6, 1);
+    // the climb on mirror ledges stacked by the far wall, a Shygeist hiding behind Jamie's back
+    for (const y of [115, 112, 109, 106]) m.fill(26, y, 31, y, '-');
+    m.e(21, 107, 'shygeist');
+    m.coins(27, 111, 4); m.coins(27, 105, 4);
+    // -- CHAMBER 2, the cannon shaft (World 3's barrels): a chain of barrels over a spiked floor
+    m.fill(2, 102, 23, 103, '#');
+    m.fill(3, 101, 18, 101, '^');
+    m.e(21, 100, 'barrel:u:hold:6'); m.e(21, 94, 'barrel:l:hold:7'); m.e(14, 94, 'barrel:u:hold:6');
+    m.e(14, 88, 'barrel:r:hold:7'); m.e(21, 88, 'barrel:u:auto:5');
+    m.coins(15, 94, 5); m.coins(15, 88, 5);
+    m.fill(18, 84, 24, 84, '-'); m.set(22, 83, 'k');
+    // the bonus door, hidden at the end of a far ledge
+    m.fill(5, 84, 11, 84, '-'); m.door(6, 83, { to: 'rush', door: 0, secret: true, hidden: true });
+    m.coins(8, 83, 3);
+    // -- CHAMBER 3 and 4 are rooms of their own: up to the moon door
+    m.fill(26, 80, 31, 80, '#'); m.door(28, 79, { to: 'moon', door: 0 });
+    m.coins(25, 82, 1);
+    // back from the moon: the flood door on the same ledge
+    m.fill(22, 70, 30, 70, '#'); m.door(24, 69, { to: 'moon', door: 1 }); m.door(29, 69, { to: 'flood', door: 0 });
+    m.e(27, 66, 'heartblock');
+    // back from the flood: bell 2
+    m.fill(2, 60, 9, 60, '#'); m.door(3, 59, { to: 'flood', door: 1 }); m.set(7, 59, 'k');
+    // -- SET PIECE, the storm spire: everything at once. An updraft pins Jamie under a slab and he
+    //    steps onto a ledge; a barrel cannon fires him up; a rope swings him across under a storm
+    //    spirit's gusts; a balloon block lifts him past gem 3; two last jumps to the goal.
+    wind(m, 11, 44, 3, 16, 0, -20, 'windzone');
+    m.fill(10, 42, 22, 43, '#'); m.fill(15, 46, 21, 46, '#');
+    m.coinCol(12, 48, 8);
+    m.e(23, 45, 'barrel:u:hold:8');
+    m.fill(20, 38, 30, 38, '-'); m.coinCol(23, 39, 4);
+    m.e(29, 35, 'gusty:6:l');
+    m.e(16, 30, 'rope:5:50:0');
+    m.fill(5, 33, 11, 33, '-'); m.coins(13, 32, 3);
+    m.e(8, 29, 'balloonblock');
+    m.fill(2, 22, 4, 22, '-'); m.set(3, 21, '3');
+    m.coinCol(8, 21, 5);
+    m.fill(15, 24, 22, 24, '#');
+    m.fill(24, 20, 30, 20, '#'); m.e(29, 19, 'juggler:1');
+    m.fill(12, 16, 21, 16, '#'); m.set(14, 15, 'E');
+    m.coins(22, 18, 2);
+    const main = m.room({
+      reachHints: [[7, 118, 16, 118], [17, 118, 26, 118], [21, 101, 21, 83], [10, 59, 16, 45], [22, 45, 24, 37], [20, 37, 10, 32], [9, 32, 16, 23], [9, 32, 3, 21]],
+    });
+    // the moon (World 5's low gravity): long floaty leaps over a void, copycat moon rabbits, a quake
+    // block to flip them, gem 1 floating high over the second gap
+    const mo = new R(64, 17, { theme: 'echo', gravity: 0.55, ambient: 'stars', music: 'dominion' });
+    mo.ground(0, 63); mo.fill(0, 0, 1, 16, 'X'); mo.fill(62, 0, 63, 16, 'X');
+    mo.door(3, 13, { to: 'main', door: 3 });
+    mo.e(7, 10, 'quakeblock:2');
+    mo.pit(12, 21); mo.fill(22, 10, 27, 16, '#'); mo.pit(28, 35); mo.fill(36, 8, 41, 16, '#'); mo.pit(42, 49); mo.fill(50, 11, 55, 16, '#');
+    mo.e(27, 9, 'lunabun'); mo.e(55, 10, 'lunabun');
+    arc(mo, 12, 9, 10, 4); arc(mo, 42, 7, 8, 3);
+    mo.set(38, 5, '1'); mo.coins(37, 4, 1); mo.coins(39, 4, 1); mo.coins(30, 6, 3);
+    mo.door(60, 13, { to: 'main', door: 2 });
+    // the flooded vault (World 4's water): dive under the dividing wall past the snapjaws
+    const fl = new R(40, 24, { theme: 'echo', swim: true, indoor: true, bgwall: 'all', ambient: 'bubbles', music: 'dominion' });
+    fl.liquid(2, 37, 6); fl.ground(0, 39, 21);
+    fl.fill(0, 0, 39, 1, 'X'); fl.fill(0, 0, 1, 23, 'X'); fl.fill(38, 0, 39, 23, 'X');
+    fl.fill(2, 6, 7, 6, '#'); fl.door(4, 5, { to: 'main', door: 4 });
+    fl.fill(18, 2, 21, 15, 'X');
+    fl.e(12, 13, 'chomper'); fl.e(26, 17, 'chomper'); fl.e(31, 10, 'chomper');
+    fl.coinCol(10, 8, 8); fl.coins(17, 18, 6); fl.coinCol(30, 8, 6);
+    fl.set(28, 20, '2');
+    fl.fill(32, 6, 37, 6, '#'); fl.door(35, 5, { to: 'main', door: 0 });
+    // bonus: the coin rush (p-switch): the brick wall turns to coins for ten seconds; behind it a
+    // pinata block and a coin cellar
+    const ru = new R(30, 17, { theme: 'echo', indoor: true, bgwall: 'all', ambient: 'sparkle', music: 'dominion' });
+    ru.ground(0, 29); ru.fill(0, 0, 29, 1, 'X'); ru.fill(0, 0, 1, 16, 'X'); ru.fill(28, 0, 29, 16, 'X');
+    ru.door(3, 13, { to: 'main', door: 1 });
+    ru.e(7, 13, 'pswitch:10');
+    ru.fill(14, 2, 15, 13, 'b');
+    ru.e(21, 10, 'pinatablock:6:1up');
+    ru.coins(17, 13, 10); ru.coins(17, 8, 10); ru.fill(9, 9, 12, 9, 'b'); ru.coins(9, 6, 4);
+    J.addLevel(39, {
+      name: 'Gauntlet of Echoes', short: '39 GAUNTLET OF ECHOES', theme: 'echo', music: 'dominion', tagline: 'EVERY WORLD ANSWERS BACK', secrets: 3, par: 300,
+      rooms: { main, moon: mo.room(), flood: fl.room({ reachHints: [[31, 7, 33, 5]] }), rush: ru.room() },
+    });
+  })();
 })();
