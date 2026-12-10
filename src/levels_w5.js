@@ -41,6 +41,7 @@
     m.coins(6, 6, 8); m.set(4, 6, '+');
     m.set(16, 11, 'o'); m.set(19, 11, 'o'); m.set(22, 11, 'o');
     m.set(28, 13, '@');
+    m.e(25, 10, 'seerblock:12'); // an eye by the start: bonk it and it outlines the cellar secret off to the LEFT
     // ---- B. INTRO: a note block right in front of the start (hold JUMP for the coin column), a
     //      gummy on open ground, then a hill only a held note bounce climbs (the lesson, forced once).
     m.e(32, 13, 'note'); m.coinCol(32, 6, 4);
@@ -159,7 +160,7 @@
     g.e(15, 20, 'bumper'); g.e(2, 13, 'bumper');
     for (const [x, y] of [[4, 21], [5, 19], [7, 15], [8, 13], [10, 13], [12, 9], [13, 7], [12, 6], [16, 16], [1, 9]]) g.set(x, y, 'o');
     g.coins(7, 24, 9);
-    g.lucky(12, 22, 'shield');
+    g.lucky(12, 22, 'shield'); g.e(14, 22, 'slotblock'); // the gumball machine itself: a one-pull prize reel
     // the floor note -> shelf A step needs no hint (the shield block is a step up to shelf A too)
     const gumball = g.room({ reachHints: [[8, 18, 12, 11], [13, 11, 9, 4]] }); // (L21_gumball)
 
