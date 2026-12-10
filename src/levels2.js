@@ -333,7 +333,7 @@
     t.e(24, 13, 'boss:baron');
     add({
       name: 'Molten Citadel', short: '10 MOLTEN CITADEL', theme: 'lava', music: 'lava', tagline: 'FACE BARON GLOOMHORN!', secrets: 3, par: 280, boss: true,
-      rooms: { main: m.room({ bgwall: 'windows' }), forge: bonusRoom('lava', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), citadel: t.room() },
+      rooms: { main: m.room({ bg: 'citadel' }), forge: bonusRoom('lava', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), citadel: t.room() },
     });
   })();
 })();

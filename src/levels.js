@@ -557,7 +557,7 @@
     t.e(22, 12, 'boss:king');
     add({
       name: 'Grumble Keep', short: '5 GRUMBLE KEEP', theme: 'castle', music: 'castle', tagline: 'THE KING AWAITS...', secrets: 3, par: 260, boss: true,
-      rooms: { main: m.room({ bgwall: 'windows' }), vault: bonusRoom('castle', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), throne: t.room() },
+      rooms: { main: m.room({ bg: 'keep' }), vault: bonusRoom('castle', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), throne: t.room() },
     });
   })();
 })();
