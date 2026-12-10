@@ -49,11 +49,12 @@
     // gems
     for (let i = 0; i < 3; i++) A.draw(ctx, L.gems[i] ? 'gem_s' : 'gem_empty', 72 + i * 10, 12, {});
     // the two ability slots (boxes tagged with their buttons; see J.hudSlots in abilities.js)
-    const px = J.hudSlots ? J.hudSlots.draw(ctx, L, 108, 2) + 6 : 108;
-    // passive and timed power-ups follow, in smaller frames
+    // (y 5: the boxes sit clear of the screen top, centred on the hearts / lives block at the left)
+    const px = J.hudSlots ? J.hudSlots.draw(ctx, L, 108, 5) + 6 : 108;
+    // passive and timed power-ups follow, in smaller frames (centred on the same line)
     if (p.lantern || p.invincible > 0 || p.mega > 0 || p.magnet > 0 || p.shield || L.slowmo > 0) {
       let x = px + 1;
-      const icon = (k, frac) => { panel(ctx, x - 1, 3, 18, 18, 'rgba(28,16,44,0.6)', '#8a7aa8'); A.draw(ctx, J.POWER_ICON[k], x + 8, 20, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 20, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 21, Math.round(12 * frac), 1); } x += 20; };
+      const icon = (k, frac) => { panel(ctx, x - 1, 6, 18, 18, 'rgba(28,16,44,0.6)', '#8a7aa8'); A.draw(ctx, J.POWER_ICON[k], x + 8, 23, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 23, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 24, Math.round(12 * frac), 1); } x += 20; };
       if (!J.hudSlots && p.power) icon(p.power);
       if (p.lantern) icon('lantern');
       if (p.shield) icon('shield');
@@ -75,8 +76,9 @@
     }
     ctx.restore();
     vw = J.view.w; // centred elements below use the full view
-    // boss bar
-    if (L.boss && !L.boss.dead) {
+    // boss bar: drawn at the top under the HUD row by boss.js (J.drawBossBar); old bottom bar as a fallback
+    if (L.boss && !L.boss.dead && J.drawBossBar) J.drawBossBar(ctx, L);
+    else if (L.boss && !L.boss.dead) {
       const b = L.boss, w = Math.min(160, vw - 120), x = Math.round(vw / 2 - w / 2), y = J.view.h - 16;
       panel(ctx, x - 4, y - 10, w + 8, 18, 'rgba(28,16,44,0.8)', '#ffb26a');
       text(ctx, b.name, vw / 2, y - 7, { align: 'center', color: '#ffd27a' });
@@ -694,7 +696,7 @@
   });
   // a boss as a back-lit shadow (rim light, dark body, glowing eyes), feet at (x, y)
   let silBuf = null;
-  const bufFor = () => silBuf || (silBuf = J.makeCanvas(176, 128));
+  const bufFor = () => silBuf || (silBuf = J.makeCanvas(176, 144)); // feet at (88, 140)
   ui.bossSil = (ctx, w, x, y, t, o = {}) => {
     const W = WORLD[w - 1]; if (!W) return;
     const rim = o.rim || W.rim, body = o.body || '#120818', sc = o.scale || 1, cam = J.BOSS_CAMEO[W.kind];
@@ -702,9 +704,9 @@
     if (cam || (W.kind === 'velscour' && J.velscourCameo)) {
       const B = bufFor(), g = B.ctx;
       g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, B.width, B.height);
-      if (cam) cam(g, 88, 124, t, { flip: o.flip }); else J.velscourCameo(g, 88, 124, t, 1, { flip: o.flip, pose: o.pose });
+      if (cam) cam(g, 88, 140, t, { flip: o.flip }); else J.velscourCameo(g, 88, 140, t, 1, { flip: o.flip, pose: o.pose });
       g.globalCompositeOperation = 'source-in'; g.fillStyle = rim; g.fillRect(0, 0, B.width, B.height);
-      const X = x - 88 * sc, Y = y - 124 * sc;
+      const X = x - 88 * sc, Y = y - 140 * sc;
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]]) ctx.drawImage(B, X + dx, Y + dy, B.width * sc, B.height * sc);
       g.fillStyle = body; g.fillRect(0, 0, B.width, B.height); g.globalCompositeOperation = 'source-over';
       ctx.drawImage(B, X, Y, B.width * sc, B.height * sc);

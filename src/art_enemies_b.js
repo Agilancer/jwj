@@ -185,36 +185,25 @@
     ..orWeeeeWDo..
     ...oorrrDoo...
   `);
-  D('e_imp1', [...impHead,
-    '.o..oRnnrDo.o.',
-    'oDo.oRnnrDooro',
-    '.oD.orrnrDDo..',
-    '..oDoorDoDo...',
-    '...oooDo.oDo..',
-    '.....ooo.ooo..',
-  ]);
-  D('e_imp2', ['..............', ...impHead,
-    'oo..oRnnrDo.o.',
-    'oDo.oRnnrDooro',
-    '.oDDorrnrDDo..',
-    '..ooooDoDo....',
-    '....oDooDo....',
-  ].slice(0));
-  D('e_imp3', [...impHead,
-    '....oRnnrDo.o.',
-    'oo..oRnnrDooro',
-    'oDooorrnrDDo..',
-    '.oDDooDorDo...',
-    '..oooDo.oDo...',
-    '....ooo.ooo...',
-  ]);
-  D('e_imp4', ['..............', ...impHead,
-    '....oRnnrDo.o.',
-    '.oo.oRnnrDooro',
-    'oDDoorrnrDDo..',
-    '.oooooDoDo....',
-    '....oDooDo....',
-  ]);
+  // walk: contact (both feet down, body low) / passing (body 1 px up, the swinging foot lifted 2 px),
+  // with the hand and the arrow tail swinging against each other
+  const impLegs = [
+    ['...oDo..orDo..', '..oDDo..orrDo.', '..oooo..ooooo.'],                    // contact: far leg back
+    ['....oDDoorDo..', '....ooooorDo..', '........orrDo.', '........ooooo.'],  // passing: far foot lifted
+    ['...orDo.oDo...', '..orrDo.oDDo..', '..ooooo.oooo..'],                    // contact: near leg back
+    ['....orrooDDo..', '....oooooDDo..', '........oDDDo.', '........ooooo.'],  // passing: near foot lifted
+  ];
+  for (let i = 0; i < 4; i++) {
+    const pass = i % 2, hy = pass ? 1 : 2, ty = hy + 12; // head row, torso row
+    let g = Array.from({ length: 19 }, () => '..............');
+    g = ov(g, 0, hy, impHead);
+    g = ov(g, 4, ty, ['oRnnrDo', 'orrnrDo']);
+    g = ov(g, 0, ty + 2, impLegs[i]);
+    const sw = [0, 1, 0, -1][i];
+    g = ov(g, 0, ty - 1 + sw, ['_o__', 'oDo_', '_oD_', '__oD']); // arrow tail (dips as the hand rises)
+    g = ov(g, 11, ty - 1 - sw, ['_o_', 'oro', '_o_']);          // hand
+    D('e_imp' + (i + 1), g);
+  }
   D('e_imp_throw', [
     '..o.......oQo.',
     '.oTo.....oQOQ.',
