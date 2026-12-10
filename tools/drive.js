@@ -8,6 +8,7 @@
 //     tap:Key       press and release (80 ms)
 //     shot          save <outPrefix>-<n>.png
 //     eval:<js>     run JS in the page (no commas), e.g. eval:J.game.level.player.x=600
+//   script may also be @file: one step per line (then eval code may contain commas)
 // Console errors and warnings are printed. Screenshots are 1280x720 by default.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -22,7 +23,8 @@ const path = require('path');
   await p.goto(url);
   await p.waitForTimeout(300);
   let n = 0;
-  for (const step of script.split(',')) {
+  const steps = script[0] === '@' ? require('fs').readFileSync(script.slice(1), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')) : script.split(',');
+  for (const step of steps) {
     const i = step.indexOf(':'), cmd = i < 0 ? step : step.slice(0, i), arg = i < 0 ? '' : step.slice(i + 1);
     if (cmd === 'wait') await p.waitForTimeout(+arg);
     else if (cmd === 'down') await p.keyboard.down(arg);
