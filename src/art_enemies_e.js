@@ -250,6 +250,8 @@
     S('e_eel_tail', P, 8, 8, [[tail, 0, 0]]);
     A.variant('eel_zap', { a: '#ffffff', b: '#fff6a0', c: '#ffd23a', d: '#e89a1e', e: '#ffffff', E: '#fff6a0', f: '#8ee0ff', F: '#3a8ee8', o: '#7a4a0a' });
     A.variant('eel_warn', { a: '#ffffff', b: '#e0f59a', c: '#96d552', d: '#45a04e' });
+    // outline-less copies of each look, for the second body pass (segments overlap seamlessly)
+    for (const [k, v] of [['eel', {}], ['eel_zap', A.variants.eel_zap], ['eel_warn', A.variants.eel_warn]]) A.variant(k + '_nl', Object.assign({}, v, { o: '' }));
   }
 
   // ---------- Ferryback (turtle): a friendly sea turtle you can ride across open water ----------
@@ -412,9 +414,9 @@
       .aaabbbbbbbbc.
       .aabbbKKbKKbc.
       abbbbbbbbbbbbc
-      abbbpppbbbppmm
-      bbbbpppbbbppmm
-      .bbbbbbbbbbbc.
+      abbbpppbbbbbpp
+      bbbbpppbbbbpmK
+      .bbbbbbbbbbbpp
       .cbbbbbbbbccd.
       ..ccbbbbcccd..
       ...cccccddd...`;
@@ -428,7 +430,7 @@
     fr('e_gusty1', body, 0, 0); fr('e_gusty2', body, 1, 1); fr('e_gusty3', body, 2, 0); fr('e_gusty4', body, 3, -0 + 1);
     fr('e_gusty_inhale', inhale, 0, 0);
     fr('e_gusty_blow', blow, 2, 0);
-    S('e_gusty_hurt', P, 14, 20, [[tl[1], 1, 13], [body, 0, 0], [['bbbbbb', 'K.KbK.K'.slice(0, 6), 'bbbbbb'], 6, 5], [['KbKbKbK', 'bKbbbKb', 'KbKbKbK'], 5, 5]]);
+    S('e_gusty_hurt', P, 14, 20, [[tl[1], 1, 13], [body, 0, 0], [['bKbbbbK', 'bbKbbKb', 'bKbbbbK'], 5, 5]]);
   }
 
   // ---------- Ruin Sentinel: floating idol mask; turns to stone while you look at it ----------
@@ -489,7 +491,7 @@
     S('e_star2', P, 17, 16, [[star], blink, mouth, cheeks]);
     S('e_star_tele', P, 17, 16, [[star], mad, yell]);
     S('e_star_spin', P, 17, 16, [[star], [['KK.KK'], 6, 6], yell]);
-    S('e_star_hurt', P, 17, 16, [[star], [['K.K.K.K', '.K...K.', 'K.K.K.K'], 5, 5], mouth]);
+    S('e_star_hurt', P, 17, 16, [[star], [['K....K', '.K..K.', 'K....K'], 5, 5], mouth]);
   }
 
   // =====================================================================================
@@ -514,24 +516,6 @@
       abbbbbbbbbbccbbc
       bbbbcbbbrbbbccbc
       .ccc.bbrRrbbc.cc
-      .....bbbrbbcc...
-      .....cbbbbbcc...
-      .....RRRRRRRQ...
-      .....ccccdddd...`;
-    const bowed = `
-      ................
-      ................
-      ..........h..h..
-      ......aaaaahhhh.
-      ....aabbbbbbbHh.
-      ...abbbbbbbbbc..
-      ..abbbbbKKKKKKc.
-      .aabbbbbKvVvVKc.
-      aabbbaRRbbKbbcc.
-      abbbbbbbRcKbKcc.
-      bbbbcbbbbcccdd..
-      .ccc.bbrbbbcc...
-      .....bbRrbbcc...
       .....bbbrbbcc...
       .....cbbbbbcc...
       .....RRRRRRRQ...
@@ -569,13 +553,13 @@
     walk('e_dknight1', 0, 0); walk('e_dknight2', 1, -1); walk('e_dknight3', 2, 0); walk('e_dknight4', 3, -1);
     // wind-up: sword held high, shield swung aside
     S('e_dknight_tele', P, W, H, [[cape[1], BX - 3, BY + 9], [stand, BX + 2, BY + 18], [shield, BX - 6, BY + 9], [torso, BX, BY - 1], [swHigh, BX + 12, BY - 12], [['bb', 'bc', 'bc'], BX + 14, BY + 2]]);
-    // slam: bowed forward, blade flat on the ground
-    S('e_dknight_slam', P, W, H, [[cape[2], BX - 2, BY + 10], [stand, BX + 3, BY + 18], [bowed, BX + 3, BY + 1], [swFlat, BX + 16, BY + 18], [['bbb', 'bcc'], BX + 15, BY + 15]]);
-    // stuck: tugging at the buried sword, head lowered (stomp him now!)
-    S('e_dknight_stuck1', P, W, H, [[cape[0], BX - 3, BY + 10], [stand, BX + 2, BY + 18], [bowed, BX + 2, BY + 1], [swStuck, BX + 19, BY + 11], [['bbbb', 'bccc'], BX + 16, BY + 12]]);
-    S('e_dknight_stuck2', P, W, H, [[cape[1], BX - 4, BY + 9], [stand, BX + 1, BY + 18], [bowed, BX + 1, BY], [swStuck, BX + 19, BY + 10], [['bbbbb', 'bcccc'], BX + 15, BY + 11]]);
-    S('e_dknight_hurt', P, W, H, [[swUp, BX - 9, BY - 3], [cape[2], BX - 3, BY + 9], [legs[0], BX + 2, BY + 18], [torso, BX, BY - 1], [shield, BX + 13, BY + 6], [['KKKKKKK', 'VKVKVKV', 'KVKKKVK'].slice(1), BX + 5, BY + 5]]);
-    flat('e_dknight_flat', 'e_dknight1', [13, 14, 16, 18, 19, 23, 29, 34], 0);
+    // slam: drops into a deep crouch, blade flat on the ground, shield slung behind
+    const crouch = ['.bbc.....bbc.', 'dddd.....dddd'];
+    S('e_dknight_slam', P, W, H, [[shield, BX - 6, BY + 12], [cape[2], BX - 1, BY + 13], [crouch, BX + 2, BY + 20], [torso, BX + 2, BY + 4], [swFlat, BX + 16, BY + 18], [['bbbb', 'bccc', '.cc.'], BX + 14, BY + 16]]);
+    // stuck: tugging at the buried sword, helm low and open to a stomp (punish window)
+    S('e_dknight_stuck1', P, W, H, [[shield, BX - 6, BY + 12], [cape[0], BX - 1, BY + 13], [crouch, BX + 2, BY + 20], [torso, BX + 2, BY + 4], [swStuck, BX + 19, BY + 11], [['bbbbb', 'bcccc'], BX + 15, BY + 15]]);
+    S('e_dknight_stuck2', P, W, H, [[shield, BX - 7, BY + 11], [cape[1], BX - 2, BY + 12], [stand, BX + 1, BY + 18], [torso, BX + 1, BY + 2], [swStuck, BX + 19, BY + 11], [['bbbbbb', 'bccccc'], BX + 14, BY + 13]]);
+    S('e_dknight_hurt', P, W, H, [[swUp, BX - 9, BY - 3], [cape[2], BX - 3, BY + 9], [legs[0], BX + 2, BY + 18], [torso, BX, BY - 1], [shield, BX + 13, BY + 6], [['KVVKVVK', 'KKKKKKK'], BX + 5, BY + 5]]);
   }
 
   // ---------- Rattlebones: skeleton soldier that falls apart and pulls itself together ----------
@@ -716,7 +700,7 @@
     fr('e_mage1', 0, 0); fr('e_mage2', 1, 1); fr('e_mage3', 2, 1); fr('e_mage4', 3, 0);
     S('e_mage_cast1', P, 19, 25, [[hems[1], 1, 21], [bodyCast, 1, 3], [staff, 14, 0]], { soft: 'u' });
     S('e_mage_cast2', P, 19, 25, [[hems[3], 1, 21], [bodyCast, 1, 3], [staffLit, 13, -1]], { soft: 'u' });
-    S('e_mage_hurt', P, 19, 25, [[hems[2], 1, 21], [body, 1, 3], [staff, 14, 8], [['y.yKy.y', 'KyKKKyK', 'y.yKy.y'], 5, 8]]);
+    S('e_mage_hurt', P, 19, 25, [[hems[2], 1, 21], [body, 1, 3], [staff, 14, 8], [['yKKKKKy', 'KyKKKyK', 'yKKKKKy'], 5, 8]]);
     flat('e_mage_flat', 'e_mage1', [5, 9, 10, 13, 14, 24], 3);
     const orb = ['..uuuu..', '.uGGGGu.', 'uGgggGEu', 'uGgKgKEu', 'uGgggGEu', 'uGEgKEEu', '.uEEEEu.', '..uuuu..'];
     const orb2 = ['...uu...', '.uuGGuu.', '.uGggGEu', 'uGgKgKEu', 'uGgggGEu', '.uGKgEu.', '.uuEEuu.', '...uu...'];
@@ -770,11 +754,11 @@
     const fr = (n, k, dy) => S(n, P, 16, 26, [[legs[k], 2, 22], [trunk, 2, 14 + dy], [plume[k], 2, 2 + dy], [helm, 2, 5 + dy]], { soft: 'F' });
     fr('e_mail1', 0, 0); fr('e_mail2', 1, -1); fr('e_mail3', 2, 0); fr('e_mail4', 3, -1);
     S('e_mail_tele', P, 16, 26, [[legs[2], 2, 22], [armsUp, 2, 14], [plume[1], 2, 1], [helm, 2, 4]], { soft: 'F' });
-    S('e_mail_hurt', P, 16, 26, [[legs[0], 2, 22], [trunk, 2, 14], [plume[2], 3, 0], [helm, 3, 3], [['fKf', 'KfK', 'fKf'], 6, 6], [['fKf', 'KfK', 'fKf'], 10, 6]], { soft: 'F' });
+    S('e_mail_hurt', P, 16, 26, [[legs[0], 2, 22], [trunk, 2, 14], [plume[2], 3, 0], [helm, 3, 3], [['KfKKKfK', 'KKfKfKK', 'KfKKKfK'], 6, 6]], { soft: 'F' });
     // headless heap left behind once the helmet has flown
     S('e_mail_heap', P, 18, 9, [[['...aabbbbbbcc.....', '..abbbabbbbcbcc...', '.RRabbbRbbbcQQdd..', 'bbcabbbbbbcccbbcdd', 'bccddd.cccc.dddbcc'], 0, 4], [['KKKK', 'KKKK'], 6, 3]]);
     for (let k = 0; k < 4; k++) S('e_helm' + (k + 1), P, 12, 12, [[plume[k], 0, 0], [helm, 0, 3]], { soft: 'F' });
-    S('e_helm_hurt', P, 12, 12, [[plume[0], 0, 0], [helm, 0, 3], [['fKf', 'KfK', 'fKf'], 3, 6], [['fKf', 'KfK', 'fKf'], 7, 6]], { soft: 'F' });
+    S('e_helm_hurt', P, 12, 12, [[plume[0], 0, 0], [helm, 0, 3], [['KfKKKfK', 'KKfKfKK', 'KfKKKfK'], 3, 6]], { soft: 'F' });
   }
 
   // ---------- Cinderdrip: molten blob that crawls along ceilings and drips fire ----------
@@ -876,7 +860,7 @@
     ];
     for (let k = 0; k < 4; k++) S('e_soul' + (k + 1), P, 12, 12, [[fl[k], 0, 0], [skull, 0, 3]], { soft: 'FE' });
     S('e_soul_free', P, 12, 12, [[fl[1], 0, 0], [wail, 0, 3]], { soft: 'FE' });
-    S('e_soul_hurt', P, 12, 12, [[fl[2], 0, 0], [skull, 0, 3], [['K.KbK.K', '.KbbbK.', 'K.KbK.K'], 2, 5]], { soft: 'FE' });
+    S('e_soul_hurt', P, 12, 12, [[fl[2], 0, 0], [skull, 0, 3], [['KbbbbK', 'bKbbKb', 'KbbbbK'], 3, 5]], { soft: 'FE' });
     A.variant('soul_blue', { f: '#e6fbff', F: '#5ad8f0', E: '#3a8ee8', y: '#8ee0ff' });
   }
 })();
