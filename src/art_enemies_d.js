@@ -30,9 +30,11 @@
 
   // ---------- raster kit ----------
   class G {
-    constructor(w, h) { this.w = w; this.h = h; this.c = Array.from({ length: h }, () => Array(w).fill('.')); }
-    set(x, y, ch) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.c[y][x] = ch === '_' ? '.' : ch; return this; }
-    get(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.c[y][x] : '.'; }
+    // oy: drawing offset, so a figure can be given headroom without renumbering it
+    constructor(w, h) { this.w = w; this.h = h; this.oy = 0; this.c = Array.from({ length: h }, () => Array(w).fill('.')); }
+    set(x, y, ch) { x = Math.round(x); y = Math.round(y + this.oy); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.c[y][x] = ch === '_' ? '.' : ch; return this; }
+    get(x, y) { return this.at(Math.round(x), Math.round(y + this.oy)); }
+    at(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.c[y][x] : '.'; } // raw grid cell
     // shaded ellipse, lit from the top-left. r = ramp (4 chars) or a single char. o: {x0,x1,y0,y1} clip, k = light bias
     ell(cx, cy, rx, ry, r, o = {}) {
       for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
@@ -58,7 +60,7 @@
     }
     // polar blob: rf(angle) -> radius
     blob(cx, cy, rf, r) {
-      for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      for (let y = -this.oy; y < this.h - this.oy; y++) for (let x = 0; x < this.w; x++) {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy), R = rf(Math.atan2(dy, dx));
         if (d > R) continue;
         const t = (dx * 0.55 + dy * 0.75) / R;
@@ -87,8 +89,8 @@
       const add = [];
       for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
         if (this.c[y][x] !== '.') continue;
-        let n = this.get(x - 1, y) !== '.' || this.get(x + 1, y) !== '.' || this.get(x, y - 1) !== '.' || this.get(x, y + 1) !== '.';
-        if (!n && diag) n = this.get(x - 1, y - 1) !== '.' || this.get(x + 1, y - 1) !== '.' || this.get(x - 1, y + 1) !== '.' || this.get(x + 1, y + 1) !== '.';
+        let n = this.at(x - 1, y) !== '.' || this.at(x + 1, y) !== '.' || this.at(x, y - 1) !== '.' || this.at(x, y + 1) !== '.';
+        if (!n && diag) n = this.at(x - 1, y - 1) !== '.' || this.at(x + 1, y - 1) !== '.' || this.at(x - 1, y + 1) !== '.' || this.at(x + 1, y + 1) !== '.';
         if (n) add.push([x, y]);
       }
       for (const [x, y] of add) this.c[y][x] = ch;
@@ -96,7 +98,7 @@
     }
     over(g, dx = 0, dy = 0, flip = false) { for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const ch = g.c[y][flip ? g.w - 1 - x : x]; if (ch !== '.') this.set(x + dx, y + dy, ch); } return this; }
     // draw a part on its own layer, outline it, then lay it over (gives overlapping limbs their own outline)
-    part(fn, dx = 0, dy = 0) { const g = new G(this.w, this.h); fn(g); g.outline(); return this.over(g, dx, dy); }
+    part(fn, dx = 0, dy = 0) { const g = new G(this.w, this.h); g.oy = this.oy; fn(g); g.outline(); return this.over(g, dx, dy); }
     // nearest-neighbour resample (used for squashed defeat frames)
     scaled(w, h) { const g = new G(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g.c[y][x] = this.c[Math.min(this.h - 1, Math.floor((y + 0.5) * this.h / h))][Math.min(this.w - 1, Math.floor((x + 0.5) * this.w / w))]; return g; }
     trim() { // crop empty rows from the top and columns from both sides evenly (keeps the horizontal centre)
@@ -165,11 +167,11 @@
   gummy('ed_gummy2', 11, 12, 0, 'squint');   // squat (anticipation)
   gummy('ed_gummy3', 8.5, 18, 3, 'o');       // stretch / rise
   gummy('ed_gummy4', 9, 16, 4, '');          // airborne
-  gummy('ed_gummy_flat', 12, 6, 0, 'x');
+  gummy('ed_gummy_flat', 12, 6, 0, 'x'); gummy('ed_gummy_hurt', 9.5, 15, 1, 'x');
   gummy('ed_gummini1', 5.5, 9, 0, '', true);
   gummy('ed_gummini2', 6.5, 7, 0, '', true);
-  gummy('ed_gummini3', 5, 11, 2, 'o', true);
-  gummy('ed_gummini_flat', 7, 4, 0, '', true);
+  gummy('ed_gummini3', 5.5, 10, 2, 'o', true);
+  gummy('ed_gummini_flat', 7, 4, 0, '', true); gummy('ed_gummini_hurt', 5.5, 9, 1, 'o', true);
   swap('gum_red', GRN, RED); swap('gum_yel', GRN, YEL); swap('gum_pur', GRN, PUR); swap('gum_blu', GRN, BLU); swap('gum_pnk', GRN, PNK);
 
   // ---------- Jack-in-the-box ----------
@@ -276,7 +278,8 @@
 
   // ---------- Quackers: rubber duck raft (friendly ride) ----------
   function ducky(name, bob, tail, mood) {
-    mk(name, 30, 24, (g) => {
+    mk(name, 30, 27, (g) => {
+      g.oy = 3;
       // tail feathers
       g.part((p) => p.st(tail ? ['11...', '122..', '.223.', '..33.'] : ['.1...', '112..', '1223.', '.233.'], 1, 9 - tail, [YEL]));
       // body
@@ -325,7 +328,7 @@
       g.part((p) => { const x = cx + sway; p.ell(x, ty + 2, 4.2, 4.4, PNK, { x1: x - 1 }).ell(x, ty + 2, 4.2, 4.4, BLU, { x0: x }); p.set(x - 2, ty + 2, YEL[1]).set(x + 1, ty + 1, YEL[1]).set(x + 1, ty + 4, YEL[0]); });
       if (pose === 'wind') arm(1, cx + 5, ty + 1); else if (pose === 'throw') arm(1, cx + 10, ty - 3); else arm(1, cx + sway + 7, ty - 1 - (ph % 2 ? 0 : 2));
       // ruff
-      g.part((p) => { const x = cx + sway * 1.3; for (let i = 0; i < 4; i++) p.ell(x - 4.5 + i * 3, ty - 2.5, 1.8, 1.5, i % 2 ? CRM[1] : CRM[0]); });
+      g.part((p) => { const x = cx + sway * 1.3; for (let i = 0; i < 5; i++) { const fx = x - 6 + i * 3; p.ell(fx, ty - 2.5, 1.9, 2, i % 2 ? PNK : CRM); p.set(fx, ty - 1, i % 2 ? PNK[3] : CRM[3]); } });
       // head with cone hat
       g.part((p) => {
         const x = cx + Math.round(sway * 1.5), y = ty - 8;
@@ -348,61 +351,92 @@
   swap('ball_blu', RED, BLU); swap('ball_yel', RED, YEL); swap('ball_grn', RED, GRN);
 
   // ---------- Big Barnaby: circus strongman ----------
-  // pose: 'up' (bar overhead; raise = extra lift), 'down' (bar slammed on the floor)
-  function barnaby(name, pose, ph, face, raise = 0) {
-    mk(name, 38, 36, (g) => {
-      const cx = 18, bob = ph % 2 ? -1 : 0;
-      const weights = (y, x0, x1) => g.part((p) => { p.rect(x0, y, x1 - x0, 1, STL[1]); p.rect(x0, y + 1, x1 - x0, 1, STL[2]); for (const x of [x0, x1]) { p.ell(x, y + 1, 4, 5, NVY); p.set(x - 2, y - 2, STL[0]).set(x - 2, y - 1, STL[1]); p.rect(x - 1, y, 2, 2, STL[1]); } });
-      // legs
-      const lift = [[0, 1], [0, 0], [1, 0], [0, 0]][ph];
-      for (const k of [0, 1]) g.part((p) => { const x = cx - 5 + k * 6, y = 29 - lift[k]; p.rect(x, y - 2, 4, 4, SKN[k ? 2 : 1]); p.rect(x - 1 + k, y + 2, 5, 3, 'e'); p.rect(x + k, y + 2, 2, 1, STL[2]); });
-      if (pose === 'up') {
-        const by = 4 - raise + bob, ty = 17 + bob - (raise ? 1 : 0);
-        weights(by, 4, 32);
-        // arms
-        for (const k of [0, 1]) g.part((p) => { const x = cx - 9 + k * 16; p.rect(x, by + 2, 3, ty - by - 2, SKN[k ? 2 : 1]); p.rect(x, by + 2, 1, ty - by - 2, SKN[k ? 1 : 0]); p.ell(x + 1.5, ty - 4, 2.6, 3, SKN, { k: k ? 0.3 : 0 }); p.rect(x - 1 + k, by, 4, 3, SKN[1]); });
-        // torso: big chest tapering to the waist, leopard leotard
-        g.part((p) => {
-          p.dome(cx, ty - 4, 9.5, 11, SKN, { round: 0.4, neck: 1 }); p.ell(cx, ty + 9, 7, 4, ORG);
-          p.rect(cx - 8, ty + 4, 16, 3, ORG[1]); p.rect(cx - 8, ty + 4, 16, 1, ORG[0]); p.line(cx - 7, ty - 3, cx - 3, ty + 4, ORG[1]); p.line(cx - 6, ty - 3, cx - 2, ty + 4, ORG[2]);
-          for (const [x, y] of [[-5, 6], [-1, 8], [3, 6], [5, 9], [-3, 10], [1, 5]]) p.set(cx + x, ty + y, BRN[2]);
-          p.rect(cx - 7, ty + 7, 14, 1, 'e'); p.rect(cx - 1, ty + 7, 3, 1, YEL[1]);
-          p.line(cx - 2, ty, cx + 3, ty, SKN[2]);
+  // thick limb: a chain of shaded ellipses from (x0,y0) radius r0 to (x1,y1) radius r1
+  const limb = (p, x0, y0, x1, y1, r0, r1, rp, k = 0) => { const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) { const f = i / n, r = r0 + (r1 - r0) * f; p.ell(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, r, r, rp, { k }); } };
+  // tapered torso rows: width w0 at y0 -> w1 at y1, lit from the top-left
+  const taper = (p, cx, y0, y1, w0, w1, rp, k = 0) => { for (let y = y0; y <= y1; y++) { const f = (y - y0) / Math.max(1, y1 - y0), hw = (w0 + (w1 - w0) * Math.pow(f, 0.8)) / 2; for (let x = Math.round(cx - hw); x < Math.round(cx + hw); x++) { const nx = (x + 0.5 - cx) / hw, t = nx * 0.75 + f * 0.55 - 0.15 + k - (y === y0 ? 0.4 : 0); p.set(x, y, rp[t < -0.45 ? 0 : t < 0.3 ? 1 : t < 0.75 ? 2 : 3]); } } };
+  // repaint every second pair of rows of one ramp with another (candy-striped tights)
+  const stripes = (p, from, to) => { for (let y = 0; y < p.h; y++) if (Math.floor(y / 2) % 2) for (let x = 0; x < p.w; x++) { const i = from.indexOf(p.c[y][x]); if (i >= 0) p.c[y][x] = to[i]; } };
+  const leopard = (p, cx, y0, y1, hw0, dw) => { for (let y = y0; y <= y1; y++) { const hw = hw0 - (y - y0) * dw; for (let x = Math.round(cx - hw); x < Math.round(cx + hw); x++) { const spot = (x * 5 + y * 3) % 11, edge = x >= Math.round(cx + hw) - 3; p.set(x, y, spot === 0 ? BRN[3] : spot === 1 && y % 2 ? BRN[2] : edge ? ORG[2] : x < cx - hw + 3 ? ORG[0] : ORG[1]); } } };
+  // pose: 'up' (bar overhead, walking) | 'heave' (telegraph) | 'slam' | 'pant' | 'x'
+  function barnaby(name, pose, ph) {
+    mk(name, 40, 40, (g) => {
+      const cx = 19, up = pose === 'up' || pose === 'heave';
+      const bob = pose === 'up' ? (ph % 2 ? -1 : 0) : pose === 'heave' ? 2 : 0;
+      const tilt = pose === 'up' ? [1, 0, -1, 0][ph] : pose === 'heave' ? (ph ? 1 : -1) : 0; // the barbell see-saws as he lumbers
+      const bell = (x0, y0, x1, y1) => {
+        g.part((p) => { p.line(x0, y0, x1, y1, STL[0]); p.line(x0, y0 + 1, x1, y1 + 1, STL[2]); });
+        for (const [x, y] of [[x0, y0], [x1, y1]]) g.part((p) => { p.ell(x, y + 0.5, 4.8, 5.2, NVY); p.ell(x - 1.6, y - 1.6, 1.4, 1.2, NVY[0]); p.set(x - 2, y - 3, 'W'); p.rect(x - 1, y + 4, 3, 1, NVY[3]); });
+      };
+      const boot = (p, x, fy) => { p.rect(x - 3, fy - 3, 7, 3, 'e'); p.rect(x - 2, fy - 3, 3, 1, X.dk); p.set(x + 3, fy - 1, X.dk); };
+      if (up) {
+        const ty = 19 + bob, by = (pose === 'heave' ? 5 : 7) + bob, hip = ty + 13;
+        // legs: candy-striped tights, stiff little steps
+        const st = pose === 'heave' ? [[-7, 0], [6, 0]] : [[[-5, 2], [-4, 0], [-3, 0], [-4, 0]][ph], [[4, 0], [4, 0], [3, 2], [4, 0]][ph]];
+        for (const k of [0, 1]) g.part((p) => { const [dx, lift] = st[k], hx = cx + (k ? 3 : -3), fy = 40 - lift; limb(p, hx, hip, cx + dx, fy - 4, 2.8, 2.4, k ? [RED[2], RED[2], RED[3], RED[3]] : RED); stripes(p, RED, CRM); boot(p, cx + dx, fy); });
+        bell(cx - 15, by + tilt, cx + 15, by - tilt);
+        // arms raised to the bar: round shoulders, bulging biceps
+        for (const k of [0, 1]) g.part((p) => {
+          const s = k ? 1 : -1, sx = cx + s * 9, sy = ty + 2, hx = cx + s * 12, hy = by + 2 - s * tilt, ex = cx + s * (pose === 'heave' ? 13 : 15), ey = ty - 4;
+          limb(p, sx, sy, ex, ey, 3.6, 3, SKN, k ? 0.3 : -0.1); limb(p, ex, ey, hx, hy + 1, 2.6, 2.2, SKN, k ? 0.3 : -0.1);
+          p.ell(hx, hy + 1, 2.3, 2, SKN[1]); p.set(ex - 1, ey - 2, SKN[0]).set(ex - 2, ey - 1, SKN[0]);
         });
-        // head
-        g.part((p) => head(p, cx + 1, ty - 9, face));
+        // torso: barrel chest tapering to the waist, leopard leotard on one strap, champion's belt
+        g.part((p) => {
+          taper(p, cx, ty, ty + 12, 24, 14, SKN);
+          p.line(cx - 7, ty + 5, cx - 2, ty + 6, SKN[2]).line(cx + 1, ty + 6, cx + 6, ty + 5, SKN[2]); p.set(cx - 5, ty + 2, SKN[0]).set(cx - 6, ty + 3, SKN[0]);
+          leopard(p, cx, ty + 7, ty + 12, 7.6, 0.3);
+          p.line(cx + 7, ty, cx + 1, ty + 7, ORG[1]); p.line(cx + 8, ty, cx + 2, ty + 7, ORG[2]);
+          p.rect(cx - 7, ty + 12, 15, 2, YEL[1]).rect(cx - 7, ty + 12, 15, 1, YEL[0]).rect(cx - 7, ty + 13, 15, 1, YEL[2]); p.rect(cx - 1, ty + 11, 4, 4, YEL[1]).set(cx, ty + 12, 'W').set(cx + 2, ty + 14, YEL[3]);
+        });
+        g.part((p) => head(p, cx + 1, ty - 4, pose === 'heave' ? 'strain' : ''));
+        if (pose === 'heave') for (const [x, y] of [[cx - 9, ty - 9 + ph], [cx + 9, ty - 8 - ph]]) g.st(['.W.', 'WWZ', '.Z.'], x, y, [], false, { Z: X.cyan });
       } else {
-        const ty = 20 + bob;
-        // hunched torso
+        // winded: crouched, hands on knees, back heaving. (slam: bar just smashed down in front)
+        const breath = pose === 'pant' ? ph : 0, ty = 20 - breath, slam = pose === 'slam';
+        if (!slam) bell(cx - 15, 35, cx + 15, 35);
+        for (const k of [0, 1]) g.part((p) => { const s = k ? 1 : -1; limb(p, cx + s * 3, 31, cx + s * 12, 31, 2.8, 3.2, k ? [RED[2], RED[2], RED[3], RED[3]] : RED); limb(p, cx + s * 12, 31, cx + s * 11, 36, 2.8, 2.4, k ? [RED[2], RED[2], RED[3], RED[3]] : RED); stripes(p, RED, CRM); boot(p, cx + s * 11, 40); });
         g.part((p) => {
-          p.ell(cx - 1, ty, 9, 7, SKN); p.ell(cx - 3, ty + 6, 7, 4, ORG);
-          for (const [x, y] of [[-6, 6], [-2, 8], [1, 6], [-4, 4]]) p.set(cx + x, ty + y, BRN[2]);
-          p.line(cx - 8, ty + 1, cx - 2, ty + 5, ORG[1]);
+          taper(p, cx + 1, ty, ty + 9, 22, 13, SKN, 0.1);
+          p.set(cx - 4, ty + 2, SKN[0]).set(cx - 5, ty + 3, SKN[0]);
+          leopard(p, cx + 1, ty + 5, ty + 9, 7.6, 0.3);
+          p.rect(cx - 5, ty + 9, 13, 2, YEL[1]).rect(cx - 5, ty + 9, 13, 1, YEL[0]); p.rect(cx, ty + 8, 4, 3, YEL[1]).set(cx + 1, ty + 9, 'W');
         });
-        g.part((p) => head(p, cx + 6, ty - 5, face));
-        // arms hanging to the bar
-        for (const k of [0, 1]) g.part((p) => { const x = cx + 2 + k * 7; p.rect(x, ty, 3, 30 - ty, SKN[k ? 2 : 1]); p.rect(x, ty, 1, 30 - ty, SKN[k ? 1 : 0]); });
-        weights(31, 4, 32);
+        // arms: down to the knees (pant) or to the bar on the floor (slam)
+        for (const k of [0, 1]) g.part((p) => { const s = k ? 1 : -1, hx = cx + s * (slam ? 13 : 11), hy = slam ? 33 : 28; limb(p, cx + s * 9, ty + 2, hx, hy, 3.2, 2.4, SKN, k ? 0.3 : -0.1); p.ell(hx, hy + 1, 2.4, 2, SKN[1]); });
+        if (slam) bell(cx - 15, 35, cx + 15, 35);
+        g.part((p) => head(p, cx + 3, ty - 2 + breath, pose === 'x' ? 'x' : slam ? 'shout' : 'tired'));
+        if (pose === 'pant') g.st(['.W.', 'WWZ', '.Z.'], cx - 7, ty - 7 + ph * 2, [], false, { Z: X.cyan });
       }
     });
     function head(p, x, y, f) {
-      p.ell(x, y, 5, 5, f === 'red' ? RED : SKN); p.set(x - 2, y - 4, 'W').set(x - 3, y - 3, 'W');
-      p.st(['e.', 'ee', '.e'], x - 6, y - 1, []); // ear-side curl of hair
-      if (f === 'x') p.st(EYEX, x - 2, y - 2).st(EYEX, x + 2, y - 2);
-      else if (f === 'tired') { p.rect(x - 1, y - 1, 2, 1, 'e').rect(x + 3, y - 1, 2, 1, 'e'); p.line(x - 2, y - 3, x, y - 3, 'e'); }
-      else { p.rect(x, y - 2, 1, 2, 'e').rect(x + 3, y - 2, 1, 2, 'e'); p.line(x - 2, y - 4, x + 1, y - 3, 'e'); p.line(x + 2, y - 3, x + 4, y - 4, 'e'); }
-      // handlebar moustache
-      p.st(['e.....e', 'ee.e.ee', '.ee.ee.'], x - 2, y + 1);
-      if (f === 'tired') { p.rect(x, y + 4, 3, 1, 'e'); p.rect(x + 1, y + 4, 2, 2, PNK[1]); }
-      if (f === 'red') { p.rect(x, y + 4, 4, 1, 'W'); }
+      p.ell(x - 5, y + 1, 1.6, 2, SKN[2]); // ear
+      p.ell(x, y, 5.5, 5.2, f === 'strain' || f === 'shout' ? RED : SKN);
+      p.set(x - 2, y - 4, 'W').set(x - 3, y - 3, 'W'); // bald shine
+      p.st(['.e', 'e.', 'ee'], x - 1, y - 8); // the one proud curl
+      if (f === 'x') p.st(EYEX, x, y - 3).st(EYEX, x + 4, y - 3);
+      else if (f === 'tired') { p.rect(x + 1, y - 1, 2, 1, 'e').rect(x + 4, y - 1, 2, 1, 'e'); p.line(x, y - 3, x + 2, y - 3, 'e'); }
+      else if (f === 'strain' || f === 'shout') { p.st(['ee.', '.ee'], x, y - 3).st(['.ee', 'ee.'], x + 3, y - 3); }
+      else { p.rect(x + 1, y - 2, 1, 2, 'e').rect(x + 4, y - 2, 1, 2, 'e'); p.line(x, y - 4, x + 2, y - 4, 'e'); p.line(x + 4, y - 4, x + 5, y - 4, 'e'); }
+      p.rect(x + 2, y, 2, 1, SKN[2]); // nose
+      p.st(['ee......ee', '.eee..eee.', '..eeeeee..'], x - 2, y + 1); // handlebar moustache
+      if (f === 'tired') p.rect(x + 2, y + 4, 2, 2, PNK[1]).set(x + 3, y + 5, PNK[2]);
+      else if (f === 'strain') p.rect(x + 1, y + 4, 4, 1, 'W');
+      else if (f === 'shout') p.rect(x + 1, y + 4, 4, 2, 'e').set(x + 2, y + 5, RED[1]);
+      if (f !== 'strain' && f !== 'shout') p.set(x - 2, y + 1, X.blush).set(x + 6, y + 1, X.blush);
     }
   }
-  for (let i = 0; i < 4; i++) barnaby('ed_barnaby' + (i + 1), 'up', i, '');
-  barnaby('ed_barnaby_wind1', 'up', 1, 'red', 2); barnaby('ed_barnaby_wind2', 'up', 1, 'red', 3);
-  barnaby('ed_barnaby_slam', 'down', 0, 'red');
-  barnaby('ed_barnaby_pant1', 'down', 0, 'tired'); barnaby('ed_barnaby_pant2', 'down', 1, 'tired');
-  barnaby('ed_barnaby_hurt', 'down', 1, 'x');
-  flatOf('ed_barnaby_flat', gridOf('ed_barnaby_hurt'), 38, 11);
+  // floor ripple from the barbell slam: a curling crest of gold dust (faces right)
+  [['........12..', '......1122..', '....11222...', '..1122233.5.', '.112223334..', '122233334445'],
+    ['.........1..', '.......1122.', '.....11223..', '...112233...', '.11222333.5.', '122233334455'],
+    ['............', '........11..', '.....11222..', '...1122233..', '.112223333..', '122233334444']]
+    .forEach((rows, i) => mk('ed_quake' + (i + 1), 14, 8, (g) => { g.st(rows, 1, 1, [['W', YEL[0], YEL[1], YEL[2]], [BRN[1]]]); g.outline(); }));
+  for (let i = 0; i < 4; i++) barnaby('ed_barnaby' + (i + 1), 'up', i);
+  barnaby('ed_barnaby_wind1', 'heave', 0); barnaby('ed_barnaby_wind2', 'heave', 1);
+  barnaby('ed_barnaby_slam', 'slam', 0);
+  barnaby('ed_barnaby_pant1', 'pant', 0); barnaby('ed_barnaby_pant2', 'pant', 1);
+  barnaby('ed_barnaby_hurt', 'x', 0);
+  flatOf('ed_barnaby_flat', gridOf('ed_barnaby_hurt'), 40, 12);
 
   // ---------- Taffy Twist: wrapped-candy inchworm that crawls on ceilings ----------
   function taffy(name, arch, face) {
@@ -424,7 +458,7 @@
     });
   }
   taffy('ed_taffy1', 0, ''); taffy('ed_taffy2', 1.2, ''); taffy('ed_taffy3', 2.4, ''); taffy('ed_taffy4', 1.2, '');
-  taffy('ed_taffy_alert', 0.6, 'wide'); taffy('ed_taffy_fall', 2.6, 'wide'); taffy('ed_taffy_flat', -1, 'x');
+  taffy('ed_taffy_alert', 0.6, 'wide'); taffy('ed_taffy_fall', 2.6, 'wide'); taffy('ed_taffy_flat', -1, 'x'); taffy('ed_taffy_hurt', 1.6, 'x');
 
   // ---------- Bonbon Bear + party balloon ----------
   for (const [i, rx, ry] of [[1, 6.5, 7.5], [2, 7, 7]]) mk('ed_balloon' + i, 18, 22, (g) => {
@@ -435,7 +469,8 @@
   swap('bal_blu', RED, BLU); swap('bal_yel', RED, YEL); swap('bal_grn', RED, GRN); swap('bal_pur', RED, PUR);
   // pose: 'hang' | 'fall' | 'walk' | 'x'
   function bonbear(name, pose, ph) {
-    mk(name, 18, 22, (g) => {
+    mk(name, 18, 25, (g) => {
+      g.oy = 3;
       const cx = 9, bob = pose === 'walk' && ph % 2 ? -1 : 0, hy = 9 + bob, by = 15 + bob;
       // feet
       const f = pose === 'walk' ? [[-1, 1], [0, 0], [1, -1], [0, 0]][ph] : pose === 'hang' ? (ph ? [-1, 1] : [1, -1]) : [-2, 2];
@@ -474,12 +509,12 @@
   // ---------- Lunabun: moon rabbit in a bubble helmet (mirrors Jamie's jumps) ----------
   // sq: body squash (-1 crouch .. +1 stretch), ear: -1 swept back, 0 up, 1 flopped forward, feet: 'stand' | 'tuck' | 'reach'
   function lunabun(name, sq, ear, feet, face) {
-    mk(name, 26, 32, (g) => {
-      const cx = 12, base = 30, bh = 6 + sq, by = base - 2 - bh, hy = by - 5 - sq;
+    mk(name, 28, 32, (g) => {
+      const cx = 13, base = 30, bh = 6 + sq, by = base - 2 - bh, hy = by - 5 - sq;
       // ears
       for (const k of [0, 1]) g.part((p) => {
         const x = cx - 3 + k * 5, a = ear < 0 ? -2.2 : ear > 0 ? (k ? 1.6 : 0.6) : (k ? 0.5 : -0.5), len = 9;
-        for (let i = 0; i < len; i++) { const xx = x + a * i * i / 22 * (ear < 0 ? 3 : 1.5), yy = hy - 4 - i * (ear < 0 ? 0.55 : 1); p.rect(Math.round(xx), Math.round(yy), 3, 1, CRM[k ? 1 : 0]); p.set(Math.round(xx) + 1, Math.round(yy), i > 1 && i < len - 1 ? PNK[1] : CRM[1]); }
+        for (let i = 0; i < len; i++) { const xx = x + a * i * i / 22 * (ear < 0 ? 1.7 : 1.5), yy = hy - 4 - i * (ear < 0 ? 0.7 : 1); p.rect(Math.round(xx), Math.round(yy), 3, 1, CRM[k ? 1 : 0]); p.set(Math.round(xx) + 1, Math.round(yy), i > 1 && i < len - 1 ? PNK[1] : CRM[1]); }
       });
       // tail
       g.part((p) => p.ell(cx - 7, by + 3, 2.4, 2.4, CRM));
@@ -627,7 +662,8 @@
 
   // ---------- Blinx: teleporting star-mage ----------
   function blinx(name, ph, mode) {
-    mk(name, 26, 30, (g) => {
+    mk(name, 26, 32, (g) => {
+      g.oy = 2;
       const cx = 11, top = 9;
       // wand arm
       const wy = mode === 'cast' ? 2 : 10 + (ph % 2);

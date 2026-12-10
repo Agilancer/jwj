@@ -6,6 +6,7 @@
   const { Ent, Proj, Enemy, Shockwave, stompBounce, playerAlive } = J.ent;
 
   // ---------- helpers ----------
+  const pcy = (p) => p.y + p.h / 2; // the player has cx but no cy
   const grav = (L) => (L.room && L.room.def && +L.room.def.gravity) || 1; // low-gravity rooms set room.def.gravity (~0.45)
   const solidAt = (L, px, py) => SOLID.has(L.room.tileAt(Math.floor(px / TS), Math.floor(py / TS)));
   const tileAtPx = (L, px, py) => L.room.tileAt(Math.floor(px / TS), Math.floor(py / TS));
@@ -23,15 +24,20 @@
     return falling && above ? 'stomp' : 'side';
   }
   // harmless bounce off something springy / armoured
+  const LIGHT = new Set(['fire', 'yoyo', 'boomerang', 'bubble', 'gale', 'buddy', 'shell', 'dash']);
   function bonk(p, vy = -5.2) { p.vy = vy; p.onGround = false; p.jumpHeld = false; p.airJumps = 0; p.canDash = true; p.poundT = 0; }
 
   // Base for this set: gravity-aware falling, palette variants, tumbling defeat, squash & stretch hooks.
   class DEnemy extends Enemy {
+    constructor(l, x, y, cfg) { super(l, x, y, cfg); const m = /^(.*?)\d+$/.exec(this.frames[0] || ''); this.hurtF = cfg.hurtF || (m && A.defs[m[1] + '_hurt'] ? m[1] + '_hurt' : null); }
+    // entities get their room only after construction, so terrain lookups wait for the first update
+    update() { if (!this.inited) { this.inited = true; if (this.init) this.init(this.room || this.level.room); } super.update(); }
     fall() { if (!this.gravity) return; const g = grav(this.level); this.vy = Math.min(this.vy + 0.32 * g, g < 1 ? 4 : 6); J.phys.moveY(this, this.level.room, this.level); }
     drawFrame(ctx, cx, cy, name, o = {}) {
       if (this.variant && !o.variant) o.variant = this.variant;
       const flip = o.flip !== undefined ? o.flip : this.dir < 0;
       if (this.dying) {
+        if (this.hurtF) name = this.hurtF;
         const d = A.defs[name]; if (!d) return;
         ctx.save(); ctx.translate(Math.round(this.cx - cx), Math.round(this.cy - cy)); ctx.rotate((this.t - this.dieT) * 0.22 * (this.vx < 0 ? -1 : 1));
         A.draw(ctx, name, 0, Math.round(d.h / 2), { flip, variant: o.variant }); ctx.restore(); return;
@@ -113,7 +119,7 @@
       // the box itself obeys gravity; the collision box grows upward with the spring
       const by = this.boxY; this.y = by; this.h = this.boxH; this.fall();
       this.mt++;
-      if (this.mode === 0) { this.ext = 0; if (this.mt > 40 && Math.abs(p.cx - this.cx) < 60 && Math.abs(p.cy - this.cy) < 72) { this.mode = 1; this.mt = 0; } }
+      if (this.mode === 0) { this.ext = 0; if (this.mt > 40 && Math.abs(p.cx - this.cx) < 68 && Math.abs(pcy(p) - this.cy) < 72) { this.mode = 1; this.mt = 0; } }
       else if (this.mode === 1) { // rattle: the telegraph (0.55 s)
         if (this.mt % 8 === 1) { J.audio.play('tick'); L.particles.burst(this.cx + J.rr(-6, 6), this.y, 2, { color: ['#ffffff', '#ffd23a'], speed: 1.4, life: 12, size: 1, fade: true }); }
         if (this.mt > 33) { this.mode = 2; this.mt = 0; J.audio.play('spring'); L.particles.burst(this.cx, this.y, 10, { color: ['#ffffff', '#ffd23a', '#ff5a5a', '#b47aff'], speed: 2.6, life: 26, size: 2, g: 0.12, fade: true }); }
@@ -141,7 +147,7 @@
     }
     hit(kind, src) {
       if (this.broken) return 'pass';
-      if (this.ext < 10 && kind !== 'star' && kind !== 'mega' && kind !== 'pound' && kind !== 'ice') { J.audio.play('bump'); this.level.particles.burst(this.cx, this.cy, 3, { color: ['#ffffff', '#ffd23a'], speed: 1.2, life: 10, size: 1 }); if (this.mode === 0) { this.mode = 1; this.mt = 0; } return 'block'; }
+      if (this.ext < 10 && (LIGHT.has(kind) || kind === 'stomp')) { J.audio.play('bump'); this.level.particles.burst(this.cx, this.cy, 3, { color: ['#ffffff', '#ffd23a'], speed: 1.2, life: 10, size: 1 }); if (this.mode === 0) { this.mode = 1; this.mt = 0; } return 'block'; }
       return super.hit(kind, src);
     }
     kill(kind) { // the head flies off; the empty box stays behind as scenery
@@ -220,13 +226,16 @@
     constructor(l, x, y, o) {
       super(l, x, y, { kind: 'ducky', w: 22, h: 9, frames: seq('ed_ducky', 4), gravity: false, stompable: false, harmful: false, fireproof: true, iceproof: true, yoyoproof: true, score: 0 });
       this.platform = true; this.dx = 0; this.dy = 0;
-      this.y = y + 5; this.baseY = this.y; this.home = this.x; this.range = (+o.args.find((a) => +a > 0) || 0) * TS; this.idle = 0; this.sink = 0; this.rideT = 0;
+      this.sy0 = y; this.y = y + 7; this.baseY = this.y; this.home = this.x; this.range = (+o.args.find((a) => +a > 0) || 0) * TS; this.idle = 0; this.sink = 0; this.rideT = 0;
+    }
+    init(room) { // afloat: sit low in the water so its back (the platform top) is level with the drawn back
+      const t = room.tileAt(Math.floor(this.cx / TS), Math.floor(this.sy0 / TS) + 1);
+      this.afloat = isLiquid(t); if (this.afloat) { this.y = this.baseY = this.sy0 + 10; }
     }
     canGo(dir) {
-      const L = this.level, fx = dir > 0 ? this.x + this.w + 2 : this.x - 2;
-      if (solidAt(L, fx, this.baseY + 2) || solidAt(L, fx, this.baseY - 10)) return false;
-      if (this.afloat === undefined) this.afloat = isLiquid(tileAtPx(L, this.cx, this.baseY + 6)) || isLiquid(tileAtPx(L, this.cx, this.baseY + 14));
-      if (this.afloat && !isLiquid(tileAtPx(L, fx, this.baseY + 6)) && !isLiquid(tileAtPx(L, fx, this.baseY + 14))) return false;
+      const L = this.level, fx = dir > 0 ? this.x + this.w + 2 : this.x - 2, wy = this.sy0 + 16;
+      if (solidAt(L, fx, this.sy0 + 8) || solidAt(L, fx, this.sy0 - 6)) return false;
+      if (this.afloat && !isLiquid(tileAtPx(L, fx, wy + 2)) && !isLiquid(tileAtPx(L, fx, wy + 10))) return false;
       const lim = this.range || (this.afloat ? 1e9 : 6 * TS);
       return Math.abs(fx - this.w / 2 - this.home) <= lim || J.sign(this.home - this.x) === dir;
     }
@@ -251,7 +260,7 @@
     contact() {}
     hit(kind) { if (kind === 'star' || kind === 'mega') return 'pass'; return 'block'; }
     frameName() { return this.rideT > 0 ? (Math.floor(this.t / 8) % 2 ? 'ed_ducky_ride1' : 'ed_ducky_ride2') : cyc(this, 'ed_ducky', 4, 14); }
-    draw(ctx, cx, cy) { this.spr(ctx, this.frameName(), cx, cy, { flip: this.dir < 0, oy: 10, ox: this.dir * 2 }); }
+    draw(ctx, cx, cy) { this.spr(ctx, this.frameName(), cx, cy, { flip: this.dir < 0, oy: this.afloat ? 5 : 0, ox: this.dir * 2 }); }
   }
   J.registerEnemy('ducky', Ducky);
 
@@ -302,7 +311,7 @@
       if (Math.abs(this.x - this.home) > this.range && J.sign(this.x - this.home) === this.dir) this.dir *= -1;
       this.walk(); this.roll += this.speed;
       if (this.cool > 0) this.cool--;
-      else if (this.onGround && Math.abs(p.cx - this.cx) < 170 && Math.abs(p.cy - this.cy) < 90 && this.onScreen(0)) this.windT = 30;
+      else if (this.onGround && Math.abs(p.cx - this.cx) < 170 && Math.abs(pcy(p) - this.cy) < 90 && this.onScreen(0)) this.windT = 30;
     }
     frameName() { if (this.flash > 0) return 'ed_juggler_hurt'; if (this.windT > 0) return 'ed_juggler_wind'; if (this.throwT > 0) return 'ed_juggler_throw'; return 'ed_juggler' + (1 + Math.floor(this.roll / 3) % 4); }
     draw(ctx, cx, cy) {
@@ -323,10 +332,7 @@
   class Quake extends Shockwave { // short-range floor ripple
     constructor(level, x, y, dir) { super(level, x, y, dir); this.vx = dir * 2.1; this.maxT = 46; }
     update() { super.update(); if (this.t > this.maxT) this.dead = true; }
-    draw(ctx, cx, cy) {
-      const X = Math.round(this.cx - cx), Y = Math.round(this.y + this.h - cy), k = Math.max(0, 1 - this.t / this.maxT), h = Math.round(4 + 7 * k);
-      ctx.fillStyle = '#2a1631'; ctx.fillRect(X - 6, Y - h - 1, 12, h + 1); ctx.fillStyle = '#ffd23a'; ctx.fillRect(X - 5, Y - h, 10, h); ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 3 + this.dir * 2, Y - h, 5, Math.max(1, h - 3)); ctx.fillStyle = '#e8901e'; ctx.fillRect(X - 5, Y - 2, 10, 2);
-    }
+    draw(ctx, cx, cy) { const k = Math.max(0, 1 - this.t / this.maxT); this.spr(ctx, 'ed_quake' + (1 + Math.floor(this.t / 4) % 3), cx, cy, { flip: this.dir < 0, sx: 0.8 + 0.4 * k, sy: 0.5 + 0.9 * k }); }
   }
   class Barnaby extends DWalker {
     constructor(l, x, y, o) {
@@ -339,19 +345,19 @@
       if (this.mode === 0) { // lumbering with the bar overhead
         this.walk(); if (this.cool > 0) this.cool--;
         if (this.onGround && this.t % 22 === 0 && this.onScreen()) L.shake(1, 3);
-        if (this.cool === 0 && this.onGround && Math.abs(p.cx - this.cx) < 84 && Math.abs(p.cy - this.cy) < 56) { this.mode = 1; this.mt = 0; this.facePlayer(); J.audio.play('roar'); }
+        if (this.cool === 0 && this.onGround && Math.abs(p.cx - this.cx) < 84 && Math.abs(pcy(p) - this.cy) < 56) { this.mode = 1; this.mt = 0; this.facePlayer(); J.audio.play('roar'); }
       } else if (this.mode === 1) { // heave! (0.6 s)
         this.vx = 0; this.fall();
         if (this.mt % 5 === 0) L.particles.add({ x: this.cx + J.rr(-8, 8), y: this.y + 2, vx: J.rr(-0.6, 0.6), vy: -1.2, g: 0.12, life: 16, color: '#c8f4ff', size: 1 });
         if (this.mt > 36) {
-          this.mode = 2; this.mt = 0; this.h = 20; this.y += 10;
+          this.mode = 2; this.mt = 0; this.h = 24; this.y += 6;
           L.shake(4, 12); J.audio.play('thud'); L.dust(this.cx - 16, this.y + this.h, 5, -1); L.dust(this.cx + 16, this.y + this.h, 5, 1);
           for (const d of [-1, 1]) L.add(new Quake(L, this.cx + d * 18, this.y + this.h, d));
         }
       } else if (this.mode === 2) { // winded: the punish window (2 s)
         this.vx = 0; this.fall();
         if (this.mt % 24 === 0) L.particles.add({ x: this.cx + this.dir * 8, y: this.y + 2, vx: this.dir * 0.4, vy: -0.5, life: 22, color: '#e8f4ff', size: 2, fade: true, shrink: true });
-        if (this.mt > 120) { this.mode = 3; this.mt = 0; this.y -= 10; this.h = 30; }
+        if (this.mt > 120) { this.mode = 3; this.mt = 0; this.y -= 6; this.h = 30; }
       } else { this.vx = 0; this.fall(); if (this.mt > 18) { this.mode = 0; this.mt = 0; this.cool = 80; } }
     }
     contact() {
@@ -364,7 +370,6 @@
       super.contact();
     }
     onHurt() { this.speed = Math.min(0.6, this.speed + 0.12); this.level.particles.burst(this.cx, this.y, 6, { color: ['#c8f4ff', '#ffffff'], speed: 2, life: 18, size: 1, g: 0.1 }); if (this.mode === 2) this.mt = Math.max(this.mt, 70); }
-    hit(kind, src) { const r = super.hit(kind, src); if (this.flatT > 0 && this.h === 30) { /* keep feet on the floor */ } return r; }
     frameName() {
       if (this.mode === 1) return this.mt % 8 < 4 ? 'ed_barnaby_wind1' : 'ed_barnaby_wind2';
       if (this.mode === 2) return this.flash > 0 ? 'ed_barnaby_hurt' : this.mt < 10 ? 'ed_barnaby_slam' : (Math.floor(this.mt / 14) % 2 ? 'ed_barnaby_pant1' : 'ed_barnaby_pant2');
@@ -383,10 +388,11 @@
   class Taffy extends DEnemy {
     constructor(l, x, y, o) {
       super(l, x, y, { kind: 'taffy', w: 16, h: 9, frames: seq('ed_taffy', 4), flat: 'ed_taffy_flat', speed: 0.5, edgeTurn: true, gravity: false, score: 200, animRate: 9 });
-      // cling to the ceiling above the spawn tile (searches up to 4 tiles); with none, it starts on the floor
-      let ty = Math.floor(y / TS), n = 0; while (n < 5 && !SOLID.has(l.room.tileAt(Math.floor((x + 8) / TS), ty - 1 - n))) n++;
-      if (n < 5 && !o.args.includes('floor')) { this.y = (ty - n) * TS; this.mode = 0; } else { this.mode = 3; this.gravity = true; this.walker = true; this.y = y + 16 - this.h; }
-      this.mt = 0;
+      this.sx0 = x; this.sy0 = y; this.floor = o.args.includes('floor'); this.mode = 0; this.mt = 0;
+    }
+    init(room) { // cling to the ceiling above the spawn tile (searches up to 4 tiles); with none, it starts on the floor
+      const ty = Math.floor(this.sy0 / TS); let n = 0; while (n < 5 && !SOLID.has(room.tileAt(Math.floor((this.sx0 + 8) / TS), ty - 1 - n))) n++;
+      if (n < 5 && !this.floor) { this.y = (ty - n) * TS; this.mode = 0; } else { this.mode = 3; this.mt = 30; this.gravity = true; this.walker = true; this.y = this.sy0 + 16 - this.h; }
     }
     think() {
       const p = this.p, L = this.level;
@@ -510,7 +516,7 @@
   // ---- Snatcher: saucer that shadows Jamie and hauls them up in a tractor beam ----
   class Ufo extends DEnemy {
     constructor(l, x, y, o) {
-      super(l, x, y, { kind: 'ufo', w: 28, h: 12, frames: seq('ed_ufo', 4), gravity: false, hp: 2, score: 600, animRate: 7, light: 34 });
+      super(l, x, y, { kind: 'ufo', w: 28, h: 16, frames: seq('ed_ufo', 4), gravity: false, hp: 2, score: 600, animRate: 7, light: 34 });
       this.ox = this.x; this.oy = this.y; this.range = (+o.args.find((a) => +a > 0) || 6) * TS; this.mode = 0; this.mt = 0; this.cool = 80; this.beamH = 0;
     }
     beamLen() { const L = this.level; let n = 0; const by = this.y + this.h; while (n < 9 * TS && !solidAt(L, this.cx, by + n + 4)) n += 8; return n + 4; }
@@ -533,12 +539,24 @@
         this.beamH = this.beamLen();
         const beam = { x: this.cx - 11, y: this.y + this.h, w: 22, h: this.beamH };
         if (playerAlive(p) && J.overlap(beam, p) && !(p.invincible > 0 || p.mega > 0)) {
-          p.vy = Math.max(p.vy - 0.55, -1.5); if (p.onGround) { p.onGround = false; p.y -= 1; }
-          p.airJumps = 0;
+          // lift Jamie to just under the hull and hold him there; a real jump (faster than the lift) is left alone
+          if (p.vy > -1.5) p.vy = p.y > this.y + this.h + 4 ? Math.max(p.vy - 0.55, -1.5) : Math.min(p.vy, 0);
+          if (p.onGround) { p.onGround = false; p.y -= 1; }
+          p.airJumps = 0; p.coyote = Math.max(p.coyote || 0, 2); // the beam counts as footing: Jamie can jump off it into the hull
           if (this.mt % 3 === 0) L.particles.add({ x: p.cx + J.rr(-6, 6), y: p.y + p.h, vy: -1.2, life: 14, color: J.pick(['#8ef6ff', '#ffffff']), size: 1 });
         }
         if (this.mt > 110) { this.mode = 0; this.mt = 0; this.cool = 130; }
       }
+    }
+    contact() { // a head-butt into the hull from below dents it (that is how its own beam gets turned against it)
+      const p = this.p;
+      if (this.bonkT > 0) this.bonkT--;
+      if (playerAlive(p) && J.overlap(this, p) && !this.frozenT && !(p.invincible > 0 || p.mega > 0) && p.vy < 0 && p.y > this.y + this.h - 6) {
+        p.vy = 1.5; p.y = this.y + this.h + 1; J.audio.play('bump');
+        if (!this.bonkT) { this.bonkT = 20; this.hit('headbutt', p); }
+        return;
+      }
+      super.contact();
     }
     onHurt() { this.mode = 0; this.cool = 90; this.hurtT = 30; this.level.particles.burst(this.cx, this.cy, 8, { color: ['#8ef6ff', '#ffffff', '#ffd23a'], speed: 2.4, life: 18, size: 1 }); }
     frameName() { if (this.hurtT > 0) { this.hurtT--; return 'ed_ufo_hurt'; } if (this.mode) return Math.floor(this.t / 4) % 2 ? 'ed_ufo_charge1' : 'ed_ufo_charge2'; return cyc(this, 'ed_ufo', 4, 7); }
@@ -556,7 +574,7 @@
         ctx.globalAlpha = 1;
       }
       const tilt = this.mode === 0 ? J.clamp((J.clamp(this.p.cx - this.w / 2, this.ox - this.range, this.ox + this.range) - this.x) * 0.2, -1, 1) : 0;
-      this.drawFrame(ctx, cx, cy, this.frameName(), { oy: 8, ox: Math.round(tilt), flip: false });
+      this.drawFrame(ctx, cx, cy, this.frameName(), { oy: 4, ox: Math.round(tilt), flip: false });
     }
   }
   J.registerEnemy('ufo', Ufo);
@@ -573,13 +591,13 @@
       if (watched !== this.shy) { if (++this.st > (watched ? 3 : 14)) { this.shy = watched; this.st = 0; if (!watched && this.onScreen()) J.audio.play('move'); } } else this.st = 0;
       if (this.shy) { this.sp = 0; this.y += Math.sin(this.t * 0.07) * 0.12; return; }
       this.facePlayer();
-      const dx = p.cx - this.cx, dy = p.cy - this.cy, d = Math.hypot(dx, dy) || 1;
+      const dx = p.cx - this.cx, dy = pcy(p) - this.cy, d = Math.hypot(dx, dy) || 1;
       if (d > 260) return;
       this.sp = Math.min(this.maxSp, this.sp + 0.025);
       this.x += dx / d * this.sp; this.y += dy / d * this.sp * 0.8 + Math.sin(this.t * 0.1) * 0.2;
     }
     hit(kind, src) { // eye covered: shots glance off. Stomps always work.
-      if (this.shy && kind !== 'stomp' && kind !== 'pound' && kind !== 'star' && kind !== 'mega' && kind !== 'ice' && kind !== 'dash') { J.audio.play('bump'); this.level.particles.burst(this.cx, this.cy, 4, { color: ['#ffffff', '#ecc8ff'], speed: 1.5, life: 10, size: 1 }); return 'block'; }
+      if (this.shy && LIGHT.has(kind) && kind !== 'dash') { J.audio.play('bump'); this.level.particles.burst(this.cx, this.cy, 4, { color: ['#ffffff', '#ecc8ff'], speed: 1.5, life: 10, size: 1 }); return 'block'; }
       return super.hit(kind, src);
     }
     frameName() { if (this.shy) return this.st > 6 || Math.floor(this.t / 50) % 3 === 2 ? 'ed_peeper_shy2' : 'ed_peeper_shy1'; return cyc(this, 'ed_peeper', 4, 6); }
@@ -604,17 +622,19 @@
   class Meteor extends DWalker {
     constructor(l, x, y, o) {
       super(l, x, y, { kind: 'meteor', w: 16, h: 16, frames: seq('ed_meteor', 4), flat: 'ed_meteor_flat', speed: 0.45, edgeTurn: !!o.edge, score: 300, animRate: 9, harmful: false, stompable: false, fireproof: true });
-      // impact point: the first floor at or below the spawn tile
-      let ty = Math.floor(y / TS), n = 0; const tx = Math.floor((x + 8) / TS);
-      while (n < 14 && !SOLID.has(l.room.tileAt(tx, ty + 1 + n)) && l.room.tileAt(tx, ty + 1 + n) !== T.ONEWAY) n++;
-      this.landY = (ty + 1 + n) * TS; this.landX = this.x; this.mode = 0; this.mt = -(+o.args.find((a) => +a > 0) || 0) * 30; this.from = o.args.includes('l') ? -1 : 1;
-      this.y = this.landY - this.h; this.walker = false;
+      this.landY = y + 16; this.landX = this.x; this.mode = 0; this.mt = -(+o.args.find((a) => +a > 0) || 0) * 30; this.from = o.args.includes('l') ? -1 : 1;
+      this.walker = false;
+    }
+    init(room) { // impact point: the first floor at or below the spawn tile
+      const ty = Math.floor((this.landY - 16) / TS), tx = Math.floor((this.landX + this.w / 2) / TS); let n = 0;
+      while (n < 14 && !SOLID.has(room.tileAt(tx, ty + 1 + n)) && room.tileAt(tx, ty + 1 + n) !== T.ONEWAY) n++;
+      this.landY = (ty + 1 + n) * TS; this.y = this.landY - this.h;
     }
     think() {
       const p = this.p, L = this.level;
       this.mt++;
       if (this.mode === 0) { // hiding in the sky
-        if (this.mt > 0 && Math.abs(p.cx - (this.landX + 8)) < 7 * TS && Math.abs(p.cy - this.landY) < 8 * TS) { this.mode = 1; this.mt = 0; J.audio.play('slowmo'); }
+        if (this.mt > 0 && Math.abs(p.cx - (this.landX + 8)) < 7 * TS && Math.abs(pcy(p) - this.landY) < 8 * TS) { this.mode = 1; this.mt = 0; J.audio.play('slowmo'); }
       } else if (this.mode === 1) { // warning marker on the floor (0.7 s)
         if (this.mt % 12 === 0) J.audio.play('tick');
         if (this.mt > 42) { // enter from above the screen on a slant
@@ -636,7 +656,11 @@
       } else this.walk();
     }
     contact() { if (this.mode >= 2) super.contact(); }
-    hit(kind, src) { if (this.mode < 2) return 'pass'; if (this.mode < 4 && kind !== 'star' && kind !== 'mega' && kind !== 'ice') return 'block'; return super.hit(kind, src); }
+    hit(kind, src) { // red hot: shrugs off stomps and light shots, but heavy blows, ice and stars still count
+      if (this.mode < 2) return 'pass';
+      if (this.mode < 4 && (LIGHT.has(kind) || kind === 'stomp' || kind === 'pound')) { this.level.particles.burst(this.cx, this.cy, 4, { color: ['#ffffff', '#ffd23a'], speed: 1.5, life: 10, size: 1 }); return 'block'; }
+      return super.hit(kind, src);
+    }
     frameName() { return this.mode === 2 ? 'ed_meteor_fall' : this.mode === 3 ? 'ed_meteor_dizzy' : cyc(this, 'ed_meteor', 4, 9); }
     draw(ctx, cx, cy) {
       if (this.flatT > 0 || this.dying) return super.draw(ctx, cx, cy);
@@ -670,7 +694,7 @@
       this.mt++;
       if (this.mode === 0) {
         this.walk(); if (this.cool > 0) this.cool--;
-        if (this.cool === 0 && this.onGround && Math.abs(p.cx - this.cx) < 190 && Math.abs(p.cy - this.cy) < 44 && this.onScreen(0)) { this.mode = 1; this.mt = 0; this.facePlayer(); J.audio.play('magnet'); }
+        if (this.cool === 0 && this.onGround && Math.abs(p.cx - this.cx) < 190 && Math.abs(pcy(p) - this.cy) < 44 && this.onScreen(0)) { this.mode = 1; this.mt = 0; this.facePlayer(); J.audio.play('magnet'); }
       } else if (this.mode === 1) { // lock on (0.65 s)
         this.vx = 0; this.fall();
         if (this.mt % 8 === 0) J.audio.play('tick');
@@ -723,7 +747,7 @@
       this.mt++;
       if (this.mode === 0) { // away
         this.harmful = false;
-        if (this.mt > 70 && playerAlive(p) && Math.abs(p.cx - this.hx) < this.leash + 5 * TS && Math.abs(p.cy - this.hy) < 9 * TS) { const s = this.pickSpot(); if (s) { this.x = s.x; this.y = s.y; this.mode = 1; this.mt = 0; J.audio.play('shield'); } else this.mt = 40; }
+        if (this.mt > 70 && playerAlive(p) && Math.abs(p.cx - this.hx) < this.leash + 5 * TS && Math.abs(pcy(p) - this.hy) < 9 * TS) { const s = this.pickSpot(); if (s) { this.x = s.x; this.y = s.y; this.mode = 1; this.mt = 0; J.audio.play('shield'); } else this.mt = 40; }
       } else if (this.mode === 1) { // sparkles gather where it will appear (0.5 s, harmless)
         if (this.mt % 3 === 0) { const a = Math.random() * 6.28, r = 18 * (1 - this.mt / 30) + 4; L.particles.add({ x: this.cx + Math.cos(a) * r, y: this.cy + Math.sin(a) * r, vx: -Math.cos(a) * 0.6, vy: -Math.sin(a) * 0.6, life: 10, color: J.pick(['#ffffff', '#8ef6ff', '#b47aff']), size: 1 }); }
         if (this.mt > 30) { this.mode = 2; this.mt = 0; this.harmful = true; this.facePlayer(); L.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 14, r1: 3, life: 8, color: '#8ef6ff' }); }
@@ -731,7 +755,7 @@
         this.facePlayer(); this.y += Math.sin(this.t * 0.1) * 0.25;
         if (this.mt === 22) J.audio.play('tick');
         if (this.mt === 48) {
-          const sx = this.cx + this.dir * 9, sy = this.y + 2, dx = p.cx - sx, dy = p.cy - sy, d = Math.hypot(dx, dy) || 1;
+          const sx = this.cx + this.dir * 9, sy = this.y + 2, dx = p.cx - sx, dy = pcy(p) - sy, d = Math.hypot(dx, dy) || 1;
           L.add(new J.ent.EShot(L, sx, sy, dx / d * 1.25, dy / d * 1.25, { w: 7, h: 7, frames: ['ed_orb1', 'ed_orb2'], life: 220, light: 22, trail: ['#ecc8ff', '#b47aff', '#ffffff'] }));
           J.audio.play('ice');
         }
@@ -772,7 +796,7 @@
       // the survivor panics, then chases
       this.loneT++; this.facePlayer();
       if (this.loneT < 30) { this.x += this.vx; this.y += this.vy; this.vx *= 0.92; this.vy *= 0.92; return; }
-      const dx = p.cx - this.cx, dy = p.cy - this.cy, d = Math.hypot(dx, dy) || 1;
+      const dx = p.cx - this.cx, dy = pcy(p) - this.cy, d = Math.hypot(dx, dy) || 1;
       if (d < 240) { this.x += dx / d * 0.7; this.y += dy / d * 0.6 + Math.sin(this.t * 0.15) * 0.4; }
     }
     snap(i) { // star i is knocked out: the tether breaks
