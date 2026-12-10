@@ -68,3 +68,9 @@ Prop: `waterfall:hTiles:wTiles:liquid` (e.g. `m.e(x, y, 'waterfall:6:2')`, top-l
   additive disc; `J.art.drawGlow(ctx, x, y, r, color, strength)`.
 - `def(name, pal, grid, {selout: true})` (or `J.art.SELOUT = true`) shades the lit outline edge. Tested on the
   roster: not clearly better with the existing coloured outlines, so it is off by default.
+
+## Added in the feel pass
+* `J.fx.glint(L, x, y, size)`: a 4-point star glint particle (`glint`), used on the clear-routine thumbs-up.
+* `J.fx.dustLand(L, x, y, soft)`: `soft` gives the small puff used on every soft landing.
+* Sound `thumbs`: the thumbs-up sting at the end of the level clear.
+* Flashes through `L.flash` / `J.fx.flash` are already scaled by `J.flashK()` (reduced-flash option): don't scale again.
