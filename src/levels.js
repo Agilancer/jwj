@@ -519,7 +519,7 @@
     m.coins(52, 8, 4, -1);
     m.set(65, 13, 'k');
     m.e(70, 13, 'cannon');
-    m.lucky(74, 10, 'flame');
+    m.lucky(74, 10, 'bomb');
     m.e(78, 13, 'bug'); m.e(81, 13, 'bug'); m.e(86, 13, 'guard');
     m.str(83, 9, 'bbbbb'); m.e(85, 8, 'cannon');
     // the vault door hides in a torch-flanked buttress; the coin trail runs into its soft face
