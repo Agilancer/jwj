@@ -1,4 +1,277 @@
 'use strict';
-/* World 8 - Velscour's Dominion (levels 36-40). */
+/* World 8 - Velscour's Dominion (levels 36-40). Design notes: docs/levels/world8.md.
+   Rows: 0 = top. Standard rooms are 17 tall with the ground surface on row 14 (Jamie stands on 13).
+   Jump envelope (docs/DESIGN.md §3): about 4 tiles up, 4 across required (7 at full run).
+   reachHints mark the props tools/reach.js cannot simulate (wind, ropes, barrels, teleporters...);
+   every hint has a replay script in tools/replays/L<n>_*.txt. */
 (() => {
+  const R = J.RoomBuilder;
+
+  // ============================================================
+  // Two small hazards this world needs that no prop module has yet. They are registered here only
+  // when the game runtime is present (tools/reach.js loads this file without it).
+  //   lavajet:<h=4>:<period=150>:<phase=0>:<on=50>  a vent that bubbles for ~0.8 s, then throws up a
+  //       column of lava h tiles tall for `on` frames; the column hurts. Base = bottom of the spawn tile.
+  //   fallbone:<delay=28>  a rib shard hanging from bone above: it rattles when Jamie runs under it and
+  //       drops (an icicle in bone). Keep moving and it lands behind you.
+  // ============================================================
+  if (J.registerSpawn && J.ent && J.art && J.art.def) {
+    const TS = J.TILE, E = J.ent;
+    const alive = (p) => p.state !== 'dead' && p.state !== 'win' && p.state !== 'door';
+    const LAVA = ['#5a0c06', '#8a1408', '#d0380e', '#ff7a1e', '#ffd860', '#fff6c0'];
+    class LavaJet extends E.Ent {
+      constructor(L, x, y, a) {
+        super(L, x + 2, y + 16, 12, 1);
+        this.kind = 'lavajet'; this.hT = +a[0] || 4; this.period = +a[1] || 150; this.t = +a[2] || 0; this.on = +a[3] || 50;
+        this.base = y + 16; this.top = this.base; this.alwaysAwake = true; this.light = 0; this.lightColor = '#ff7a1e';
+        this.warnT = 48; this.layer = 'front';
+      }
+      phase() { return this.t % this.period; }
+      update() {
+        this.t++;
+        const L = this.level, p = this.p, ph = this.phase(), on0 = this.period - this.on, w0 = on0 - this.warnT;
+        const vis = this.onScreen(this.hT * TS);
+        this.active = ph >= on0; this.warn = ph >= w0 && !this.active ? (ph - w0) / this.warnT : 0;
+        const k = this.active ? Math.min(1, (ph - on0) / 7) * Math.min(1, (this.period - ph) / 9) : 0;
+        this.top = this.base - k * this.hT * TS;
+        this.light = this.active ? 40 + k * 30 : this.warn ? 14 + this.warn * 16 : 8;
+        this.y = this.top; this.h = this.base - this.top;
+        if (vis) {
+          if (this.warn && L.t % 4 === 0) L.particles.add({ type: 'ember', x: this.x + J.rr(1, 11), y: this.base - 1, vx: J.rr(-0.3, 0.3), vy: J.rr(-1.6, -0.6) * (0.5 + this.warn), g: 0.05, life: 18 + Math.random() * 14, size: Math.random() < 0.3 ? 2 : 1 });
+          if (this.warn && L.t % 9 === 0) L.particles.add({ type: 'smoke', x: this.x + 6, y: this.base - 2, vy: -0.4, life: 30, size: 2 + this.warn * 2, color: '#3a2a2e', g: -0.01 });
+          if (ph === w0 && this.near()) J.audio.play('charge');
+          if (ph === on0) { if (this.near()) { J.audio.play('fire'); L.shake(1, 6); } }
+          if (this.active && L.t % 2 === 0) L.particles.add({ type: 'ember', x: this.x + J.rr(-2, 14), y: this.top + J.rr(0, 6), vx: J.rr(-1.2, 1.2), vy: J.rr(-2.4, -0.6), g: 0.16, life: 20 + Math.random() * 16, size: Math.random() < 0.4 ? 2 : 1 });
+          if (this.active && L.t % 7 === 0) L.particles.add({ type: 'smoke', x: this.x + 6 + J.rr(-4, 4), y: this.top - 2, vy: -0.6, life: 34, size: 3, color: '#4a2a30', g: -0.01 });
+        }
+        if (k > 0.3 && alive(p) && p.x + p.w > this.x + 1 && p.x < this.x + this.w - 1 && p.y + p.h > this.top + 2 && p.y < this.base) p.hurt({ x: this.cx - 4, w: 8 });
+      }
+      near() { const p = this.p; return Math.abs(p.cx - this.cx) < 14 * TS; }
+      draw(ctx, cx, cy) {
+        const X = Math.round(this.x - cx), B = Math.round(this.base - cy), L = this.level;
+        if (X < -40 || X > J.view.w + 40) return;
+        // the vent: a scorched lip with a glowing throat that brightens before an eruption
+        const glow = this.active ? 5 : this.warn ? 2 + Math.floor(this.warn * 3) : (L.t >> 4) % 2;
+        ctx.fillStyle = '#0c080a'; ctx.fillRect(X - 1, B - 3, 14, 3);
+        ctx.fillStyle = '#3a2c2c'; ctx.fillRect(X, B - 3, 12, 1);
+        ctx.fillStyle = LAVA[Math.min(5, 1 + glow)]; ctx.fillRect(X + 3, B - 2, 6, 2);
+        if (this.warn) { // bubbles in the throat, the lip shakes
+          const j = L.t % 6 < 3 ? 1 : 0;
+          ctx.fillStyle = LAVA[4]; ctx.fillRect(X + 2 + ((L.t >> 2) % 7), B - 4 - j, 2, 2);
+          if (this.warn > 0.5) { ctx.fillStyle = LAVA[5]; ctx.fillRect(X + 8 - ((L.t >> 1) % 5), B - 5 - j, 2, 2); }
+        }
+        if (!this.active || this.base - this.top < 2) return;
+        const T = Math.round(this.top - cy), h = B - T, t = L.t;
+        // column: dark rim, hot body, a bright core that wobbles, rising blobs
+        for (let y = 0; y < h; y++) {
+          const yy = T + y, wob = Math.round(Math.sin((y + t * 2) * 0.35) * 1.2);
+          ctx.fillStyle = LAVA[1]; ctx.fillRect(X - 1 + wob, yy, 14, 1);
+          ctx.fillStyle = LAVA[2]; ctx.fillRect(X + wob, yy, 12, 1);
+          ctx.fillStyle = LAVA[3]; ctx.fillRect(X + 2 + wob, yy, 8, 1);
+          ctx.fillStyle = LAVA[4]; ctx.fillRect(X + 4 + wob + ((y + t) % 8 < 4 ? 0 : 1), yy, 3, 1);
+        }
+        for (let k = 0; k < h; k += 7) { const yy = B - ((k + t * 3) % h); ctx.fillStyle = LAVA[5]; ctx.fillRect(X + 3 + ((k * 5) % 6), yy, 2, 2); }
+        // the crown: a rolling bulb of lava with spatter
+        ctx.fillStyle = LAVA[1]; J.pxDisc(ctx, X + 6, T + 1, 9);
+        ctx.fillStyle = LAVA[2]; J.pxDisc(ctx, X + 6, T + 1, 8);
+        ctx.fillStyle = LAVA[3]; J.pxDisc(ctx, X + 5 + (t % 8 < 4 ? 0 : 1), T, 5);
+        ctx.fillStyle = LAVA[4]; J.pxDisc(ctx, X + 4, T - 1, 3);
+        ctx.fillStyle = LAVA[5]; ctx.fillRect(X + 3, T - 3, 2, 1);
+        ctx.fillStyle = LAVA[3]; ctx.fillRect(X - 4 + (t % 5), T - 6 - (t % 3), 2, 2); ctx.fillRect(X + 14 - (t % 4), T - 5 - ((t >> 1) % 3), 2, 2);
+      }
+    }
+    J.registerSpawn('lavajet', (L, x, y, a) => new LavaJet(L, x, y, a || []));
+
+    // ---- falling rib shard (bone theme): uses the icicle's fall logic with its own sprite ----
+    const BP = { o: '#2a1e2a', d: '#8a7c6c', s: '#a89a84', b: '#d8ccb0', l: '#f4ecd8', w: '#ffffff', r: '#5a2a3a' };
+    J.art.def('w8_fang', BP, [
+      '.oooooooo.',
+      'oddbllbddo',
+      'osbllllbso',
+      '.osbllbso.',
+      '..osbbso..',
+      '..odbbso..',
+      '..odbwso..',
+      '..odblso..',
+      '..odblso..',
+      '...obls...',
+      '...odbo...',
+      '...odlo...',
+      '....oo....',
+      '....o.....',
+    ], { ax: 5, ay: 0 });
+    J.art.def('w8_fang_shake', BP, [
+      '.oooooooo.',
+      'oddbllbddo',
+      'osbllorbso',
+      '.osborbso.',
+      '..osbrso..',
+      '..odbbso..',
+      '..odbwso..',
+      '..odolso..',
+      '..odblso..',
+      '...obls...',
+      '...odbo...',
+      '...odlo...',
+      '....oo....',
+      '....o.....',
+    ], { ax: 5, ay: 0 });
+    const Icicle = J.ENEMIES.icicle;
+    if (Icicle) {
+      class FallBone extends Icicle {
+        constructor(L, x, y, o) { super(L, x, y, o); this.kind = 'fallbone'; this.frames = ['w8_fang']; this.delay = +(o.args[0]) || 28; }
+        think() {
+          if (this.mode === 1 && this.mt === 1) J.audio.play('tick');
+          if (this.mode === 1 && this.mt < 28 - this.delay) this.mt = 28 - this.delay;
+          super.think();
+        }
+        draw(ctx, cx, cy) {
+          if (this.dying) return super.draw(ctx, cx, cy);
+          const shake = this.mode === 1 ? (this.t % 4 < 2 ? 1 : -1) : 0;
+          J.art.draw(ctx, this.mode === 1 ? 'w8_fang_shake' : 'w8_fang', Math.round(this.cx - cx) + shake, Math.round(this.y - cy), {});
+        }
+      }
+      J.registerSpawn('fallbone', (L, x, y, a) => new FallBone(L, x, y, { args: a || [], edge: false }));
+    }
+
+    // ---- ashwind: a props2 `windzone` (same args) that also carries ash and embers, so a storm front
+    //      reads from a distance in the grey ashen palette (the plain white streaks get lost there) ----
+    const Wind = J.SPAWNERS.windzone;
+    if (Wind) J.registerSpawn('ashwind', (L, x, y, a, room) => {
+      const e = Wind(L, x, y, a, room), up = e.update.bind(e);
+      e.update = () => {
+        up();
+        if (L.t % 2 || !e.onScreen(16)) return;
+        const sp = Math.hypot(e.fx, e.fy) || 1, n = Math.max(1, Math.round((e.w * e.h) / 9000));
+        for (let i = 0; i < n; i++) {
+          const ember = Math.random() < 0.12, life = Math.min(70, Math.round((Math.abs(e.fx) ? e.w : e.h) / (sp * 3.4)) + 8);
+          const x0 = e.fx > 0 ? e.x + J.rr(0, e.w * 0.5) : e.fx < 0 ? e.x + J.rr(e.w * 0.5, e.w) : e.x + J.rr(0, e.w);
+          const y0 = e.fy < 0 ? e.y + J.rr(e.h * 0.5, e.h) : e.y + J.rr(0, e.h);
+          L.particles.add(ember
+            ? { type: 'ember', x: x0, y: y0, vx: e.fx * 3.2, vy: e.fy * 3.2 + J.rr(-0.2, 0.2), g: 0, life, size: 1 }
+            : { x: x0, y: y0, vx: e.fx * J.rr(2.6, 3.8), vy: e.fy * J.rr(2.6, 3.8) + J.rr(-0.25, 0.25), g: 0, life, color: J.pick(['#e8e2e4', '#c4bcc0', '#9a9098', '#9a9098']), size: J.pick([1, 1, 2]), fade: true, wob: true });
+        }
+      };
+      return e;
+    });
+  }
+
+  // ---------------- helpers ----------------
+  // windzone: a storm front w x h tiles from (x, y); dx/dy in tenths of a px per frame (+dx blows right)
+  const wind = (m, x, y, w, h, dx, dy = 0, kind = 'ashwind') => m.e(x, y, `${kind}:${w}:${h}:${dx}:${dy}`);
+  // a coin arc from (x, y) with n coins, peaking `lift` rows higher in the middle
+  const arc = (m, x, y, n, lift) => m.coins(x, y, n, -lift);
+  // solid lava pool between columns (the theme's liquid is lava)
+  const lava = (m, x0, x1, top = 15) => { m.pit(x0, x1); m.liquid(x0, x1, top); };
+
+  // ============================================================
+  // LEVEL 36 - ASHEN WASTES
+  // Idea: the ash storm blows in fronts: lean into headwinds, ride tailwinds and thermals.
+  // ============================================================
+  (() => {
+    const m = new R(276);
+    m.ground(0, 275);
+    // -- the hollow LEFT of the start (the world's "look behind you" secret): an ash ridge hides a
+    //    burnt shrine with gem 1. Tell: two coins on the ridge lead left, off the edge of the screen.
+    m.ground(4, 9, 12); m.ground(6, 7, 11);
+    m.set(6, 9, '1'); m.coins(4, 10, 2); m.coins(8, 10, 2);
+    m.set(12, 13, '+');
+    arc(m, 13, 10, 5, 2);
+    m.ground(21, 25, 11); m.ground(20, 20, 12);
+    m.set(24, 9, 'o'); m.set(22, 9, 'o');
+    m.set(31, 13, '@');
+    // -- calm: the plain, a burnt stump, a block row with a hidden 1UP (the coin row skips a coin)
+    m.str(36, 10, 'b?b');
+    m.coins(40, 7, 2); m.hidden(42, 7, '1up'); m.coins(43, 7, 2);
+    m.ground(46, 48, 13); m.ground(47, 47, 12);
+    m.e(51, 13, 'rattle');
+    // -- INTRO, storm front 1: a TAILWIND. First over a shallow trench (a miss costs nothing), then
+    //    a lava gap it carries Jamie across. The coin arcs are drawn long, in the wind's shape.
+    wind(m, 55, 6, 26, 8, 6);
+    m.fill(61, 14, 65, 15, '.');
+    arc(m, 60, 10, 7, 2);
+    lava(m, 71, 75);
+    arc(m, 69, 9, 8, 3);
+    m.e(79, 13, 'imp');
+    // -- storm front 2: a HEADWIND. Spikes first (a heart), then lava; shorter jumps, so the gaps shrink
+    wind(m, 84, 5, 22, 9, -6);
+    m.fill(88, 13, 90, 13, '^');
+    arc(m, 87, 10, 5, 1);
+    lava(m, 96, 98);
+    arc(m, 95, 10, 5, 1);
+    m.ground(101, 106, 13);
+    // -- rest + bell 1, the Mighty Hammer
+    m.set(109, 13, 'k');
+    m.str(112, 10, 'b!b'); m.items.push({ x: 113, y: 10, item: 'hammer' });
+    m.e(117, 13, 'rattle:edge');
+    // -- DEVELOP: a THERMAL. An updraft over a lava crack lifts Jamie onto the mesa; coins mark it.
+    lava(m, 122, 123);
+    wind(m, 121, 3, 4, 12, 0, -20);
+    m.coinCol(122, 5, 4);
+    m.ground(125, 145, 5);
+    m.coins(126, 3, 3);
+    // the Dread Knight's debut: alone, on 13 flat tiles
+    m.e(137, 4, 'dknight');
+    // down the far side: a coin line marks the drop; the mesa's foot hides a cracked-wall pocket
+    m.coinCol(147, 6, 6);
+    m.col(145, 12, 'xx'); m.fill(141, 12, 144, 13, '.');
+    m.set(142, 13, '2'); m.coins(143, 13, 1); m.set(141, 13, 'o');
+    m.coins(148, 13, 2);
+    // -- lava jets, taught on solid ground (a burn costs a heart)
+    m.e(152, 13, 'lavajet:4:150:0:50');
+    m.e(157, 13, 'lavajet:4:150:50:50');
+    m.e(162, 13, 'lavajet:4:150:100:50');
+    m.coins(154, 11, 2); m.coins(159, 11, 2);
+    // -- TWIST: crosswinds over the lava lake. Every gap blows its own way: the long gaps are only
+    //    crossable with the tailwind behind Jamie, the short ones fight him; a jet and a blob below
+    lava(m, 166, 196, 14);
+    for (const [x0, x1] of [[167, 169], [176, 178], [182, 184], [191, 193]]) m.fill(x0, 12, x1, 16, '#');
+    wind(m, 170, 6, 6, 8, 7); wind(m, 179, 6, 3, 8, -4); wind(m, 185, 6, 6, 8, 7); wind(m, 194, 6, 3, 8, -4);
+    m.e(180, 13, 'lavajet:6:150:0:50');
+    m.e(195, 13, 'magma:1:6');
+    arc(m, 170, 9, 6, 3); arc(m, 179, 10, 3, 1); arc(m, 185, 9, 6, 3); arc(m, 194, 10, 3, 1);
+    // -- rest + bell 2 before the set piece, the Gale Horn; a thermal by the bell lifts Jamie to a
+    //    ledge where the bonus door shimmers into view
+    m.set(199, 13, 'k');
+    m.lucky(202, 10, 'gale');
+    wind(m, 205, 4, 2, 10, 0, -18);
+    m.coinCol(205, 6, 5);
+    m.fill(204, 2, 212, 3, '#'); m.fill(208, 6, 212, 6, '#');
+    m.door(210, 5, { to: 'shaft', door: 0, secret: true, hidden: true });
+    m.coins(208, 5, 1);
+    m.ground(212, 216, 12); m.door(214, 11, { hidden: true });
+    // -- SET PIECE, the firestorm: the strongest tailwind carries Jamie in 6-tile leaps (impossible in
+    //    still air) over the lake while lava jets erupt in a wave that rolls ahead of him: arrive at
+    //    speed and each jet has just sunk. The wind never stops pushing, so waiting means bracing.
+    lava(m, 217, 252, 14);
+    wind(m, 216, 3, 37, 11, 7);
+    for (const x of [223, 233, 243]) m.str(x, 12, '----');
+    for (const x of [216, 226, 236, 246]) arc(m, x + 1, 9, 7, 3);
+    m.e(219, 13, 'lavajet:7:180:150:56');
+    m.e(229, 13, 'lavajet:7:180:100:56');
+    m.e(239, 13, 'lavajet:7:180:50:56');
+    m.e(249, 13, 'lavajet:7:180:0:56');
+    // -- CONCLUDE: a storm spirit gusts Jamie toward the last knight; then a thermal by the bell
+    m.e(256, 9, 'gusty:7:r');
+    m.e(263, 13, 'dknight');
+    wind(m, 267, 3, 2, 11, 0, -14);
+    m.coinCol(267, 4, 3);
+    m.set(270, 13, 'E');
+    const main = m.room({ reachHints: [[120, 13, 126, 4], [205, 13, 209, 5]] });
+
+    // bonus: a thermal shaft (vertical coin shaft): the updraft carries Jamie past ember ledges to gem 3
+    const b = new R(28, 34, { theme: 'ashen', indoor: true, bgwall: 'all', ambient: 'embers', music: 'dominion' });
+    b.fill(0, 0, 27, 1, '#'); b.fill(0, 0, 5, 33, '#'); b.fill(22, 0, 27, 33, '#'); b.ground(0, 27, 31);
+    b.door(7, 30, { to: 'main', door: 1 });
+    wind(b, 12, 4, 4, 27, 0, -20);
+    b.coinCol(13, 6, 22); b.coinCol(14, 6, 22);
+    for (const [x0, x1, y] of [[6, 10, 26], [17, 21, 21], [6, 10, 16], [17, 21, 11]]) { b.fill(x0, y, x1, y, '-'); b.coins(x0 + 1, y - 1, 4); }
+    b.fill(6, 6, 10, 6, '#'); b.set(7, 5, '3'); b.coins(8, 5, 3);
+    b.fill(17, 6, 21, 6, '#'); b.coins(17, 5, 5);
+    b.e(19, 30, 'lavajet:3:140:0:40'); b.coins(18, 29, 1); b.coins(20, 29, 1);
+    J.addLevel(36, {
+      name: 'Ashen Wastes', short: '36 ASHEN WASTES', theme: 'ashen', music: 'dominion', tagline: 'LEAN INTO THE STORM!', secrets: 4, par: 240,
+      rooms: { main, shaft: b.room({ reachHints: [[13, 30, 8, 5], [13, 30, 18, 5], [13, 30, 8, 25], [13, 30, 18, 20], [13, 30, 8, 15], [13, 30, 18, 10]] }) },
+    });
+  })();
 })();
