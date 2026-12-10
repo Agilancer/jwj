@@ -41,3 +41,21 @@ collar). The bun is a separate sprite that lags a pixel behind the head (run, ju
   _grit, _shock (side); j_head_front, j_head_front_blink, j_head_grin (wink), j_head_joy (eyes
   shut, smiling) (front); j_head_back. Each has a `_nb` twin without the bun.
 * Tiny Jamie (anchored at the feet): j_tiny_idle, j_tiny_run1, j_tiny_run2, j_tiny_jump.
+
+## Notes for other files (not edited here)
+* player.js `pickPose()`, win state: the walk past the bell already uses run1..run6. To play the
+  routine after it (tested in game with a temporary patch), replace the 'win' fallback with:
+  ```js
+  if (this.state === 'win') {
+    if (!this.onGround) return 'peak';
+    if (this.vx) return 'run' + (1 + Math.floor(this.animDist / 7) % 6);
+    const t = this.stateT - 200, D = [12, 10, 12, 8];
+    if (t < 0) return 'win';
+    if (t < 84) { let k = t % 42, i = 0; while (k >= D[i]) k -= D[i++]; return 'dance' + (i + 1); }
+    return t < 108 ? 'front' : 'thumbsup';
+  }
+  ```
+  and in world.js (`stateT > 300` -> `over = 'win'`) raise 300 to about 360 so the thumbs-up holds
+  for about a second.
+* Umbrella float (`holdfall`): player.js draws `acc_umbrella` 4 px above the head top, out of
+  reach of any arm. Anchoring it at `lay.hand` needs a longer shaft in art_things.js.

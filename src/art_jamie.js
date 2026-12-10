@@ -369,7 +369,7 @@
   legs('j_l_lunge', LN([2, 1], [1, 2], 'flat'), LF([-2, 1], [-2, 1], 'toe'));
 
   // =====================================================================================
-  // POSES
+  // POSES. Bun lag: the bun shows where the head was a frame ago (run hips 8/7/9 px -> lag -1/-1/+1).
   // l / t / h: legs, torso, head sprite. ty: torso+head y offset, hy / hx: extra head offset, tx: torso+head x.
   // arms: generated arm sprites ('b' behind the body, 'm' between torso and head, 'f' in front). bun: [dx, dy] lag.
   // hand: [x, y] in torso cells, exported in the layout for held / hooked things.
@@ -380,10 +380,10 @@
     idle: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', arms: REST() },
     idle2: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', ty: 1, arms: REST(), bun: [0, -1] },
     blink: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_blink', arms: REST() },
-    run1: { l: 'j_l_run1', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([2, 1], [2, -1]), AN([-1, 2], [-2, 1])] },
+    run1: { l: 'j_l_run1', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([2, 1], [2, -1]), AN([-1, 2], [-2, 1])], bun: [0, -1] },
     run2: { l: 'j_l_run2', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([1, 2], [2, -1]), AN([-1, 2], [-1, 1])], bun: [0, -1] },
     run3: { l: 'j_l_run3', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([0, 2], [1, 1]), AN([0, 2], [1, 0])], bun: [-1, 1] },
-    run4: { l: 'j_l_run4', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([-1, 2], [-2, 1]), AN([1, 2], [3, -1])] },
+    run4: { l: 'j_l_run4', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([-1, 2], [-2, 1]), AN([1, 2], [3, -1])], bun: [0, -1] },
     run5: { l: 'j_l_run5', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([-1, 2], [-1, 1]), AN([1, 2], [2, 0])], bun: [0, -1] },
     run6: { l: 'j_l_run6', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([0, 2], [1, 1]), AN([0, 2], [-1, 1])], bun: [-1, 1] },
     jump: { l: 'j_l_jump', t: 'j_t_side', h: 'j_head', arms: [AF([2, -1], [2, -2]), AN([-1, 2], [-2, 1])], bun: [0, 1] },
@@ -401,8 +401,8 @@
     pound: { l: 'j_l_pound', t: 'j_t_low', h: 'j_head_grit', arms: [AF([2, -1], [1, -3]), AN([-2, -1], [-1, -3])], bun: [0, -1] },
     dash: { l: 'j_l_lunge', t: 'j_t_lean', h: 'j_head_grit', ty: 1, hx: 2, arms: [AF([-2, 1], [-2, 0]), AN([-2, 1], [-2, 1])], bun: [-1, 0] },
     throw: { l: 'j_l_lunge', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [AF([-1, 2], [-1, 1]), AN([3, 0], [3, 0])] },
-    hold: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', hx: -1, arms: [AF([0, 2], [0, 1]), AN([4, -1], [1, -5])] },
-    holdfall: { l: 'j_l_peak', t: 'j_t_side', h: 'j_head', hx: -1, arms: [AF([1, 2], [0, 1]), AN([4, -1], [1, -5])], bun: [0, -1] },
+    hold: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', hx: -1, arms: [AF([0, 2], [0, 1]), AN([4, -3], [2, -4])] },
+    holdfall: { l: 'j_l_peak', t: 'j_t_side', h: 'j_head', hx: -1, arms: [AF([1, 2], [0, 1]), AN([4, -3], [2, -4])], bun: [0, -1] },
     // ---- level-clear routine ----
     dance1: { l: 'j_l_fstepL', t: 'j_t_front', h: 'j_head_joy', tx: 1, arms: [AL([-2, 1], [2, 2]), AR([1, -2], [1, -3])], bun: [-1, 0] },
     dance2: { l: 'j_l_fbend', t: 'j_t_front', h: 'j_head_grin', arms: [AR([2, -2], [1, -2]), AL([-2, -2], [-1, -2])], bun: [0, -1] },
@@ -415,7 +415,7 @@
     swim2: { l: 'j_l_swimB', t: 'j_t_side', h: 'j_head', hx: 1, arms: [AF([1, 2], [1, 1]), AN([1, 2], [0, 1])], bun: [-1, 0] },
     swing1: { l: 'j_l_lunge', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [AF([-2, -3], [-1, -3]), AN([-2, -4], [-1, -4])], bun: [1, 0] },
     swing2: { l: 'j_l_lunge', t: 'j_t_lean', h: 'j_head_grit', ty: 1, hx: 1, arms: [AF([2, 1], [2, 2]), AN([2, 1], [2, 2])], bun: [-1, -1] },
-    hang: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_up', arms: [AF([0, 2], [0, 1]), AN([0, -5], [0, -5])], bun: [0, 1] },
+    hang: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_up', hx: -1, arms: [AF([0, 2], [0, 1]), AN([4, -3], [2, -4])], bun: [0, 1] },
     cast: { l: 'j_l_lunge', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [AF([-1, 2], [-1, 1]), AN([3, -1], [3, -1])] },
     surf: { l: 'j_l_surf', t: 'j_t_side', h: 'j_head', arms: [AF([2, 0], [2, -1]), AN([-2, 0], [-2, -1])] },
     stone: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_front_blink', arms: [AL([0, 2], [0, 1]), AR([0, 2], [0, 1])] },
