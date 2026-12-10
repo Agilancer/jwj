@@ -16,7 +16,7 @@ generated once on first use (about 10-60 ms each) and then cached.
 | manor | interior: damask wallpaper and panelling, storm windows with lightning and drapes, portraits and sconces, a grand staircase and gallery with a long-case clock, columns and red curtains, vault ribs and candle chandeliers | `dust` | |
 | clocktower | night city far below with more clock towers, the great dial from behind its glass, bronze gears and a pendulum, a riveted iron frame and chains, bells on a beam | `dust` | |
 | opera | three gilded tiers of boxes with an audience, the house curtain drawn back in swags, silhouetted stalls, a valance and chandeliers | `sparkle` | |
-| gumdrop | pastel sky with cotton-candy clouds, the Sugarspire castle among icing-capped candy mountains, pink and mint gumdrop hills with lollipop trees, sugared gumdrops, candy canes and lollipops on an icing bank | `sprinkles` (new) | cloud layer drifts |
+| gumdrop | pastel sky with cotton-candy clouds, the Sugarspire castle among icing-capped candy mountains, pink and mint gumdrop hills with lollipop trees, sugared gumdrops, candy canes and lollipops on an icing bank. The front candy has no outlines and is tinted toward the sky (mid layer too, more lightly), so enemies and pickups own the saturated colour; no gold-coloured lollipops | `sprinkles` (new) | cloud layer drifts |
 | choco | caramel sunset, truffle mountains drizzled with white chocolate, stacked wafer cliffs glazed with chocolate, chocolate falls parting into strands, a chocolate river, wafer rolls and chocolate-bar chunks in front | `sugar` (new) | |
 | toybox | interior playroom: striped star wallpaper, beadboard and floorboards, a night window with gingham curtains, bookshelf, crayon drawings, clock and dresser lamp, towers of letter blocks, stacking rings, a wooden track with a toy train that runs along it, floor toys, a hanging mobile | `dust` | train layer drifts |
 | carnival | dusk sky with fireworks, a roller coaster on the hills, a ferris wheel with lit gondolas, a helter-skelter, striped tents with lit doors, a carousel, lamp posts with string lights, food stalls and a balloon seller, bunting at the top | `fireworks` (new) | |
@@ -43,6 +43,12 @@ Unknown names are ignored, so these are safe until the effects code handles them
 - Far layers are hazed and low in contrast; play-layer colours (gold coins, star blocks) stay the
   brightest things on screen. Rooms marked `indoor: true` skip ambient particles entirely, so leave
   that off if you want the dust / confetti in manor, toybox, opera or bigtop.
+
+## Pits
+world.js fades the bottom 64 px of bottomless pits to near-black. `falls`, `pumpkin`, `gumdrop`, `toybox`
+and `carnival` return `foot: [hex, k]`, which darkens what their layers paint into that band (see
+backgrounds3.md, "Background rules"), so pale scenery, lit stalls, toys and jack-o'-lanterns no longer
+show through a pit.
 
 ## Reusable painters
 `J.bg.kit2` exposes the direct-draw helpers from this file for other background authors:
