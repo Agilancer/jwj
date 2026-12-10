@@ -6,18 +6,26 @@ An original 2D side-scrolling platformer starring **Jamie**. You play it in
 **landscape** on a phone with a touch d-pad and buttons, or on a computer with
 a keyboard or gamepad.
 
-* **10 levels** across 10 worlds (meadows, mushroom woods, crystal caverns, desert,
-  castle, snow, beach, clouds, factory, lava), with bosses at **Level 5 (King Grumble)**
-  and **Level 10 (Baron Gloomhorn)**.
-* **18 power-ups** plus the Golden Token: Flame Pepper, Frost Mint, Yo-Yo Glove,
-  Rocket Boots, Gecko Gloves, Hard Hat, Pogo Spring, Jetpack, Dash Scarf, Umbrella,
-  Lantern, Tiny Tonic, Rainbow Soda, Mega Muffin, Coin Magnet, Slow-Mo Watch,
-  Bubble Shield and Heart Berry.
-* **36 animated enemy types**, and 3 Star Gems and 3 secrets in every level
-  (hidden blocks, fake walls, vines, secret doors, bonus rooms).
-* Everything is drawn and composed in code: pixel art, tiles, parallax
-  backgrounds, the bitmap font, sound effects and 15 chiptune songs. There are no
-  external assets and no build step.
+* **40 levels in 8 worlds**: Sunny Isles, Wild Frontier, Whispering Wilds, Spookmoor,
+  Sugarspire, Starfall Reach, Abyssal Coast and Velscour's Dominion. A boss guards every fifth
+  level: King Grumble, Baron Gloomhorn, Thornelia, Phantasmo, Jangles, Overseer Zorb-9, the
+  Kraken and, last of all, **The Demon Lord Velscour**.
+* **27 abilities, two equipped at once** (X and C). The 15 new ones are Thunder Rod, Boomerang,
+  Bomb Bag, Grapple Hook, Drill Mitts, Cloud, Shadow Cloak, Bubble, Stone Skin, Gale Horn,
+  Seed Pouch, Blink Charm, Mighty Hammer, Buddy Bird and Surf Board. Each one opens its own
+  kind of secret lock.
+* **81 enemy types** (the 36 originals redrawn plus 45 new ones) and **14 special blocks**
+  (clock, slot machine, quake, frost, magnet, heart, bridge, balloon, bomb, seer, piñata,
+  domino, lift, disco).
+* **5 shooter stages** with their own bosses (plane, submarine, broom, rocket and dragon), and
+  **10 bonus mini games** for extra lives.
+* A hand-built **world map** with walking paths, boat crossings and sky routes.
+* A **title screen show** of 68 scripted scenes.
+* 3 Star Gems and several secrets in every level: hidden blocks, fake walls, ability locks,
+  secret doors and bonus rooms.
+* Everything is drawn and composed in code: pixel art, tiles, parallax backgrounds, the bitmap
+  font, 87 sound effects and 31 chiptune songs. The only image is the title logo, which is
+  embedded as data. There is no build step.
 
 ## Play
 
@@ -29,7 +37,8 @@ sideways. "Add to Home Screen" gives fullscreen landscape play.
 |---|---|---|---|
 | Move / look up / crouch | D-pad | Arrows / WASD | D-pad / stick |
 | Jump (hold for higher) | **A** | Z / Space / K | South / East |
-| Power action | **B** | X / Shift / J | West / North / bumpers / triggers |
+| Ability, slot 1 | **B** | X / Shift / J | West / left bumper / left trigger |
+| Ability, slot 2 | **C** | C / L / V | North / right bumper / right trigger |
 | Pause | ❚❚ | Esc / P | Start / Select |
 
 Controllers (Xbox, PlayStation, Switch Pro, 8BitDo, MFi…) work in desktop and phone
@@ -41,28 +50,45 @@ Progress (unlocked levels, gems, secrets, options) is saved in `localStorage`.
 ## Project layout
 
 ```
-index.html              page, touch controls, boot
-src/core.js             namespace, helpers, save data
-src/input.js            keyboard, touch d-pad/buttons, gamepad
-src/audio.js            Web Audio SFX + chiptune tracker; songs2.js has more songs
-src/font.js, art*.js    bitmap font and every sprite (a small text-grid sprite DSL)
-src/tiles.js            tile set, per-theme palettes, room prerender
-src/backgrounds.js      procedural parallax backgrounds
-src/levels.js           room builder + levels 1-5; levels2.js has levels 6-10
-src/world.js            rooms, physics, camera, particles, level state
-src/player.js           Jamie: movement feel, power-ups
-src/entities.js         items, props, projectiles, 36 enemies
-src/boss.js             King Grumble and Baron Gloomhorn
-src/ui.js, main.js      HUD, menus, map, scenes, main loop
-docs/DESIGN.md          design document (research, metrics, level plans)
-tools/reach.js          proves each level can be finished (jump-physics BFS)
-tools/songcheck.js      checks every song's channels stay in sync
-tools/sheet.html        sprite sheet viewer
+index.html               page, touch controls, boot (script order matters)
+src/core.js              namespace, helpers, save data, options
+src/input.js             keyboard, touch d-pad/buttons, gamepad
+src/audio.js             Web Audio SFX + chiptune tracker; songs2.js, songs3.js have more songs
+src/font.js, art*.js     bitmap font and every sprite (a small text-grid sprite DSL)
+src/tiles.js             tile themes and palettes, room prerender
+src/backgrounds*.js      procedural parallax backgrounds for every world
+src/world.js             rooms, physics, camera, liquids, auto-scroll and rising-liquid rooms
+src/player.js            Jamie: movement feel, two ability slots
+src/abilities.js         the 15 new abilities
+src/entities.js          items, props, projectiles, the original enemies
+src/enemies_c/d/e.js     the 45 new enemies
+src/props2.js, blocks.js ropes, barrels, minecarts... and the 14 special blocks
+src/locks.js             ability locks and gates
+src/fx.js                particles and screen effects
+src/boss*.js             the 8 bosses, their arenas and the boss bar
+src/stages.js            worlds and stage order (levels and shooter stages)
+src/levels.js            room builder + levels 1-5; levels2.js 6-10; levels_w3.js ... levels_w8.js 11-40
+src/map.js               the world map
+src/shmup.js             shooter stages
+src/minigames.js         bonus mini games
+src/ui.js, logo.js       HUD, menus, intro cards, results, ending; the title logo
+src/title_show.js        the scripted title screen show
+src/main.js              scenes and the main loop
+docs/HANDOFF.md          handoff: state, architecture, testing, known issues, next steps
+docs/DESIGN.md           design document (research, metrics, level plans)
+docs/roster/*.md         one reference per system (enemies, bosses, abilities, blocks, ...)
+docs/levels/world*.md    level-by-level design notes for worlds 3-8
+tools/reach.js           proves each level can be finished (jump-physics BFS)
+tools/drive.js           plays the game headless with scripted keys and saves screenshots
+tools/replays/*.txt      drive.js scripts proving the routes reach.js cannot simulate
+tools/songcheck.js       checks every song's channels stay in sync
+tools/sheet.html         sprite sheet viewer
 ```
 
 `node tools/reach.js` checks all levels. Debug URL parameters:
 `index.html?level=7`, `?level=10&room=citadel`, `?level=3&x=60&y=10&power=lantern`
-and `?scene=map`. `&power2=<ability>` fills the second slot, `&unlock=45` opens the whole map,
+`?scene=map`, `?scene=title&show=N&hold=1` (one title-show scene), `?scene=shmup&i=1..5` and
+`?scene=minigame&i=0..9`. `&power2=<ability>` fills the second slot, `&unlock=45` opens the whole map,
 and `&spawn=penguin,yeti,shade` (with `&gap=<tiles>`) drops those enemies just ahead of Jamie;
 `?arena=<boss kind>` (e.g. `velscour`) fights that boss in its arena room.
 `node tools/drive.js` plays the game headless with scripted keys and saves screenshots.
