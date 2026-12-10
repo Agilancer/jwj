@@ -2143,6 +2143,20 @@
       room.backCanvas = bufToCanvas(back);
       room.terrainCanvas = bufToCanvas(B);
     },
+    // a moving-platform strip in the theme's one-way ledge style: wTiles wide, the ledge's top h rows
+    // (cached per theme/size; for engine code that wants platforms to match the level's ledges)
+    strips: {},
+    platformStrip(themeName, wTiles, h = 8) {
+      const key = themeName + '|' + wTiles + '|' + h;
+      if (this.strips[key]) return this.strips[key];
+      const th = THEMES[themeName] || THEMES.meadow;
+      const full = makeBuf(wTiles * TS, TS);
+      const row = { tileAt: (x, y) => (y === 0 && x >= 0 && x < wTiles ? T.ONEWAY : T.EMPTY) };
+      for (let tx = 0; tx < wTiles; tx++) paintOneway(full, row, tx, 0, th);
+      const B = makeBuf(wTiles * TS, h);
+      B.d.set(full.d.subarray(0, wTiles * TS * h));
+      return (this.strips[key] = bufToCanvas(B));
+    },
     // sprites for dynamic tiles, per theme
     sprites: {},
     getSprites(themeName) {
