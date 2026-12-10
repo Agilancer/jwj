@@ -23,7 +23,7 @@
     const a = J.audio, c = a && a.ctx && a.ctx();
     if (!c || !a.ready || !J.save.opts.sfx || c.state !== 'running') return;
     if (!sndOut) {
-      sndOut = c.createGain(); sndOut.gain.value = 0.36; sndOut.connect(c.destination);
+      sndOut = c.createGain(); const bus = a.sfxOut && a.sfxOut(); sndOut.gain.value = bus ? 0.9 : 0.36; sndOut.connect(bus || c.destination);
       sndBuf = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate);
       const d = sndBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }

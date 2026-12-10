@@ -49,6 +49,7 @@
     if (pendingSong) { const s = pendingSong; pendingSong = null; A.playSong(s); }
   };
   A.ctx = () => ctx;
+  A.sfxOut = () => sfxBus; // for modules with their own little synths (props), so they share the mix
 
   function osc(type, t, dur, f0, f1, vol, bus, opts = {}) {
     const o = ctx.createOscillator();
