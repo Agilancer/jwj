@@ -62,7 +62,7 @@
     m.set(188, 13, 'E');
     add({
       name: 'Frosty Peaks', short: '6 FROSTY PEAKS', theme: 'snow', music: 'snow', tagline: 'SLIPPERY SLOPES & FALLING ICE!', secrets: 3, par: 230,
-      rooms: { main: m.room(), igloo: bonusRoom('snow', { back: 'main', backDoor: 1, gem: 1, coinBricks: 6, item: 'frost', music: 'map' }) },
+      rooms: { main: m.room(), igloo: bonusRoom('snow', { back: 'main', backDoor: 1, gem: 1, coinBricks: 6, item: 'gale', music: 'map' }) },
     });
   })();
 
@@ -143,7 +143,7 @@
     const m = new R(210);
     m.ground(0, 14, 13);
     m.set(3, 12, '@');
-    m.lucky(9, 9, 'rocket');
+    m.lucky(9, 9, 'cloud');
     m.e(12, 12, 'frog');
     // intro: static clouds, then a sliding cloud
     m.str(17, 11, '---'); m.str(22, 10, '---');
@@ -214,7 +214,7 @@
     m.ground(0, 205);
     m.fill(0, 0, 205, 1, '#');
     m.set(3, 13, '@');
-    m.lucky(9, 10, 'hardhat');
+    m.lucky(9, 10, 'drill');
     m.e(16, 13, 'gearbot');
     // intro: conveyor floor and a horizontal saw
     m.fill(20, 14, 34, 14, '>');
@@ -300,7 +300,7 @@
     // the forge approach: imps, a flame block, then a coin trail that runs straight into
     // the wall of a forge chimney (its face is fake: the forge door hides behind it)
     m.e(108, 13, 'imp'); m.e(116, 7, 'wisp:2:1.3:1');
-    m.str(112, 10, 'b!b'); m.items.push({ x: 113, y: 10, item: 'flame' });
+    m.str(112, 10, 'b!b'); m.items.push({ x: 113, y: 10, item: 'hammer' });
     m.fill(118, 2, 122, 3, '#'); m.fill(118, 10, 122, 13, '#');
     m.fill(118, 12, 120, 13, 'f');
     m.coins(115, 13, 3);
