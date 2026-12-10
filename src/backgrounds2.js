@@ -467,7 +467,7 @@
     for (let x = 0; x < W; x += 6) { const y = ng(x); if (J.hash(x, 2, 6) < 0.5) mdisc(x, y, 3 + J.hash(x, 1, 1) * 4); }
     shade(near, ['#1f5a4a', '#2c7458', '#479266', '#6cb478'], { rim: 2, sh: 2 });
     fog(near, 290, H - 1, '#cfe2f4', 0.05, 0.6);
-    return { sky, layers: [{ B: clouds, f: 0.03, yf: 0.03, drift: 3 }, { B: far, f: 0.08, yf: 0.07 }, { B: mid, f: 0.2, yf: 0.16 }, { B: near, f: 0.44, yf: 0.32, off: 36 }], particles: 'mist' };
+    return { sky, layers: [{ B: clouds, f: 0.03, yf: 0.03, drift: 3 }, { B: far, f: 0.08, yf: 0.07 }, { B: mid, f: 0.2, yf: 0.16 }, { B: near, f: 0.44, yf: 0.32, off: 36 }], particles: 'mist', foot: ['#2e4a5e', 0.62] };
   };
 
   S.canopy = () => {
@@ -611,7 +611,7 @@
     mrect(0, 0, W, 13); shade(top, ['#0c0818', '#160e24', '#241634'], { rim: 2, sh: 0, keep: true });
     for (let i = 0; i < 70; i++) { const x = (i * 97) % W, y = 16 + ((i * 53) % 60); if (M[y * W + x] && !M[(y + 3) * W + x]) { rect(top, x, y + 2, 2, 3, i % 3 ? '#8a3e28' : '#b8642c'); pt(top, x + 1, y + 5, '#5c2a2c'); } }
     mclear();
-    return { sky, layers: [{ B: far, f: 0.06, yf: 0.05 }, { B: mid, f: 0.2, yf: 0.16 }, { B: near, f: 0.44, yf: 0.32, off: 34 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'leaves' };
+    return { sky, layers: [{ B: far, f: 0.06, yf: 0.05 }, { B: mid, f: 0.2, yf: 0.16 }, { B: near, f: 0.44, yf: 0.32, off: 34 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'leaves', foot: ['#180e1e', 0.5] };
   };
 
   S.graveyard = () => {
@@ -1046,34 +1046,36 @@
     const hb = mk(), rb = J.rng(404);
     const bd = []; for (let i = 0; i < 10; i++) bd.push([i * 64 + rb() * 24, 36 + rb() * 26, 22 + rb() * 30]);
     const BT = hills(hb, 272, bd, ['#c48ab2', '#d29cbe', '#dfb0cc', '#eac4da', '#f6dcea'], { haze: '#f2d6e6', h0: 236, h1: 300, hm: 0.6 });
-    const lpA = [['#b07aa8', '#f6dcea', '#e2a0c2', '#dcc0d4', '#c890b0', '#ffffff'], ['#8aa0c8', '#e4eefa', '#a6c2ec', '#c4d0e0', '#90a8d0', '#ffffff'], ['#a8a07a', '#faf4d8', '#e8d090', '#dcd4b8', '#c8b478', '#ffffff']];
+    const lpA = [['#b07aa8', '#f6dcea', '#e2a0c2', '#dcc0d4', '#c890b0', '#ffffff'], ['#8aa0c8', '#e4eefa', '#a6c2ec', '#c4d0e0', '#90a8d0', '#ffffff'], ['#90b8a8', '#eefaf4', '#a8dcc4', '#d0e4dc', '#90c4ac', '#ffffff']];
     for (let i = 0; i < 8; i++) { const x = (i * 83 + 29) % W, t = BT[x]; if (t > 258) continue; lolly(hb, x, R(t) + 3, 14 + (i * 7) % 8, 6, lpA[i % 3]); }
     // mid-front: mint hills, gumdrops and lollipop trees
     const mid = mk(), r2 = J.rng(406);
     const md = []; for (let i = 0; i < 8; i++) md.push([i * 80 + r2() * 30, 46 + r2() * 30, 18 + r2() * 24]);
-    const gp = [['#8a4a70', '#c4709a', '#da8cae', '#eeaac2', '#ffd6e0'], ['#4a7a4a', '#7aac5c', '#96c472', '#b4da90', '#dcf4b8'], ['#8a6a3a', '#d4a24e', '#e6bc64', '#f4d488', '#fff2c4'], ['#4e4686', '#7a6cbc', '#9284d0', '#ac9ee2', '#d8d0f6']];
+    const gp = [['#c4709a', '#c4709a', '#da8cae', '#eeaac2', '#ffd6e0'], ['#7aac5c', '#7aac5c', '#96c472', '#b4da90', '#dcf4b8'], ['#d4a24e', '#d4a24e', '#e6bc64', '#f4d488', '#fff2c4'], ['#7a6cbc', '#7a6cbc', '#9284d0', '#ac9ee2', '#d8d0f6']];
     const MT = new Float32Array(W).fill(H + 10);
     const gums = []; for (let i = 0; i < 7; i++) { const x = (i * 97 + 34) % W, w = 9 + (i % 3) * 3; gums.push([x, w, w * 1.5, gp[i % 4]]); }
     hills(mid, 288, md, ['#4e9488', '#64ac9c', '#78bead', '#90d0bc', '#ace2cc'], { haze: '#bce4d6', h0: 266, h1: 320, hm: 0.5, top: MT });
     for (const g of gums) { const t = MT[wx(R(g[0]))]; if (t < 276) hills(mid, R(t) + 5, [g], null, { exp: 0.32, sparkle: 11, bottom: R(t) + 6 }); }
-    const lpB = [['#9a4c78', '#fbe6ee', '#e8709a', '#d8c0cc', '#c45a84', '#ffffff'], ['#3e7a8a', '#f2fafc', '#58b4c8', '#c4d8dc', '#4896a8', '#ffffff']];
+    const lpB = [['#d890ae', '#fbe6ee', '#e8709a', '#d8c0cc', '#d0789a', '#ffffff'], ['#88bccc', '#f2fafc', '#58b4c8', '#c4d8dc', '#6aaabb', '#ffffff']];
     for (let i = 0; i < 7; i++) { const x = (i * 89 + 70) % W, t = MT[x]; if (t > 272) continue; lolly(mid, x, R(t) + 3, 22 + (i * 5) % 10, 8 + (i % 2), lpB[i % 2]); }
     sprinkle(mid, 160, 407, 250, 320, ['#fff4f8', '#f4a8c4', '#f8e08a', '#a8c8f4']);
+    tint(mid, '#eedcf0', 0.22);  // pushed toward the sky: the candy here is scenery, not something to grab
     // near: big sugared gumdrops, candy canes and lollipops on an icing bank
     const near = mk(), r3 = J.rng(408);
     const nd = []; for (let i = 0; i < 12; i++) nd.push([i * 54 + r3() * 20, 30 + r3() * 20, 6 + r3() * 10]);
     const NT = domes(300, nd);
     const caneC = ['#9a2c48', '#c8465e', '#e8788a', '#c8b4c0', '#f2e8ee', '#ffffff'];
     for (let i = 0; i < 3; i++) { const x = i * 213 + 150 + r3() * 30; cane(near, R(x), R(NT[wx(R(x))]) + 4, 64 + r3() * 24, 6, 9, caneC, i === 1); }
-    for (let i = 0; i < 3; i++) { const x = i * 213 + 60 + r3() * 40, X = wx(R(x)); lolly(near, R(x), R(NT[X]) + 4, 42 + r3() * 14, 13, ['#7a3a64', '#fbe8f0', '#d0507e', '#d8c4d0', '#a8406a', '#ffffff']); }
-    const big = [['#6e2c4c', '#a84c72', '#c4628a', '#dc84a2', '#f6bcd0'], ['#3a5c30', '#5e8c42', '#78a854', '#98c46e', '#cce8aa'], ['#7a4c24', '#be863a', '#d8a24c', '#ecc06a', '#fae2a8'], ['#3a3274', '#5e52a4', '#7668bc', '#9284d2', '#c8c0f0'], ['#22507a', '#3e7caa', '#5496c4', '#74b2dc', '#b4dcf6']];
+    for (let i = 0; i < 3; i++) { const x = i * 213 + 60 + r3() * 40, X = wx(R(x)); lolly(near, R(x), R(NT[X]) + 4, 42 + r3() * 14, 13, ['#d88aac', '#fbe8f0', '#d0507e', '#e0ccd8', '#c46a8e', '#ffffff']); }
+    const big = [['#a84c72', '#a84c72', '#c4628a', '#dc84a2', '#f6bcd0'], ['#5e8c42', '#5e8c42', '#78a854', '#98c46e', '#cce8aa'], ['#be863a', '#be863a', '#d8a24c', '#ecc06a', '#fae2a8'], ['#5e52a4', '#5e52a4', '#7668bc', '#9284d2', '#c8c0f0'], ['#3e7caa', '#3e7caa', '#5496c4', '#74b2dc', '#b4dcf6']];
     const gl = []; for (let i = 0; i < 9; i++) { const x = i * 71 + 20 + r3() * 26, w = 12 + r3() * 9; gl.push([x, w, w * 1.55, big[i % 5]]); }
     for (const g of gl) hills(near, R(NT[wx(R(g[0]))]) + 9, [g], null, { exp: 0.32, sparkle: 13, bottom: R(NT[wx(R(g[0]))]) + 10 });
     mcol((x) => NT[x]);
     shade(near, ['#c0809e', '#d498b4', '#e6b4ca', '#f6d2e2'], { rim: 3 });
     { const D = icing(409, NT, 3, 7, 8); for (let x = 0; x < W; x++) mvert(x, NT[x], NT[x] + D[x]); shade(near, ['#e8cad8', '#f6e4ee', '#fff6fa', '#ffffff'], { rim: 2, sh: 1 }); }
     sprinkle(near, 260, 410, 280, 320, ['#fff6fa', '#e86890', '#f6d060', '#78b8e8', '#88d088']);
-    return { sky, layers: [{ B: clouds, f: 0.04, yf: 0.03, drift: 4 }, { B: far, f: 0.08, yf: 0.06 }, { B: hb, f: 0.16, yf: 0.12 }, { B: mid, f: 0.26, yf: 0.2 }, { B: near, f: 0.46, yf: 0.32, off: 30 }], particles: 'sprinkles' };
+    tint(near, '#f4dcea', 0.38); // the front candy sits back in the haze so enemies and pickups own the colour
+    return { sky, layers: [{ B: clouds, f: 0.04, yf: 0.03, drift: 4 }, { B: far, f: 0.08, yf: 0.06 }, { B: hb, f: 0.16, yf: 0.12 }, { B: mid, f: 0.26, yf: 0.2 }, { B: near, f: 0.46, yf: 0.32, off: 30 }], particles: 'sprinkles', foot: ['#6e5082', 0.62] };
   };
 
   // poured stream (waterfall of chocolate, etc.): vertical streaks, dark edges. cols = [edge, dark, mid, light, shine]
@@ -1348,7 +1350,7 @@
       }
     }
     tint(far, '#a4b4e2', 0.2); tint(mid, '#a8b4de', 0.24); tint(train, '#a8b4de', 0.24); tint(near, '#4a3242', 0.22); tint(top, '#4a5a98', 0.38);
-    return { sky, layers: [{ B: far, f: 0.08, yf: 0.06 }, { B: mid, f: 0.22, yf: 0.16 }, { B: train, f: 0.22, yf: 0.16, drift: -14 }, { B: near, f: 0.46, yf: 0.32, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'dust' };
+    return { sky, layers: [{ B: far, f: 0.08, yf: 0.06 }, { B: mid, f: 0.22, yf: 0.16 }, { B: train, f: 0.22, yf: 0.16, drift: -14 }, { B: near, f: 0.46, yf: 0.32, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'dust', foot: ['#3a2a2a', 0.5] };
   };
 
   // firework burst frozen mid-bloom: drooping rays of dots, bright near the tip. cols = [glow, tail, body, tip]
@@ -1461,7 +1463,7 @@
     const top = mk();
     for (let i = 0; i < 4; i++) { const pts = rope(top, i * 160, 14, i * 160 + 160, 14, 18, '#2a1a34', 12); pts.forEach(([X, Y], k) => { const c = ['#c8506a', '#e8b850', '#4a8ac8', '#6ab070'][(k + i) % 4]; for (let j = 0; j < 10; j++) rect(top, X - 5 + j * 0.5, Y + 1 + j, 10 - j, 1, j === 0 ? J.mixHex(c, '#ffffff', 0.3) : c); }); }
     for (let i = 0; i < 4; i++) bulbs(top, i * 160 + 80, 6, i * 160 + 240, 6, 30, '#2a1a34', ['#ffe08a', '#ffb0c8', '#b0f0ff'], 9);
-    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: wheel, f: 0.12, yf: 0.1 }, { B: mid, f: 0.24, yf: 0.18 }, { B: near, f: 0.46, yf: 0.32, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'fireworks' };
+    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: wheel, f: 0.12, yf: 0.1 }, { B: mid, f: 0.24, yf: 0.18 }, { B: near, f: 0.46, yf: 0.32, off: 30 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'fireworks', foot: ['#1e1226', 0.5] };
   };
 
   // blend every painted pixel toward hex by a (atmospheric tint of a whole layer, no dithering)
