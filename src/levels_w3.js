@@ -148,19 +148,9 @@
     m.coins(262, 4, 5);
     m.set(268, 13, 'E');
 
-    const main = m.room({
-      // ropes and the hook are not simulated by tools/reach.js; each hint is backed by tools/replays/L11_*.txt
-      reachHints: [
-        [75, 13, 87, 13],   // first river
-        [75, 13, 90, 6],    // ...or a late release onto the gem-1 perch
-        [139, 13, 145, 6],  // gem 2: Grapple Hook onto the hook ring, swing up to the nest (block at 138)
-        [112, 13, 133, 13], // rope pair
-        [153, 13, 156, 6],  // grapple the cliff overhang (block right before it)
-        [206, 6, 242, 13],  // the Great River
-        [206, 6, 243, 5],   // ...or a high release from the last vine onto the bamboo perch (secret door)
-        [247, 13, 258, 13], // the last pit
-      ],
-    });
+    // tools/reach.js simulates the ropes, the hook ring and the Grapple Hook, so this room needs no hints.
+    // The swings are still played for real by tools/replays/L11_*.txt (see docs/levels/world3.md).
+    const main = m.room();
 
     // ---- bonus: Monkey Hollow - a red-coin ring and three vines over a thorn bed ----
     const b = new R(32, 15, { theme: 'jungle', indoor: true, bgwall: 'all', music: 'wilds' });
@@ -176,7 +166,8 @@
     b.door(30, 5, { to: 'main', door: 1 });         // the way out is on the gem shelf...
     b.coins(23, 12, 5);
     b.door(29, 12, { to: 'main', door: 1 });        // ...and a second one below for a missed swing
-    const hollow = b.room({ reachHints: [[7, 12, 25, 12], [7, 12, 27, 5]] });
+    // reach.js does not see the drop from the shelf past the last vine (tools/replays/L11_hollow.txt)
+    const hollow = b.room({ reachHints: [[27, 5, 24, 12]] });
 
     J.addLevel(11, {
       name: 'Tanglevine Jungle', short: '11 TANGLEVINE JUNGLE', theme: 'jungle', music: 'wilds', tagline: 'SWING ON THE JUNGLE VINES!', secrets: 4, par: 240,
@@ -280,14 +271,11 @@
     m.fill(261, 11, 263, 16, '#'); m.set(260, 13, '3'); m.set(259, 13, '+');
 
     const main = m.room({
-      // bubbles, lifts, turtles and the board are not simulated by tools/reach.js;
+      // tools/reach.js simulates the bubbles, lifts, logs and the Surf Board, but not these two;
       // each hint is backed by tools/replays/L12_*.txt
       reachHints: [
-        [60, 13, 67, 5],    // bubble ride to the gem-1 shelf
-        [87, 13, 112, 13],  // sinking lifts
+        [129, 13, 128, 4],  // balloon block ride up to the snag (secret, 1-up)
         [155, 13, 190, 13], // the turtle ferry
-        [215, 13, 244, 10], // surf the Mirror Bog to the bamboo step (block at 205)
-        [215, 13, 260, 13], // ...and on into the tunnel (gem 3)
       ],
     });
 
