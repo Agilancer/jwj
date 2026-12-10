@@ -127,6 +127,46 @@
     J.present();
   }
 
+  // ---------- engine demos (debug query ?demo=...; see docs/roster/engine.md) ----------
+  // a 26 x 50 shaft climbed ledge to ledge (shared by the rising-liquid and the upward autoscroll demos)
+  const demoShaft = () => {
+    const W = 26, H = 50, m = new J.RoomBuilder(W, H);
+    m.fill(0, 0, 1, H - 1, '#'); m.fill(W - 2, 0, W - 1, H - 1, '#'); m.fill(0, H - 3, W - 1, H - 1, '#'); m.fill(0, 0, W - 1, 1, '#');
+    m.set(5, H - 4, '@');
+    const ledges = [[14, 44, 6, '#'], [6, 40, 6, '-'], [14, 36, 5, '-'], [7, 32, 5, '#'], [14, 28, 8, '#'], [7, 24, 5, '-'], [11, 20, 4, '-'], [17, 16, 5, '#'], [11, 12, 5, '-'], [14, 8, 7, '#']];
+    for (const [x, y, w, ch] of ledges) { m.fill(x, y, x + w - 1, y, ch); m.coins(x + 1, y - 2, w - 2); }
+    m.e(17, 27, 'cpflag'); m.set(17, 7, 'E');
+    return m;
+  };
+  const demoLevel = {
+    // ?demo=autoscroll: a factory run under a scrolling screen: a pit, a wall to climb before the edge
+    // pins Jamie to it, a backward conveyor, a checkpoint, a low tunnel and the goal.
+    // &dir=up: the shaft instead, with the screen rising (dropping out of the bottom is a fall)
+    autoscroll(q) {
+      const sp = +(q.get('speed') || 0) || undefined;
+      if (q.get('dir') === 'up') {
+        const m = demoShaft();
+        return { name: 'DEMO: AUTOSCROLL UP', short: '40 DEMO', theme: q.get('theme') || 'castle', music: 'castle', rooms: { main: m.room({ autoscroll: { speed: sp || 0.4, dir: 'up', start: 49, stop: 2, hold: 90 } }) } };
+      }
+      const m = new J.RoomBuilder(60);
+      m.ground(0, 59); m.pit(10, 13); m.pit(35, 39);
+      m.set(3, 13, '@'); m.e(6, 13, 'signpost:THE_SCREEN_SCROLLS!|KEEP_UP');
+      m.coins(10, 10, 4, -1);
+      m.fill(23, 8, 24, 13, 'X'); m.str(20, 11, 'XX'); m.coins(22, 6, 4, -1); // climb it before the edge pins Jamie to it
+      m.fill(27, 14, 33, 14, '<'); m.e(31, 13, 'cpflag');
+      m.str(35, 11, '--'); m.str(38, 9, '--'); m.coins(35, 10, 2); m.coins(38, 8, 2);
+      m.fill(41, 0, 46, 11, 'X'); m.coins(41, 13, 6); // a low tunnel
+      m.stairs(49, 3); m.coins(49, 9, 3);
+      m.set(57, 13, 'E');
+      return { name: 'DEMO: AUTOSCROLL', short: '40 DEMO', theme: q.get('theme') || 'factory', music: 'factory', rooms: { main: m.room({ autoscroll: { speed: sp || 0.55, dir: 'right', start: 0, stop: 59, hold: 60 } }) } };
+    },
+    // ?demo=rise (&liquid=water): the shaft floods from the bottom; the flood holds below the checkpoint
+    rise(q) {
+      const m = demoShaft(), liq = q.get('liquid') || 'lava';
+      return { name: 'DEMO: RISING ' + liq.toUpperCase(), short: '40 DEMO', theme: q.get('theme') || 'castle', music: 'castle', rooms: { main: m.room({ rise: { liquid: liq, speed: +(q.get('speed') || 0.32), from: 47, to: 9, delay: 150, pauses: [[29, 240]] } }) } };
+    },
+  };
+
   // ---------- boot ----------
   function boot() {
     J.resize();
@@ -143,6 +183,12 @@
     if (q.get('arena') && J.BOSS_ARENAS && J.BOSS_ARENAS[q.get('arena')]) {
       const n = +(q.get('level') || 40), room = J.BOSS_ARENAS[q.get('arena')]();
       J.addLevel(n, { name: 'ARENA: ' + q.get('arena').toUpperCase(), short: n + ' ARENA', theme: room.theme || 'castle', music: room.music || 'boss', boss: true, rooms: { main: room } });
+      if (!q.get('level')) q.set('level', String(n));
+    }
+    // ?demo=autoscroll | ?demo=rise (&liquid=water) plays a small room that shows off that room flag
+    if (q.get('demo') && demoLevel[q.get('demo')]) {
+      const n = +(q.get('level') || 40);
+      J.addLevel(n, demoLevel[q.get('demo')](q));
       if (!q.get('level')) q.set('level', String(n));
     }
     if (q.get('level')) {

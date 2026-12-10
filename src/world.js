@@ -224,8 +224,10 @@
       // boss rooms / set pieces: level.lockX (and optionally level.lockY) pin the frame; the
       // camera eases onto the lock and stays there until the lock is cleared (set to undefined)
       if (level.lockX !== undefined) tx = level.lockX;
-      this.x += (tx - this.x) * 0.12;
-      this.x = this.clampX(level, this.x);
+      // an autoscroll room (room.def.autoscroll) drives the frame along its own axis exactly
+      const sc = level.scroll && level.scroll.on ? level.scroll : null;
+      if (sc && sc.dir === 'right') this.x = sc.pos;
+      else { this.x += (tx - this.x) * 0.12; this.x = this.clampX(level, this.x); }
       // platform snapping (vertical): follow ground height; in air only when leaving a comfort band
       const feet = p.y + p.h;
       if (p.onGround || p.climbing || p.swimming || p.flying) this.groundY = feet;
@@ -245,8 +247,8 @@
       let ty = this.groundY - vh * this.fr + this.lookY;
       if (level.lockY !== undefined) ty = level.lockY;
       const k = p.onGround ? 0.1 : 0.14;
-      this.y += (ty - this.y) * k;
-      this.y = this.clampY(level, this.y);
+      if (sc && sc.dir === 'up') this.y = sc.pos;
+      else { this.y += (ty - this.y) * k; this.y = this.clampY(level, this.y); }
       this.updateShake();
     }
     // Shake = the classic timed kick (amount px for N frames, squared fall-off) plus a trauma
@@ -832,6 +834,184 @@
     return surfY;
   };
 
+  // ======================= ROOM FLAG: AUTOSCROLL =======================
+  // room.def.autoscroll = { speed: px/frame, dir: 'right' | 'up', start, stop, hold }
+  //   right: the view's left edge runs from column `start` until its right edge reaches column `stop`.
+  //   up:    the view's bottom edge starts at the bottom of row `start` and rises until its top edge
+  //          reaches row `stop`.
+  // The scroll starts when the camera reaches `start` (or at once, after `hold` frames, when Jamie
+  // starts or respawns inside the section). The trailing edge pushes Jamie and crushes him against a
+  // wall; he can't leave the view ahead. In an 'up' scroll, dropping out of the bottom is a fall.
+  class AutoScroll {
+    constructor(level, room, o) {
+      this.level = level; this.room = room; this.o = o;
+      this.dir = o.dir === 'up' ? 'up' : 'right';
+      this.speed = Math.max(0.05, Math.abs(+o.speed || 0.5));
+      this.state = 'wait'; this.pos = 0; this.hold = 0; this.lock = false; this.t = 0;
+    }
+    get on() { return this.state === 'run'; }
+    // [first, last] camera position (px) along the scroll axis
+    range() {
+      const r = this.room, o = this.o;
+      if (this.dir === 'right') {
+        const max = Math.max(0, r.pxW - J.view.w), a = J.clamp((+o.start || 0) * TS, 0, max);
+        return [a, J.clamp(((o.stop === undefined ? r.w - 1 : +o.stop) + 1) * TS - J.view.w, a, max)];
+      }
+      const top = Math.min(-(r.headroom || 0), r.pxH - J.view.h), max = Math.max(0, r.pxH - J.view.h);
+      const a = J.clamp(((o.start === undefined ? r.h - 1 : +o.start) + 1) * TS - J.view.h, top, max);
+      return [a, J.clamp((+o.stop || 0) * TS, top, a)];
+    }
+    begin(pos, hold) { this.state = 'run'; this.pos = pos; this.hold = hold; }
+    release() { if (this.lock) { this.level.lockX = undefined; this.lock = false; } }
+    update(p) {
+      if (this.state === 'done') return;
+      const L = this.level, right = this.dir === 'right', [a, b] = this.range(), first = this.t++ === 0;
+      const vw = J.view.w, vh = J.view.h, hold = this.o.hold === undefined ? 60 : +this.o.hold;
+      if (this.state === 'wait') {
+        if (right) {
+          if (p.cx >= b + vw) { this.state = 'done'; return; }
+          if (first && p.cx > a + vw * 0.3) this.begin(J.clamp(p.cx - vw * 0.3, a, b), hold); // a checkpoint inside: framed on Jamie
+          else if (L.cam.x >= a - 0.5) this.begin(J.clamp(L.cam.x, a, b), first ? hold : 0);
+        } else {
+          if (p.y + p.h <= b) { this.state = 'done'; return; }
+          if (first && p.y + p.h < a + vh * 0.75) this.begin(J.clamp(p.y + p.h - vh * 0.75, b, a), hold);
+          else if (L.cam.y <= a + 0.5) this.begin(J.clamp(L.cam.y, b, a), first ? hold : 0);
+        }
+        if (this.state !== 'run') return;
+      }
+      const live = p.state !== 'dead' && p.state !== 'win' && L.state !== 'win';
+      if (!live) return;
+      if (this.hold > 0) this.hold--;
+      else this.pos = right ? Math.min(b, this.pos + this.speed) : Math.max(b, this.pos - this.speed);
+      if (right && (L.lockX === undefined || this.lock)) { L.lockX = this.pos; this.lock = true; } // blink and Jamie's own clamp respect the frame
+      if (p.state === 'door') return;
+      if (right) {
+        const lo = this.pos, hi = lo + vw;
+        if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
+        if (p.x + p.w > hi) { p.x = hi - p.w; if (p.vx > 0) p.vx = 0; }
+        if (p.x <= lo + 0.5 && this.squeezed(p)) { L.shake(4, 12); p.die('crush'); }
+      } else {
+        if (p.y < this.pos) { p.y = this.pos; if (p.vy < 0) p.vy = 0; }
+        if (p.y > this.pos + vh + 4) p.die('pit');
+      }
+      if (this.pos === b) { this.state = 'done'; this.release(); }
+    }
+    // pinned by the trailing edge inside a wall or a solid block?
+    squeezed(p) {
+      const room = this.room, x0 = Math.floor((p.x + 1) / TS), x1 = Math.floor((p.x + p.w - 1.01) / TS);
+      const y0 = Math.floor((p.y + 3) / TS), y1 = Math.floor((p.y + p.h - 3.01) / TS);
+      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+        const t = room.tileAt(tx, ty);
+        if (!SOLID.has(t)) continue;
+        if (t === T.CRUMBLE) { const c = room.crumbles.get(room.idx(tx, ty)); if (c && c.gone) continue; }
+        return true;
+      }
+      for (const s of this.level.solids) if (s.solid && !s.dead && p.x + 1 < s.x + s.w && p.x + p.w - 1 > s.x && p.y + 3 < s.y + s.h && p.y + p.h - 3 > s.y) return true;
+      return false;
+    }
+  }
+  J.AutoScroll = AutoScroll;
+
+  // ======================= ROOM FLAG: RISING LIQUID =======================
+  // room.def.rise = { liquid, speed: px/frame, from: row, to: row, delay: frames, pauses: [[row, frames]], gap }
+  // The surface rises smoothly from row `from` to row `to`. Rows it passes are flooded with real
+  // liquid tiles, so swimming, surfing, splashes and enemies behave as in any pool; the smooth band
+  // between the drawn surface and the flooded rows is painted here with the same crest, and a
+  // lethal liquid kills at the drawn surface. A respawn at a checkpoint in the room restarts the
+  // flood `gap` rows (default 6) under the checkpoint (or at `from` if that is higher).
+  const RISE_SWIM = new Set(['water', 'sea', 'swamp', 'choco', 'soda', 'ink', 'coolant', 'mirror', 'mercury']);
+  const FLOODS = new Set([T.EMPTY, T.VINE, T.CHAIN, T.ONEWAY, T.LIQUIDTOP, T.LIQUID]);
+  class Rise {
+    constructor(level, room, o) {
+      this.level = level; this.room = room; this.o = o;
+      const d = room.def;
+      if (o.liquid && LIQ[o.liquid]) {
+        if (d.liquid && d.liquid !== o.liquid) console.warn('rise: room liquid "' + d.liquid + '" replaced by "' + o.liquid + '"');
+        d.liquid = o.liquid;
+      }
+      this.name = J.liquidOf(room);
+      if (RISE_SWIM.has(this.name) && d.swim === undefined) d.swim = true; // water lets Jamie swim
+      this.lethal = !(d.swim && this.name !== 'lava' && this.name !== 'acid'); // as Player.senseLiquid sees it
+      this.speed = Math.max(0.01, +o.speed || 0.3);
+      const H = room.h;
+      this.top = J.clamp(o.to === undefined ? 0 : +o.to, 0, H - 1);
+      let from = J.clamp(o.from === undefined ? H - 1 : +o.from, this.top, H);
+      const cp = level.checkpoint;
+      if (cp && cp.room === room.name) from = Math.max(this.top, Math.min(from, Math.floor((cp.y - 1) / TS) + (o.gap === undefined ? 6 : +o.gap)));
+      this.surf = from * TS + 4; this.end = this.top * TS + 4; this.row = H;
+      this.wait = o.delay === undefined ? 60 : Math.max(0, +o.delay);
+      this.pauses = (o.pauses || []).map((q) => ({ y: +q[0] * TS + 4, f: +q[1] || 0 })).filter((q) => q.y < this.surf).sort((u, v) => v.y - u.y);
+      this.flood(from);
+    }
+    // flood every row from r down: r carries the surface tiles, the rows under it the body
+    flood(r) {
+      const room = this.room, w = room.w, tl = room.tiles;
+      if (r >= this.row) return;
+      for (let y = Math.max(0, r); y < Math.min(this.row, room.h); y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (FLOODS.has(tl[i])) tl[i] = y === r ? T.LIQUIDTOP : T.LIQUID; }
+      if (this.row < room.h) for (let x = 0; x < w; x++) { const i = this.row * w + x; if (tl[i] === T.LIQUIDTOP) tl[i] = T.LIQUID; }
+      this.row = r;
+    }
+    update(p) {
+      const L = this.level;
+      if (p.state === 'dead' || p.state === 'win' || L.state === 'win') return;
+      if (this.wait > 0) { if (--this.wait === 0 && this.surf > this.end) L.shake(2, 18); }
+      else if (this.surf > this.end) {
+        let s = this.surf - this.speed;
+        const q = this.pauses[0];
+        if (q && s <= q.y) { s = q.y; this.pauses.shift(); this.wait = q.f; }
+        this.surf = Math.max(s, this.end);
+        const r = Math.ceil((this.surf - 4) / TS - 1e-6); // a row floods once the surface reaches its waterline
+        if (r < this.row) this.flood(r);
+      }
+      // a lethal liquid kills at the surface that is drawn (the flooded tiles lag by up to a row)
+      if (this.lethal && p.state !== 'door' && !p.has('surf') && p.y + p.h > this.surf + 2) {
+        const pal = LIQ[this.name];
+        L.particles.burst(p.cx, this.surf, 16, { color: [pal[3], pal[2]], speed: 3, angle: -Math.PI / 2, spread: 1.4, g: 0.2, life: 30, size: 2 });
+        p.die('pit');
+      }
+    }
+    // the band between the smooth surface and the top flooded row, with the shared rolling crest
+    draw(ctx, cx, cy, x0, x1) {
+      const room = this.room, r = this.row, S = Math.round(this.surf - cy), vh = J.view.h;
+      if (S > vh + 4 || S < -16) return;
+      const name = this.name, pal = LIQ[name], thick = name === 'lava' || name === 'choco' || name === 'ink', sp = thick ? 0.5 : 1, t = this.level.t;
+      const yb = r * TS - cy, gc = LIQ_GLOW[name], op = ctx.globalCompositeOperation;
+      for (let tx = x0; tx <= x1; tx++) {
+        const up = room.tileAt(tx, r - 1);
+        if (SOLID.has(up) || up === T.FAKE) continue;
+        const dn = room.tileAt(tx, r), wet = dn === T.LIQUIDTOP || dn === T.LIQUID, bot = wet ? yb + 6 : yb, X = tx * TS - cx;
+        if (bot > S) { ctx.fillStyle = pal[1]; ctx.fillRect(X, S, TS, bot - S); }
+        // the crest (the same wave as J.drawLiquid, so the band and the flooded rows meet seamlessly)
+        let runS = 0, runH = 0;
+        for (let px = 0; px <= TS; px++) {
+          const wx = tx * TS + px;
+          const h = px === TS ? 99 : Math.round(Math.sin(wx * 0.35 + t * 0.08 * sp) * 1.5 + Math.sin(wx * 0.13 - t * 0.05 * sp) * 1);
+          if (px === 0) { runH = h; continue; }
+          if (h !== runH) {
+            ctx.fillStyle = pal[2]; ctx.fillRect(X + runS, S - 1 + runH, px - runS, 2);
+            ctx.fillStyle = pal[3]; ctx.fillRect(X + runS, S - 2 + runH, px - runS, 1);
+            runS = px; runH = h;
+          }
+        }
+        const hsh = J.hash(tx, 3, 11), gy = S + 4 + (tx * 3) % 3; // a glint sliding along the swell
+        if (gy < bot) { ctx.fillStyle = pal[2]; ctx.fillRect(X + ((t * 0.12 * sp + hsh * 16) % 16 | 0), gy, 4, 1); }
+        if (gc) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(liqGlow(gc), X, S - 14 + ((t >> 4) + tx & 1)); ctx.globalCompositeOperation = op; }
+      }
+    }
+    // over everything: a tint under a swimmable surface; a warning glow when a lethal one is just off screen
+    drawOver(ctx, cx, cy) {
+      const vw = J.view.w, vh = J.view.h, S = Math.round(this.surf - cy), pal = LIQ[this.name];
+      if (!this.lethal) { if (S < vh) { ctx.globalAlpha = 0.2; ctx.fillStyle = pal[0]; ctx.fillRect(0, Math.max(0, S), vw, vh - Math.max(0, S)); ctx.globalAlpha = 1; } return; }
+      const gap = S - vh;
+      if (gap <= 0 || gap >= 96 || this.surf <= this.end) return;
+      const k = (1 - gap / 96) * (0.75 + 0.25 * Math.sin(this.level.t * 0.15));
+      ctx.fillStyle = pal[2];
+      for (let i = 0; i < 4; i++) { ctx.globalAlpha = k * (0.08 + i * 0.09); ctx.fillRect(0, vh - 16 + i * 4, vw, 4); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  J.Rise = Rise;
+
   // ======================= SHARED LOOK-UPS =======================
   const DUST = ['#fff6e0', '#e8dcc8', '#c8b8a8'], SPARKLE = ['#ffffff', '#fff0a0', '#ffe060'];
   const shadowCache = {};
@@ -908,6 +1088,7 @@
       p.x = at.x - p.w / 2; p.y = at.y - p.h; p.vx = 0; p.vy = 0;
       this.refreshSolids();
       this.cam.snap(this, p);
+      this.roomFlags();
       this.setAmbient();
       J.audio.playSong(this.room.def.music || this.def.music);
     }
@@ -920,8 +1101,16 @@
       names = !names ? [] : Array.isArray(names) ? names.slice() : String(names).split(/[\s,+|]+/);
       names = names.map((n) => AMB_ALIAS[n] || n);
       if (d.ambient === undefined && !d.indoor) for (const n of AMB_EXTRA[d.bg || th.bg] || []) if (!names.includes(n)) names.push(n);
-      if (d.swim && !names.includes('bubbles')) names.push('bubbles');
+      if (d.swim && !d.rise && !names.includes('bubbles')) names.push('bubbles');
       this.amb.set(names);
+    }
+    // opt-in room flags (see docs/roster/engine.md): an autoscroll section restarts on every entry;
+    // a rising liquid lives with its room (it is rebuilt with the level after a miss)
+    roomFlags() {
+      const room = this.room, d = room.def;
+      if (this.scroll) this.scroll.release();
+      this.scroll = d.autoscroll ? new AutoScroll(this, room, d.autoscroll) : null;
+      this.rise = d.rise ? room.rise || (room.rise = new Rise(this, room, d.rise)) : null;
     }
     refreshSolids() { this.solids = this.room.entities.filter((e) => (e.solid || e.platform) && !e.dead); }
     get entities() { return this.room.entities; }
@@ -1080,6 +1269,8 @@
       const p = this.player;
       if (this.slowmo > 0) this.slowmo--;
       p.update();
+      if (this.scroll) this.scroll.update(p);
+      if (this.rise) this.rise.update(p);
       this.wetCheck(p, room);
       const slow = this.slowmo > 0;
       for (const e of room.entities) {
@@ -1252,6 +1443,7 @@
         }
       }
       const surfY = J.drawLiquid(ctx, room, x0, y0, x1, y1, cx, cy, this.t);
+      if (this.rise) this.rise.draw(ctx, cx, cy, x0, x1);
       // entities
       this.drawShadows(ctx, cx, cy);
       this.particles.draw(ctx, cx, cy, 'under');
@@ -1263,7 +1455,8 @@
       this.amb.draw(ctx, cx, cy, false);
       // heat haze rising off lava
       if (surfY !== null && J.liquidOf(room) === 'lava') this.shimmer(ctx, Math.max(0, surfY - 44), Math.min(J.view.h, surfY + 2), 1, J.drawLiquid.x0 - 24, J.drawLiquid.x1 + 24);
-      if (room.def.swim) this.drawUnderwater(ctx, cx, cy);
+      if (this.rise) this.rise.drawOver(ctx, cx, cy);
+      else if (room.def.swim) this.drawUnderwater(ctx, cx, cy);
       if (room.dark) { this.drawDarkness(ctx, cx, cy); this.drawGlows(ctx, cx, cy, 0.7); }
       // frame areas outside a room narrower than the screen
       if (cx < 0) { ctx.fillStyle = '#140c1c'; ctx.fillRect(0, 0, -cx, J.view.h); ctx.fillStyle = '#2a1631'; ctx.fillRect(-cx - 2, 0, 2, J.view.h); }
