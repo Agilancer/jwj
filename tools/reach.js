@@ -10,6 +10,20 @@
 global.J = {};
 require('../src/levels.js');
 try { require('../src/levels2.js'); } catch (e) { if (!/Cannot find module/.test(e.message)) throw e; }
+// Boss files define the arena rooms (J.BOSS_ARENAS.<kind>) that boss levels use. Load them in a
+// permissive stub world: anything they touch at load time that isn't the room builder is a no-op.
+{
+  const Stub = class { constructor() {} };
+  const stubFn = new Proxy(function () {}, { get: (t, k) => (k === 'prototype' ? Stub.prototype : stubFn), apply: () => stubFn, construct: () => ({}) });
+  const keep = new Set(Object.keys(J));
+  const loose = new Proxy({}, { get: (t, k) => (k in t ? t[k] : stubFn), set: (t, k, v) => { t[k] = v; return true; } });
+  for (const k of ['Boss', 'Ent', 'Enemy', 'Walker']) J[k] = Stub;
+  J.ent = loose; J.art = loose; J.audio = loose; J.tiles = { T: loose, SOLID: new Set(), THEMES: {} }; J.input = loose;
+  J.registerBoss = J.registerEnemy = J.registerSpawn = () => {};
+  J.BOSS_ARENAS = J.BOSS_ARENAS || {};
+  for (const f of ['boss2', 'boss3', 'boss4']) { try { require('../src/' + f + '.js'); } catch (e) { console.warn('reach: could not load ' + f + '.js (' + e.message + ')'); } }
+  for (const k of Object.keys(J)) if (!keep.has(k) && k !== 'BOSS_ARENAS' && k !== 'LEVELS') delete J[k];
+}
 for (const w of [3, 4, 5, 6, 7, 8]) require('../src/levels_w' + w + '.js');
 
 const TS = 16;
@@ -39,7 +53,7 @@ function analyse(li) {
       if (BREAK && (c === 'x' || c === 'b')) return '.';
       return c;
     };
-    rooms[name] = { name, rows, w, h, legend, cell, kind, doors: [], marks: {} };
+    rooms[name] = { name, rows, w, h, legend, cell, kind, doors: [], marks: {}, grav: +r.gravity || 1, swim: !!r.swim && !['lava', 'acid'].includes(r.liquid || ''), hints: r.reachHints || [] };
     // doors & marks
     const dl = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -62,6 +76,7 @@ function analyse(li) {
       if (c === 'S' && !R.legend[c]) R.springs.set(x + ',' + y, 10.6);
       if (c === 'F' && !R.legend[c]) R.fans.set(x + ',' + y, 7);
       if (CLIMB.has(c)) R.vines.add(x + ',' + y);
+      if (R.swim && LIQ.has(c)) R.vines.add(x + ',' + y); // swimming: move freely through liquid
       const spec = R.legend[c];
       if (!spec) continue;
       const [k, ...a] = spec.split(':');
@@ -101,11 +116,11 @@ function analyse(li) {
   function fly(R, px, py, vx, vy, dir, hold, dbl) {
     const w = TINY ? 6 : 10, h = TINY ? 11 : 22;
     let x = px, y = py, jumped = 0, air = dbl ? 1 : 0;
-    for (let f = 0; f < 240; f++) {
+    for (let f = 0; f < Math.ceil(240 / Math.min(1, R.grav)); f++) {
       const holding = f < hold;
       vx = Math.abs(vx - dir * K.RUN) < K.AIR ? dir * K.RUN : vx + Math.sign(dir * K.RUN - vx) * K.AIR;
       if (!dir) vx *= 0.97;
-      let g = (vy < 0 ? K.GUP : K.GDN) * (TINY ? 0.68 : 1);
+      let g = (vy < 0 ? K.GUP : K.GDN) * (TINY ? 0.68 : 1) * R.grav;
       if (holding && Math.abs(vy) < 1) g *= 0.5;
       if (!holding && vy < K.CUT) vy = K.CUT;
       if (air && f === 18 && power === 'rocket') { vy = -5.7; air = 0; jumped = 1; }
@@ -135,7 +150,7 @@ function analyse(li) {
       }
       // liquids / pit
       const mx = Math.floor((x + w / 2) / TS), my = Math.floor((y + h - 4) / TS);
-      if (LIQ.has(R.kind(mx, my))) return null;
+      if (LIQ.has(R.kind(mx, my))) { if (R.swim) return { x: mx, y: my, vine: true }; return null; }
       if (y > R.h * TS + 24) return null;
       // grab vines
       const vk = mx + ',' + Math.floor((y + 8) / TS);
@@ -156,6 +171,9 @@ function analyse(li) {
     const isVine = R.vines.has(x + ',' + y);
     // doors
     for (const d of R.doors) if (d.x === x && d.y === y && d.to) { const T = rooms[d.to]; const td = T && T.doors[d.door || 0]; if (td) push(d.to, td.x, td.y); }
+    // designer hints for props the checker can't simulate (ropes, barrels, teleporters, lifts...):
+    // [x0, y0, x1, y1] or [x0, y0, x1, y1, 'room']: standing near x0,y0 reaches x1,y1
+    for (const hnt of R.hints) if (Math.abs(hnt[0] - x) <= 1 && Math.abs(hnt[1] - y) <= 1) push(hnt[4] || rn, hnt[2], hnt[3]);
     // walking neighbours
     for (const d of [-1, 1]) if (standable(R, x + d, y) || (isVine && R.vines.has((x + d) + ',' + y))) push(rn, x + d, y);
     if (isVine) { for (const d of [-1, 1]) { const k = x + ',' + (y + d); if (R.vines.has(k) && !solidAt(R, x, y + d)) push(rn, x, y + d); } if (standable(R, x, y)) push(rn, x, y); }
@@ -215,5 +233,9 @@ function analyse(li) {
   return ok;
 }
 let all = true;
-for (let i = 1; i <= J.LEVELS.length; i++) { if (only && +only !== i) continue; all = analyse(i) && all; }
+for (let i = 1; i <= J.LEVELS.length; i++) {
+  if (only && +only !== i) continue;
+  if (!J.LEVELS[i - 1]) { if (only) console.log('L' + i + ': not built yet'); continue; }
+  all = analyse(i) && all;
+}
 process.exit(all ? 0 : 1);
