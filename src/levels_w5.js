@@ -307,4 +307,110 @@
       rooms: { main, chimney },
     });
   })();
+
+  // ============================================================
+  // LEVEL 23 - TOYBOX TOWN (KEY / BACKTRACK; BOMB debut)
+  // One idea: rearrange the toys - blast brick walls, push crates and light TNT to open the way.
+  // Shape: the main road is shut by a key lock; the key waits at the top of the attic wing (door
+  // before the lock), so Jamie climbs up, comes back down and backtracks to the lock.
+  // ============================================================
+  (() => {
+    const m = new R(230);
+    m.ground(0, 229);
+    // ---- A. INTRO: toy-block steps, a hidden 1UP (a gap in the coin row), the jack-in-the-box's
+    //      safe debut on open floor (stomp the clown's head while it is out, or just walk past).
+    m.set(3, 13, '@');
+    m.e(6, 13, 'signpost:TOYBOX_TOWN|BLAST_IT,_PUSH_IT,_LIGHT_IT!');
+    m.ground(10, 11, 12); m.ground(12, 14, 10);
+    m.coins(10, 11, 2); m.coins(12, 9, 3);
+    m.set(17, 9, 'o'); m.hidden(18, 9, '1up'); m.set(19, 9, 'o');
+    m.e(24, 13, 'jackbox'); m.coins(23, 9, 3);
+    // ---- B. BOMB DEBUT. The block (B throws, DOWN+B sets one down); the safe first use: a brick
+    //      shell around a chest; the forced use: a bomb wall across a corridor under a thick
+    //      ceiling, with a refill block right before it (nothing can hurt Jamie in between);
+    //      the bomb's lock: a bomb wall in the face of the toy mesa hides gem 1.
+    m.e(30, 13, 'signpost:BOMBS_BREAK_BRICKS!|B_THROWS,_DOWN+B_SETS_DOWN');
+    m.set(33, 10, '?'); m.lucky(34, 10, 'bomb'); m.set(35, 10, '?');
+    m.fill(39, 11, 43, 13, 'b'); m.fill(40, 12, 42, 13, '.'); m.e(41, 13, 'chest:coins');
+    m.fill(47, 0, 63, 10, '#');
+    m.lucky(50, 10, 'bomb');
+    m.e(55, 13, 'bombwall:3:3');
+    m.coins(58, 12, 4);
+    m.ground(67, 76, 11);
+    m.fill(68, 12, 71, 13, '.'); m.set(67, 12, '.'); m.e(67, 13, 'bombwall:2:1');
+    m.set(70, 13, '1'); m.set(68, 13, 'o'); m.set(69, 13, 'o'); m.set(71, 13, 'o');
+    m.coins(70, 10, 4);
+    m.set(79, 13, 'k');
+    // ---- C. DEVELOP: the wind-up trooper's debut under a ledge to wait on, a spider over a small
+    //      gap, then the taffy bridging a wide one.
+    m.str(86, 10, '-----'); m.coins(86, 9, 5);
+    m.e(94, 13, 'trooper');
+    m.pit(102, 105); m.e(104, 3, 'spider:5'); arc(m, 101, 11, 106, 11, 2, 5);
+    m.pit(110, 118); m.e(114, 13, 'taffy'); m.coins(112, 11, 5);
+    // ---- D. THE KEY: the road is shut by a key lock under a ceiling; the key is at the top of
+    //      the attic (the door just before the lock).
+    m.e(121, 13, 'signpost:THE_KEY_IS_UP|IN_THE_ATTIC!');
+    m.door(124, 13, { to: 'attic', door: 0 });
+    m.fill(127, 0, 134, 10, '#');
+    m.e(131, 11, 'lock:3');
+    m.set(137, 13, 'k');
+    m.e(139, 10, 'heartblock');
+    // ---- E. SET PIECE "DEMOLITION DERBY": a low gallery (thick ceiling) shut by three brick
+    //      walls, each with a TNT crate against it. Land on the TNT (or bomb the wall), back off,
+    //      boom. Wind-up troopers march between the walls; a jack-in-the-box guards the way out.
+    m.fill(141, 0, 172, 9, '#');
+    m.lucky(143, 9, 'bomb');
+    for (const x of [147, 156, 165]) { m.fill(x, 10, x, 13, 'b'); m.e(x - 1, 13, 'tnt'); }
+    m.e(151, 13, 'trooper'); m.e(160, 13, 'trooper'); m.e(169, 13, 'jackbox:1');
+    m.coins(149, 12, 5); m.coins(158, 12, 5);
+    // ---- F. CONCLUDE: gem 3 on a floating toy block (push the crate up to it and climb); the toy
+    //      chest's door hides in a pocket behind a cracked wall (bonk the bomb block and RUN, or
+    //      bomb it); a domino row to bonk on the way to the goal.
+    m.e(178, 13, 'crate');
+    m.fill(184, 9, 190, 11, '#');
+    m.set(187, 8, '3'); m.coins(185, 8, 2); m.coins(188, 8, 2);
+    m.ground(199, 206, 10);
+    m.fill(200, 11, 204, 12, '.'); m.set(199, 11, 'x'); m.set(199, 12, 'x');
+    m.door(203, 12, { to: 'toychest', door: 0, secret: true });
+    m.e(198, 11, 'bombblock');
+    for (let x = 211; x <= 218; x++) m.e(x, 10, x === 218 ? 'domino:a:1up' : 'domino:a');
+    m.set(225, 13, 'E');
+    const main = m.room({
+      reachHints: [
+        [109, 13, 119, 13],   // over the pit on the taffy bridge              (L23_taffy)
+        [144, 13, 148, 13],   // TNT opens brick wall 1                        (L23_demolition)
+        [153, 13, 157, 13],   // TNT opens brick wall 2                        (L23_demolition)
+        [162, 13, 166, 13],   // TNT opens brick wall 3                        (L23_demolition)
+        [182, 13, 185, 8],    // the crate as a step up to the gem-3 block      (L23_crate)
+        [197, 13, 201, 12],   // the bomb block opens the cracked wall          (L23_toychest)
+      ],
+    });
+
+    // ---- the ATTIC (key wing): a zig-zag of toy-block shelves up to the key and gem 2. A jack-
+    //      in-the-box by the door, a spider on the way up. Back down the same way.
+    const a = new R(18, 30, { theme: 'toybox', indoor: true, music: 'candy', bgwall: 'all' });
+    a.fill(0, 0, 17, 1, '#'); a.ground(0, 17, 29); a.fill(0, 0, 0, 29, '#'); a.fill(17, 0, 17, 29, '#');
+    a.door(2, 28, { to: 'main', door: 0 });
+    a.e(13, 28, 'jackbox');
+    for (const [x0, x1, y] of [[7, 10, 26], [12, 15, 23], [6, 9, 20], [11, 15, 17], [5, 8, 14], [10, 14, 11], [3, 8, 8]]) a.fill(x0, y, x1, y, '#');
+    a.e(12, 13, 'spider:3');
+    a.coins(7, 25, 4); a.coins(12, 22, 4); a.coins(6, 19, 4); a.coins(11, 16, 5); a.coins(5, 13, 4); a.coins(10, 10, 5);
+    a.e(4, 7, 'key'); a.set(7, 7, '2'); a.set(5, 7, 'o'); a.set(6, 7, 'o');
+    const attic = a.room();
+
+    // ---- the TOY CHEST (bonus): a p-switch coin rush. Step on the switch and the brick hoard turns
+    //      to coins for 8 seconds.
+    const t = new R(30, 17, { theme: 'toybox', indoor: true, music: 'candy', bgwall: 'all' });
+    t.fill(0, 0, 29, 1, '#'); t.ground(0, 29, 14); t.fill(0, 0, 0, 16, '#'); t.fill(29, 0, 29, 16, '#');
+    t.door(2, 13, { to: 'main', door: 1 });
+    t.e(6, 13, 'pswitch:8'); t.e(4, 13, 'signpost:STOMP_THE_SWITCH!');
+    t.fill(11, 8, 25, 13, 'b');
+    t.coins(4, 10, 4);
+    const toychest = t.room();
+
+    J.addLevel(23, {
+      name: 'Toybox Town', short: '23 TOYBOX TOWN', theme: 'toybox', music: 'candy', tagline: 'BLAST IT, PUSH IT, LIGHT IT!', secrets: 4, par: 260,
+      rooms: { main, attic, toychest },
+    });
+  })();
 })();

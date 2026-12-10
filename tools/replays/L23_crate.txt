@@ -1,0 +1,28 @@
+# L23 hint [182,13 -> 185,8]: gem 3 sits on a floating toy block 5 tiles up, one tile too high to
+# jump to. Push the crate toward it (walk into it), stop short of the block, hop onto the crate and
+# jump from it onto the block.
+# run: node tools/drive.js "level=23&x=176&y=13" .scratch/L23_crate @tools/replays/L23_crate.txt
+# expect: first eval tile y 12 (on the crate), last eval tile x 184..190, tile y 8 and gem 3 taken
+wait:600
+down:ArrowRight
+wait:1300
+up:ArrowRight
+wait:200
+down:z
+wait:120
+down:ArrowRight
+wait:100
+up:ArrowRight
+wait:200
+up:z
+wait:400
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state]; })()
+down:ArrowRight
+down:z
+wait:300
+up:z
+wait:300
+up:ArrowRight
+wait:500
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.game.level.gems]; })()
+shot

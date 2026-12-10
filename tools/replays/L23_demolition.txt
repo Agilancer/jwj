@@ -1,0 +1,67 @@
+# L23 hints [144,13 -> 148,13], [153,13 -> 157,13], [162,13 -> 166,13] (Demolition Derby): each brick
+# wall in the low gallery has a TNT crate against it. Landing on the TNT lights a 70-frame fuse; Jamie
+# backs off, the blast breaks the bottom of the wall, and he walks through. (A bomb does the same.)
+# The wind-up troopers between the walls are a separate threat (wait for one to run down, then stomp
+# it): they don't change what is reachable, so the replay sets them aside first to show the walls alone.
+# run: node tools/drive.js "level=23&x=144&y=13" .scratch/L23_demolition @tools/replays/L23_demolition.txt
+# expect the evals: x >= 148, then >= 157, then >= 166, all at tile y 13, "normal", 3 hearts
+wait:600
+eval:(() => { let n = 0; for (const e of J.game.level.entities) if (e.kind === 'trooper' && e.x > 140 * 16) { e.dead = true; n++; } return 'troopers set aside: ' + n; })()
+# wall at x 147: hop onto its TNT, back off, boom, walk through
+eval:(() => { const p = J.game.level.player; p.x = 144.5 * 16 - p.w / 2; p.vx = 0; })()
+wait:200
+down:ArrowRight
+down:z
+wait:150
+up:z
+wait:150
+up:ArrowRight
+wait:300
+down:ArrowLeft
+wait:500
+up:ArrowLeft
+wait:1500
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+# wall at x 156: hop onto its TNT, back off, boom, walk through
+eval:(() => { const p = J.game.level.player; p.x = 153.5 * 16 - p.w / 2; p.vx = 0; })()
+wait:200
+down:ArrowRight
+down:z
+wait:150
+up:z
+wait:150
+up:ArrowRight
+wait:300
+down:ArrowLeft
+wait:500
+up:ArrowLeft
+wait:1500
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+# wall at x 165: hop onto its TNT, back off, boom, walk through
+eval:(() => { const p = J.game.level.player; p.x = 162.5 * 16 - p.w / 2; p.vx = 0; })()
+wait:200
+down:ArrowRight
+down:z
+wait:150
+up:z
+wait:150
+up:ArrowRight
+wait:300
+down:ArrowLeft
+wait:500
+up:ArrowLeft
+wait:1500
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:400
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot
