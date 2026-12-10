@@ -170,8 +170,10 @@ J.loadSave = () => {
   s.cleared = s.cleared || {};
   s.best = s.best || {};
   s.secrets = s.secrets || {};
-  s.opts = Object.assign({ music: true, sfx: true, shake: true, haptics: true }, s.opts || {});
+  s.opts = Object.assign({ music: true, sfx: true, shake: true, haptics: true, flash: true }, s.opts || {});
   return s;
 };
 J.save = J.loadSave();
+// Screen-flash strength: 1 normally, 0.3 when the player picked FLASHES: REDUCED (opts.flash false).
+J.flashK = () => (J.save.opts.flash === false ? 0.3 : 1);
 J.writeSave = () => { try { localStorage.setItem(J.SAVE_KEY, JSON.stringify(J.save)); } catch (e) { /* private mode */ } };
