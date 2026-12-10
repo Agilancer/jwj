@@ -144,9 +144,18 @@
     // pick up an ability: fill the empty slot, or swap out the OLDER one (it pops out behind Jamie)
     // (slotFx drives the HUD: 'gain' pops the new icon in, 'lose' tumbles `icon` out of the box,
     //  slide: the icon now in slot 1 moved over from slot 2)
+    // [abilities pass] slot choice: with both slots full, holding ACTION (slot 1) or ACTION2 (slot 2)
+    // while touching the pickup picks the slot it replaces; otherwise the older one goes.
+    // The HUD (J.hudSlots) marks this slot as "next out" while an ability pickup is on screen.
+    outSlot() {
+      const h = J.input.held;
+      if (h.action && !h.action2) return 0;
+      if (h.action2 && !h.action) return 1;
+      return this.age[0] <= this.age[1] ? 0 : 1;
+    }
     give(kind) {
       const L = this.level, pw = this.powers.slice();
-      let slot = pw[0] ? (pw[1] ? (this.age[0] <= this.age[1] ? 0 : 1) : 1) : 0;
+      let slot = pw[0] ? (pw[1] ? this.outSlot() : 1) : 0;
       const old = pw[slot];
       pw[slot] = kind; this.age[slot] = ++this.ageN;
       this.setPowers(pw[0], pw[1]);
@@ -199,6 +208,9 @@
     hurt(src) {
       if (this.state === 'dead' || this.state === 'win') return;
       if (this.iframes > 0 || this.invincible > 0 || this.mega > 0) return;
+      // [abilities pass] the statue now lasts at most 70 frames (abilities.js STONE_MAX); never trust a
+      // stale stoneOn left behind by a mode that ended some other way
+      if (this.stoneOn && !(this.mode && this.mode.name === 'stone')) this.stoneOn = false;
       if (this.ghostT > 0 || this.stoneOn || this.armorT > 0) return; // phasing / statue / drilling
       const L = this.level;
       if (this.mode) this.endMode();
