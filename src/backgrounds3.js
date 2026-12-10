@@ -69,6 +69,17 @@
     for (let i = 0, c = cell, a = 1; i < oct && c >= 5; i++, c /= 2, a *= 0.5) { ns.push([vnoise(seed + i * 17, c), a]); tot += a; }
     return (x, y) => { let s = 0; for (let i = 0; i < ns.length; i++) s += ns[i][0](x, y * sq) * ns[i][1]; return s / tot; };
   }
+  // samples a smooth field f on a 2 px grid over rows y0..y1 and interpolates: a quarter of the
+  // noise evaluations for big sky fields (the per-pixel dither keeps the detail crisp)
+  function grid2(f, y0, y1) {
+    const w = BW >> 1, h = ((y1 - y0) >> 1) + 2, A = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) A[j * w + i] = f(i * 2, y0 + j * 2);
+    return (x, y) => {
+      const gx = (((x % BW) + BW) % BW) / 2, gy = clamp((y - y0) / 2, 0, h - 1.001), i0 = gx | 0, j0 = gy | 0, fx = gx - i0, fy = gy - j0, i1 = (i0 + 1) % w, r0 = j0 * w, r1 = r0 + w;
+      const top = A[r0 + i0] + (A[r0 + i1] - A[r0 + i0]) * fx, bot = A[r1 + i0] + (A[r1 + i1] - A[r1 + i0]) * fx;
+      return top + (bot - top) * fy;
+    };
+  }
   const paint = (c, x, y, a, b) => (typeof c === 'function' ? c(x, y, a, b) : c);
   function ell(B, cx, cy, rx, ry, c) { // c: colour or (x, y, u, v) => colour|0 with u,v in -1..1
     for (let y = Math.floor(-ry); y <= ry; y++) for (let x = Math.floor(-rx); x <= rx; x++) {
@@ -208,16 +219,16 @@
     land(far, (x) => 222 - Math.abs(ff(x + 320)) * 44 - ff(x + 90) * 8, { edge: '#46527e', light: '#36426e', mid: '#2a345e', dark: '#222a52', haze: '#2c3e68' }, { haze: [214, 262, 0.6], lit: 30 });
     land(far, (x) => 240 - Math.abs(ff(x)) * 50 - ff(x + 200) * 9, { edge: '#7880ae', light: '#565e8e', mid: '#3c426e', dark: '#2a2e56', haze: '#343c68' }, { haze: [236, 300, 0.7], lit: 30,
       tex: (x, y, d) => (d > 3 && d < 40 && hash((x >> 1) * 9 + (y >> 1) * 211) < 0.035 ? '#30365e' : 0) });
-    const mid = mk(), mf = ridge(23, 1, [1, 2, 3, 5]), mp = { light: '#a2a8cc', dark: '#565a88', pit: '#3c3e6c' };
-    const MH = land(mid, (x) => 262 - mf(x) * 9 - Math.max(0, mf(x * 3 + 70)) * 7, { edge: '#b4bad8', light: '#8e94ba', mid: '#70749e', dark: '#585c88' }, { lit: 60,
-      tex: (x, y, d) => (d > 3 && hash(x * 7 + (y >> 1) * 131) < 0.022 ? '#5c6090' : d > 2 && hash(x * 13 + y * 57) < 0.012 ? '#9096be' : 0) });
+    const mid = mk(), mf = ridge(23, 1, [1, 2, 3, 5]), mp = { light: '#9298bc', dark: '#4c5078', pit: '#34365e' };
+    const MH = land(mid, (x) => 262 - mf(x) * 9 - Math.max(0, mf(x * 3 + 70)) * 7, { edge: '#a4aaca', light: '#7e84aa', mid: '#62668e', dark: '#4c5078' }, { lit: 60,
+      tex: (x, y, d) => (d > 3 && hash(x * 7 + (y >> 1) * 131) < 0.022 ? '#50547e' : d > 2 && hash(x * 13 + y * 57) < 0.012 ? '#8086ae' : 0) });
     const r = J.rng(31);
     for (let i = 0; i < 13; i++) { const x = Math.floor(i * 49 + r() * 30), dy = 9 + r() * 46; crater(mid, x, MH[wx(x)] + dy, Math.round(5 + dy * 0.28 + r() * 6), mp); }
     { // a forgotten lander and its flag
       const x = 372, y = Math.round(MH[x]) - 1;
       rect(mid, x - 5, y - 11, 11, 6, (px, py, i, j) => (i < 3 ? '#e8d8a8' : j === 2 ? '#8a7450' : '#c0a870')); rect(mid, x - 3, y - 14, 7, 3, '#9aa0c0'); P(mid, x - 1, y - 13, '#2a2e52'); P(mid, x + 1, y - 13, '#2a2e52');
       line(mid, x - 4, y - 5, x - 8, y, '#40446c'); line(mid, x + 4, y - 5, x + 8, y, '#40446c'); line(mid, x, y - 5, x, y - 2, '#40446c'); rect(mid, x - 9, y, 3, 1, '#b4bad8'); rect(mid, x + 7, y, 3, 1, '#b4bad8');
-      line(mid, x + 21, y - 15, x + 21, y + 1, '#d8dcf0'); rect(mid, x + 22, y - 15, 8, 5, (px, py, i, j) => (j === 2 ? '#f0f0ff' : i < 3 && j < 2 ? '#5a70c8' : '#d86a78'));
+      line(mid, x + 21, y - 15, x + 21, y + 1, '#d8dcf0'); rect(mid, x + 22, y - 15, 8, 5, (px, py, i, j) => (i > 7 - Math.abs(j - 2) * 3 ? 0 : j === 2 && i < 5 ? '#f0e0a8' : j < 2 ? '#e0905c' : '#b8684a'));
     }
     const near = mk(), nf = ridge(29, 1, [2, 3, 5, 9]);
     const NH = land(near, (x) => 290 - nf(x) * 6 - Math.pow(Math.max(0, nf(x * 2 + 300)), 2) * 30, { edge: '#6e6ea4', light: '#4a4a7c', mid: '#31315c', dark: '#222246' }, { lit: 50, tex: (x, y, d) => (d > 4 && hash(x * 5 + (y >> 1) * 77) < 0.03 ? '#26264c' : 0) });
@@ -264,21 +275,21 @@
     // terraced ice canyon walls
     const mid = mk(), cf = ridge(53, 1, [1, 2, 3, 5]), cj = ridge(54, 1, [9, 17, 31]);
     const mesa = (x) => { const q = Math.max(0, cf(x) * 0.5 + 0.42) * 3.6 + cj(x) * 0.1, f = q - Math.floor(q); return 276 - 26 * (Math.floor(q) + sstep(0.4, 0.6, f)) - cj(x * 2) * 3; };
-    land(mid, mesa, { edge: '#eefaff', light: '#8cd0e8', mid: '#4688bc', dark: '#2c5f98', haze: '#2c5f98' }, { lit: 14, maxLit: 20, maxDark: 24, haze: [250, 330, 0.8],
+    land(mid, mesa, { edge: '#c8e4f0', light: '#6aa4c4', mid: '#3a6c98', dark: '#2a5080', haze: '#2a5080' }, { lit: 14, maxLit: 20, maxDark: 24, haze: [250, 330, 0.8],
       tex: (x, y, d, c) => {
-        if (d < 3) return d === 2 && hash(x * 3) < 0.5 ? '#bfe8f8' : '#eefaff';                                  // snow cap
+        if (d < 3) return d === 2 && hash(x * 3) < 0.5 ? '#a8cce0' : '#d8eef8';                                  // snow cap
         const col = x >> 1, fl = 5 + hash(col * 7) * hash(col * 13) * 46;                                        // fluted face: long icy runnels
-        if (d < fl) return hash(col * 5) < 0.3 ? '#a4dcf0' : hash(col * 5) > 0.72 ? '#356ea8' : c === K('#4688bc') ? '#5c9ccc' : 0;
+        if (d < fl) return hash(col * 5) < 0.3 ? '#86b8d4' : hash(col * 5) > 0.72 ? '#2c5a88' : c === K('#3a6c98') ? '#4c80aa' : 0;
         return 0;
       } });
     // near: jagged ice shards
     const near = mk(), r = J.rng(57);
-    land(near, (x) => 292 - cj(x + 40) * 4, { edge: '#a8e4ff', light: '#3f86c8', mid: '#235a9c', dark: '#153f78' }, { lit: 30 });
+    land(near, (x) => 292 - cj(x + 40) * 4, { edge: '#6aa4d0', light: '#2c5c8c', mid: '#1c4070', dark: '#122c58' }, { lit: 30 });
     for (let i = 0; i < 30; i++) {
       const x = Math.floor(i * 21.3 + r() * 14), h = 16 + Math.floor(r() * r() * 70), w = 4 + Math.floor(r() * 5 + h * 0.1), lean = (r() - 0.5) * h * 0.5, tx = x + lean, ty = 292 - h;
-      poly(near, [[x - w, 310], [tx, ty], [x + 1, 310]], (px, py) => (th(px, py) < 0.25 && py > ty + h * 0.4 ? '#5aa4dc' : '#3f86c8'));
-      poly(near, [[x + 1, 310], [tx, ty], [x + w, 310]], (px, py) => (py > 296 && th(px, py) < 0.5 ? '#153f78' : '#1d4c8c'));
-      line(near, x - w, 310, tx, ty, '#a8e4ff'); P(near, tx, ty, '#e8fbff'); P(near, tx, ty + 1, '#e8fbff');
+      poly(near, [[x - w, 310], [tx, ty], [x + 1, 310]], (px, py) => (th(px, py) < 0.25 && py > ty + h * 0.4 ? '#3c78aa' : '#2c5c8c'));
+      poly(near, [[x + 1, 310], [tx, ty], [x + w, 310]], (px, py) => (py > 296 && th(px, py) < 0.5 ? '#122c58' : '#183a68'));
+      line(near, x - w, 310, tx, ty, '#6aa4d0'); P(near, tx, ty, '#b8e0f4'); P(near, tx, ty + 1, '#b8e0f4');
     }
     return { sky, layers: [{ B: far, f: 0.07, yf: 0.06 }, { B: mid, f: 0.2, yf: 0.16 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'snow' };
   };
@@ -287,12 +298,13 @@
     const sky = grad(['#030510', '#050a1c', '#08122c', '#0c1c40', '#102a54']);
     stars(sky, 300, 61, 0, 320, ['#ffffff', '#b8c8ff', '#ffe8d0', '#90a0e0']);
     // the world below: a vast limb with weather, an atmosphere line and the terminator off to the right
-    const CX = 150, CY = 668, R = 470, cl = fbm(63, 160, 5, 2.2), ln = fbm(64, 80, 4);
+    const CX = 150, CY = 668, R = 470, cl0 = fbm(63, 160, 5, 2.2), ln0 = fbm(64, 80, 4);
+    const cl = grid2((x, y) => cl0(x + (R - Math.hypot(x - CX, y - CY)) * 0.4, y * 1.2), 150, BH), ln = grid2((x, y) => ln0(x * 1.3 + 50, y * 1.3), 150, BH);
     for (let y = 150; y < BH; y++) for (let x = 0; x < BW; x++) {
       const d = Math.hypot(x - CX, y - CY), e = R - d;
       if (e < 0) { if (e > -12) L(sky, x, y, '#58b0f0', Math.pow(1 + e / 12, 2) * 0.7 * clamp(1.15 - x / 520), 5); continue; }
       const lit = clamp(1.1 - Math.max(0, x - 60) / 470) * clamp(0.45 + e / 90);
-      const n = cl(x + e * 0.4, y * 1.2), g = ln(x * 1.3 + 50, y * 1.3);
+      const n = cl(x, y), g = ln(x, y);
       let c = tone(['#06102e', '#0a2050', '#10367a', '#1a55a0', '#2a78c0'], lit, x, y);
       if (g > 0.57) c = tone(['#081c38', '#10403c', '#1e6a4c', '#4a9058', '#8aa860'], lit * (0.7 + (g - 0.57) * 2), x, y);
       if (n > 0.5) { const cv = clamp((n - 0.5) * 5); if (cv > th(x, y)) c = tone(['#0c1a40', '#2a4a80', '#6a90c0', '#b0d0f0', '#f0f8ff'], lit * (0.75 + cv * 0.3), x, y); }
@@ -318,9 +330,7 @@
     const wall = mk(), wn = fbm(66, 40, 3);
     const WP = ['#161b2c', '#1e2538', '#283046', '#343e58'];
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
-      const cx = x % 160, inX = cx >= 22 && cx < 138, inY = y >= 46 && y < 178;
-      const dx = Math.max(22 - cx, cx - 137), dy = Math.max(46 - y, y - 177);                // distance outside the window box
-      const cr = (c1, c2) => Math.hypot(Math.max(0, c1), Math.max(0, c2));
+      const cx = x % 160;
       const rx = Math.max(Math.abs(cx - 79.5) - 44, 0), ry = Math.max(Math.abs(y - 111.5) - 52, 0), rd = Math.hypot(rx, ry); // rounded box, radius 14
       if (rd < 11) { const g = cx + y - 92; if (rd < 8 && y < 96 && cx < 70 && (g === 0 || g === 1 || g === 9) && cx > 28 + (g === 9 ? 8 : 0) && y > 52 + (g === 9 ? 6 : 0)) D(wall, x, y, '#8aa8d8', g === 9 ? 0.5 : 0.8); continue; }      // glass (with a faint glint)
       let c;
@@ -339,7 +349,6 @@
         }
         if (y > 8 && y < 16) c = (x >> 3) % 5 === 0 ? '#10141f' : y === 9 ? '#5a8a9a' : '#2c5460';                  // light strip
       }
-      void dx; void dy; void cr;
       wall.d[y * BW + x] = K(c);
     }
     for (let i = 0; i < 4; i++) { const x = i * 160 + 14, y = 220; rect(wall, x, y, 5, 3, i % 2 ? '#3a9a78' : '#b05a4a'); P(wall, x + 1, y + 1, i % 2 ? '#9affd0' : '#ff9a80'); }
@@ -387,9 +396,11 @@
     const sky = grad(['#07051a', '#0e0a2c', '#1a1044', '#2a1858', '#3c2268', '#583074']);
     const n1 = fbm(71, 160, 5), n2 = fbm(72, 160, 5), n3 = fbm(73, 80, 4);
     const R1 = [0, '#2c1860', '#4a2078', '#7a2e8c', '#a84a98', '#d478a4'], R2 = [0, '#162c6a', '#1c4a84', '#247a94', '#4cb0a4'];
+    const W3 = (x, y) => n3(x * 1.3, y * 1.3) - 0.5;
+    const fa = grid2((x, y) => { const w = W3(x, y); return n1(x + w * 70, y + w * 50); }, 0, 300), fb = grid2((x, y) => { const w = W3(x, y); return n2(x + w * 70 + 200, y + w * 50); }, 0, 300);
     for (let y = 0; y < 300; y++) for (let x = 0; x < BW; x++) {
-      const w = n3(x * 1.3, y * 1.3) - 0.5, yy = y + w * 50, xx = x + w * 70, env = clamp(1.15 - Math.abs(y - 150 - 40 * Math.sin(x / BW * TAU)) / 130);
-      const a = (n1(xx, yy) - 0.44) * 3.1 * env, b = (n2(xx + 200, yy) - 0.5) * 3.4 * clamp(1.2 - Math.abs(y - 190 + 50 * Math.sin(x / BW * TAU + 1)) / 110);
+      const env = clamp(1.15 - Math.abs(y - 150 - 40 * Math.sin(x / BW * TAU)) / 130);
+      const a = (fa(x, y) - 0.44) * 3.1 * env, b = (fb(x, y) - 0.5) * 3.4 * clamp(1.2 - Math.abs(y - 190 + 50 * Math.sin(x / BW * TAU + 1)) / 110);
       let c = a > 0 ? tone(R1, clamp(a), x, y) : 0; if (c) P(sky, x, y, c);
       c = b > 0 ? tone(R2, clamp(b), x, y) : 0; if (c && (b > a || th(x + 2, y + 1) < 0.5)) P(sky, x, y, c);
     }
@@ -444,7 +455,7 @@
   S.mothership = () => {
     const sky = grad(['#030808', '#061210', '#0a1e1a', '#0e2c24', '#143e30', '#1c5a40']);
     // far: the hull's inner skin, organic ribs with dim conduits between them
-    const far = mk(), wn = fbm(81, 80, 4);
+    const far = mk(), wn = grid2(fbm(81, 80, 4), 0, BH);
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
       const cx = x % 80, u = (cx - 40) / 40, bow = Math.sin(y / 320 * Math.PI * 3 + Math.floor(x / 80)) * 3;
       const d = Math.abs(cx - 40 + bow);            // distance from the rib spine
@@ -460,29 +471,50 @@
       if (i % 2) continue; const x = i * 80 + 2 + Math.round(Math.sin(y / 23 + i) * 2);
       P(far, x, y, '#0a1a16'); P(far, x + 1, y, (y + i * 9) % 46 < 5 ? '#6ae8a0' : (y + i * 9) % 46 < 9 ? '#2a8a60' : '#174a38'); P(far, x + 2, y, '#0a1a16');
     }
+    for (const [PX, PY, R] of [[200, 118, 30], [520, 150, 24]]) { // portholes onto open space: a green world turning far below
+      for (let y = -R - 7; y <= R + 7; y++) for (let x = -R - 7; x <= R + 7; x++) {
+        const d = Math.hypot(x, y); if (d > R + 7) continue;
+        let c;
+        if (d > R) {
+          const l = 0.5 - (x + y) / (d * 1.6) - (d > R + 6 ? 0.5 : 0), bolt = d > R + 2.5 && d < R + 4.5 && Math.round((Math.atan2(y, x) + Math.PI) / TAU * 16 * 4) % 4 === 0;
+          c = bolt ? '#8a82a4' : tone(['#0a0a14', '#1c1a2c', '#2c2840', '#423c5a', '#625a7c'], clamp(l), PX + x, PY + y);
+        } else {
+          const qx = x - R * 0.35, qy = y - R * 2.1, pr = R * 1.75, pd = Math.hypot(qx, qy);
+          if (pd < pr) { const nz = Math.sqrt(1 - (pd / pr) ** 2), l = clamp(-qx / pr * 0.5 - qy / pr * 0.6 + nz * 0.4); c = pd > pr - 1.5 ? '#9af0c0' : tone(['#06201a', '#0c3a2c', '#18604a', '#2e8a62', '#6ac090'], clamp(l * (0.8 + 0.3 * Math.sin(qy * 0.5 + qx * 0.12))), PX + x, PY + y); }
+          else c = hash((PX + x) * 13 + (PY + y) * 7) < 0.012 ? '#c8d8ff' : tone(['#04060e', '#060a18', '#0a1022'], clamp(0.6 - d / R * 0.5), PX + x, PY + y);
+          if (Math.abs(x + y + R * 0.7) < 1 && x < -2 && y < -2) c = mix(c, '#d8fff0', 0.5);                    // a glint on the glass
+          if (d > R - 2) c = '#050808';
+        }
+        P(far, PX + x, PY + y, c);
+      }
+      halo(far, PX, PY, R + 7, R + 26, '#2a6a58', 0.3, 1.5);
+    }
     // mid: energy cores and rows of sleeper pods
     const mid = mk();
     for (const X of [96, 416]) {
       for (let y = 0; y < BH; y++) for (let k = -30; k <= 30; k++) {
         const a = Math.abs(k), clampRing = y % 64 < 9, pul = 0.75 + 0.25 * Math.sin(y / 11 + X);
         if (clampRing && a < 17) { const j = y % 64; P(mid, X + k, y, j === 0 ? '#3a6a5c' : j === 8 ? '#081412' : k < -9 ? '#28483f' : k > 8 ? '#0e1f1c' : '#1a342e'); continue; }
-        if (a < 12) P(mid, X + k, y, tone(['#124a38', '#1a6a48', '#2c9a5c', '#4cc078', '#84e0a0'], clamp((1 - a / 12) * pul * 0.95 + (k < 0 ? 0.08 : 0)), X + k, y));
+        if (a < 12) P(mid, X + k, y, tone(['#0e3a2c', '#145a40', '#227a50', '#38a068', '#62c088'], clamp((1 - a / 12) * pul * 0.95 + (k < 0 ? 0.08 : 0)), X + k, y));
         else if (a < 14) P(mid, X + k, y, k < 0 ? '#3a7a68' : '#123a2e');
-        else L(mid, X + k, y, '#2ca868', Math.pow(1 - (a - 14) / 17, 2) * 0.45 * pul, 4);
+        else L(mid, X + k, y, '#2ca868', Math.pow(1 - (a - 14) / 17, 2) * 0.35 * pul, 4);
       }
     }
-    const pod = (x, y, s) => {
-      line(mid, x, y - 17 * s, x, y - 27 * s, '#1a342e', 2);
-      ell(mid, x, y, 10 * s, 17 * s, (px, py, u, v) => {
-        const d = u * u + v * v;
-        if (d > 0.8) return u + v < -0.3 ? '#4a8a70' : '#0c201c';
-        if (Math.hypot(u * 1.5 + 0.1, v * 1.1 - 0.15) < 0.52 || Math.hypot(u * 1.9 - 0.05, v * 1.9 + 0.55) < 0.42) return '#0a2a20';       // the sleeper
-        return tone(['#16503c', '#1e7050', '#2e9a64', '#5cc888'], clamp(0.55 - u * 0.4 - v * 0.35), px, py);
+    const MT = ['#1c1a2c', '#2c2840', '#423c5a', '#625a7c', '#8a82a4'];                 // the ship's violet-grey metal
+    const pod = (x, y, s) => { // a glass capsule of green fluid with something asleep inside, capped in metal
+      line(mid, x - 1, y - 30, x - 1, y - 22, MT[1], 3); P(mid, x - 1, y - 27, '#ff6ad8');
+      ell(mid, x, y, 10, 18, (px, py, u, v) => {
+        if (Math.abs(v) > 0.72) return tone(MT, clamp(0.6 - u * 0.5 - (Math.abs(v) > 0.9 ? 0.2 : 0) + (v < 0 ? 0.15 : 0)), px, py);     // caps
+        if (u * u + v * v > 0.8) return u < 0 ? MT[3] : MT[0];                                                                          // rim
+        const hd = Math.hypot(u * 1.25, (v + 0.32) * 1.9) < 0.34, bd = Math.abs(u) < 0.36 - (v - 0.05) * 0.22 && v > -0.12 && v < 0.62;   // the sleeper: head and hunched body
+        if (hd || bd) return hd && u < -0.05 && v < -0.36 ? '#1e5a44' : '#0c2c22';
+        if (u < -0.55 && u > -0.72 && v < 0.4) return '#b8f8d0';                                                                       // glass glint
+        return tone(['#145038', '#1e6c4c', '#2c9060', '#4cb478'], clamp(0.62 - u * 0.35 - v * 0.25), px, py);
       });
-      P(mid, x - 3 * s, y - 8 * s, '#b0f8c8'); P(mid, x - 4 * s, y - 6 * s, '#b0f8c8');
+      for (let k = 0; k < 3; k++) P(mid, x + 3 - k * 2, y - 4 - k * 4, '#8ae8b0');                                                       // a rising bubble trail
     };
     for (const [y0, s] of [[84, 1], [206, 1]]) {
-      for (let x = 0; x < BW; x++) { const c = Math.abs((x % 320) - 96) < 15; if (!c) { P(mid, x, y0 - 28, '#28483f'); P(mid, x, y0 - 27, '#1a342e'); P(mid, x, y0 - 26, x % 16 < 2 ? '#3a6a5c' : '#0e1f1c'); } }
+      for (let x = 0; x < BW; x++) { const c = Math.abs((x % 320) - 96) < 15; if (!c) { P(mid, x, y0 - 31, MT[3]); P(mid, x, y0 - 30, MT[2]); P(mid, x, y0 - 29, x % 16 < 2 ? MT[2] : MT[1]); P(mid, x, y0 - 28, MT[0]); if (x % 32 === 8) { P(mid, x, y0 - 30, '#ff6ad8'); P(mid, x + 1, y0 - 30, '#c03aa8'); } } }
       for (let i = 0; i < 8; i++) { const x = 170 + i * 38 + (i > 3 ? 130 : 0) + (y0 > 100 ? 19 : 0); if (Math.abs((wx(x) % 320) - 96) > 34) pod(wx(x), y0, s); }
     }
     // near: black ribs arching overhead with hanging cables
@@ -490,14 +522,14 @@
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
       const cx = (x % 320) - 160, d = Math.hypot(cx / 150, (y - 300) / 290);   // big elliptical arch per 320
       let c = 0;
-      if (d > 1) c = d < 1.03 ? '#1c4438' : d < 1.1 ? '#0a1c18' : ((Math.atan2(y - 300, cx) * 40) | 0) % 5 === 0 ? '#0a1a16' : '#050f0d';
-      if (Math.abs(cx) > 150) c = Math.abs(cx) === 151 || Math.abs(cx) === 150 ? '#1c4438' : Math.abs(cx) > 157 ? '#0a1c18' : '#050f0d';
+      if (d > 1) c = d < 1.025 ? '#2a7a5c' : d < 1.05 ? '#3a3456' : d < 1.1 ? '#16122a' : ((Math.atan2(y - 300, cx) * 40) | 0) % 5 === 0 ? '#16122a' : '#0a0812';
+      if (Math.abs(cx) > 150) c = Math.abs(cx) === 151 || Math.abs(cx) === 150 ? '#2a7a5c' : Math.abs(cx) < 153 ? '#3a3456' : Math.abs(cx) > 157 ? '#16122a' : '#0a0812';
       if (c) near.d[y * BW + x] = K(c);
     }
     const r = J.rng(83);
     for (let i = 0; i < 9; i++) { // cables sagging between the ribs
       const x0 = Math.floor(r() * BW), w = 50 + r() * 90, sag = 20 + r() * 50, y0 = 6 + r() * 20;
-      for (let k = 0; k <= w; k++) { const t = k / w, y = y0 + Math.sin(t * Math.PI) * sag; P(near, x0 + k, y, '#050f0d'); P(near, x0 + k, y + 1, '#050f0d'); if (k % 3 === 0) P(near, x0 + k, y - 1, '#16362e'); }
+      for (let k = 0; k <= w; k++) { const t = k / w, y = y0 + Math.sin(t * Math.PI) * sag; P(near, x0 + k, y, '#0a0812'); P(near, x0 + k, y + 1, '#0a0812'); if (k % 3 === 0) P(near, x0 + k, y - 1, '#2c2842'); }
     }
     return { sky, layers: [{ B: far, f: 0.12, yf: 0, top: true }, { B: mid, f: 0.3, yf: 0, top: true }, { B: near, f: 0.62, yf: 0, top: true }], particles: 'dust' };
   };
@@ -537,6 +569,18 @@
     // far: pale reef shelves
     const far = mk(), ff = ridge(93, 1, [1, 2, 3, 5, 8]);
     const fy = (x) => 232 - Math.max(0, ff(x)) * 46 - ff(x * 2 + 50) * 8;
+    const pinnacle = (cx, ty, w, pal, seed) => { // a reef tower rising out of the blue, coral heads crowding its crown
+      const jg = ridge(seed, 1, [7, 13, 23]);
+      for (let y = ty; y < BH; y++) {
+        const t = (y - ty) / (BH - ty), hw = w * (0.55 + 0.45 * Math.sqrt(t)) * (y - ty < 6 ? 0.7 + (y - ty) * 0.05 : 1) + jg(y * 4) * 3 - Math.max(0, 0.3 - t) * 6 * Math.sin(y * 0.4);
+        for (let k = Math.round(-hw); k <= Math.round(hw); k++) { const u = k / hw; let c = u < -0.5 ? pal.light : u > 0.45 ? pal.dark : pal.mid; if ((y + Math.round(jg(k * 9) * 4)) % 15 === 0 && Math.abs(u) < 0.9) c = pal.dark; if (((y - ty) / 120) * pal.hz[1] > th(cx + k, y)) c = pal.hz[0]; P(far, cx + k, y, c); }
+      }
+      for (let i = 0; i < 6; i++) { const bx = cx - w * 0.6 + hash(seed + i) * w * 1.2, br = 3 + hash(seed * 3 + i) * 5; ell(far, bx, ty + 1, br, br * 0.7, (px, py, u, v) => (v > 0.2 ? 0 : v < -0.3 && u < 0.3 ? pal.cl : pal.cm)); }
+    };
+    const PF = { light: '#3aa2c8', mid: '#3196c0', dark: '#2b8ab8', cl: '#62b4c8', cm: '#4aa4c4', hz: ['#2a86b6', 0.8] }, PN = { light: '#3c9ac6', mid: '#2e86b6', dark: '#2676aa', cl: '#8ab0c4', cm: '#6a9cbc', hz: ['#2580b2', 0.9] };
+    for (const [x, t, w] of [[60, 170, 14], [250, 186, 10], [380, 150, 18], [560, 176, 12]]) pinnacle(x, t, w, PF, x + 1);
+    for (const [x, t, w] of [[140, 156, 20], [470, 140, 24]]) pinnacle(x, t, w, PN, x + 7);
+    for (let a = 0; a <= 1; a += 0.003) { const s = Math.sin(a * Math.PI), x = 146 + a * 104, y = 206 - Math.pow(s, 0.7) * 50, th0 = 7 + (1 - s) * 14; for (let k = 0; k < th0; k++) P(far, x, y + k, k < 2 ? PN.light : k > th0 - 3 ? PN.dark : PN.mid); } // a natural arch between two towers
     land(far, fy, { edge: '#5cc4d4', light: '#48b0cc', mid: '#3a9cc4', dark: '#2e88b8', haze: '#2a80b4' }, { haze: [236, 300, 0.8], lit: 30 });
     for (let i = 0; i < 40; i++) { const x = Math.floor(hash(i * 3 + 5) * BW), y = Math.round(fy(x)), h = 4 + hash(i) * 12; for (let k = 0; k < h; k++) { P(far, x + Math.round(Math.sin(k / 3 + i) * 1.2), y - k, '#3a9cc4'); if (k % 3 === 0) P(far, x + 1, y - k, '#48b0cc'); } }
     // shoals of fish, swimming left
@@ -613,7 +657,7 @@
     });
     ln(50, -20, 76, -32, pal.mid, Math.max(1, Math.round(1.5 * s))); ln(76, -32, 28, -16 - mastH[2] * 0.7, pal.rope);
     const hull = [[-52, -16], [-54, -30], [-34, -29], [-32, -15], [22, -14], [38, -19], [56, -22], [42, 2], [34, 8], [-40, 8], [-50, 0]];
-    pl(hull, (x, y) => ((y - WL | 0) % 4 === 0 ? pal.dark : (x + (y >> 2) * 5) % 13 === 0 ? pal.dark : pal.mid));
+    pl(hull, (x, y) => ((y - WL | 0) % 4 === 0 ? pal.dark : y > WL + o.sink * 0 - 2 * s && th(x, y) < 0.5 ? pal.dark : pal.mid));
     for (let i = 0; i < 6; i++) { const a = hull[i], b = hull[i + 1]; ln(a[0], a[1], b[0], b[1], pal.light); }
     ln(-50, -8, 46, -9, pal.light);
     for (let k = 0; k < 3; k++) { const p = T(-48 + k * 5, -23); put(p[0], p[1], pal.win); put(p[0] + 1, p[1], pal.win); put(p[0], p[1] + 1, pal.win); }
@@ -623,32 +667,45 @@
 
   S.wreck = () => {
     const HZ = 232;
-    const sky = grad([[0, '#050814'], [0.2, '#081024'], [0.4, '#0e1e36'], [0.58, '#18344a'], [0.725, '#2c5460'], [0.726, '#1c4450'], [0.86, '#12303e'], [1, '#0a1c2a']]);
+    const sky = grad([[0, '#050814'], [0.2, '#081024'], [0.4, '#0e1e36'], [0.58, '#18344a'], [0.725, '#2a5260'], [0.726, '#1a4250'], [0.86, '#12303e'], [1, '#0a1c2a']]);
     stars(sky, 150, 101, 0, 190, ['#ffffff', '#b8d8e0', '#90b0c8']);
-    const MX = 236, MY = 146, cl = fbm(102, 160, 4, 4);
-    halo(sky, MX, MY, 20, 74, '#5a9a98', 0.5, 1.8); halo(sky, MX, MY, 20, 34, '#b8e0c8', 0.45, 1.4);
+    const MX = 236, MY = 132, cl = grid2(fbm(102, 160, 4, 5), 60, 230);
+    halo(sky, MX, MY, 21, 90, '#3e7a80', 0.42, 2); halo(sky, MX, MY, 21, 40, '#9ac8b8', 0.42, 1.5);
     planet(sky, MX, MY, 21, ['#8ab0a4', '#b0d0bc', '#d4ecd0', '#eefae4', '#f8fff0'], { lx: -0.3, ly: -0.3, surf: (x, y, u, v) => (Math.hypot(u - 0.25, v + 0.3) < 0.24 || Math.hypot(u + 0.35, v - 0.25) < 0.17 || Math.hypot(u - 0.2, v - 0.45) < 0.13 ? '#b0d0bc' : 0) });
-    for (let y = 60; y < HZ; y++) for (let x = 0; x < BW; x++) { const c = cl(x, y) - 0.5 - Math.abs(y - 150) / 500; if (c > 0) { const lit = clamp(1 - Math.hypot(x - MX, (y - MY) * 1.5) / 130); L(sky, x, y, lit > 0.45 ? '#6a9c98' : '#0c1a2c', Math.min(1, c * 7) * 0.85, 4); } } // wisps crossing the moon
-    for (let y = HZ; y < BH; y++) for (let x = 0; x < BW; x++) { // the sea, with the moon's road on it
-      const dy = y - HZ, w = 5 + dy * 0.55, g = Math.abs(x - MX) / w, hsh = hash((x >> (dy < 20 ? 1 : 2)) * 7 + y * 131);
-      if (g < 1 && hsh < (1 - g) * 0.75) P(sky, x, y, g < 0.4 && hsh < 0.2 ? '#e8faea' : '#8cc4b4');
-      else if (hsh < 0.045) P(sky, x, y, '#2c5c64'); else if (hsh > 0.96) P(sky, x, y, '#0a1c2a');
+    for (let y = 60; y < 226; y++) for (let x = 0; x < BW; x++) { // long thin cloud, silvered where it crosses the moonlight
+      const c = cl(x, y) - 0.56 - Math.abs(y - 150) / 600; if (c <= 0) continue;
+      const lit = clamp(1 - Math.hypot(x - MX, (y - MY) * 1.4) / 150), under = cl(x, y + 3) - 0.56 - Math.abs(y + 3 - 150) / 600 <= 0;
+      L(sky, x, y, under ? mix('#22424e', '#c8e8d8', lit) : mix('#0a1628', '#3a6a70', lit), Math.min(1, c * 10) * 0.85, 4);
     }
-    // far: phantom galleons on the horizon, half there
-    const far = mk(), GP = { light: '#5c9494', mid: '#3c6c74', dark: '#2c5462', sail: '#6aa4a0', sailD: '#4a8086', rope: '#3c6c74', win: '#b8f0c0', hole: '#18344a' };
-    galleon(far, 120, HZ + 3, GP, { s: 0.62, ghost: 0.78, seed: 5, sails: 0.95, cut: 1, lit: true });
-    galleon(far, 420, HZ + 2, GP, { s: 0.44, ghost: 0.6, seed: 9, flip: true, sails: 0.9, cut: 1, lit: true });
-    galleon(far, 560, HZ + 2, GP, { s: 0.3, ghost: 0.5, seed: 12, sails: 1, cut: 1 });
-    for (const [gx, w] of [[120, 44], [420, 30], [560, 20]]) for (let k = -w; k <= w; k++) { D(far, gx + k, HZ + 2, '#8cc4b4', 0.5 * (1 - Math.abs(k) / w)); D(far, gx + k, HZ + 4, '#5c9494', 0.35); } // their wan glow on the water
-    // mid: the graveyard of ships
-    const mid = mk(), WP = { light: '#4a747c', mid: '#1e3440', dark: '#142430', sail: '#3a5c66', sailD: '#284650', rope: '#2a4854', win: '#8ae0b0', hole: '#0a1620' };
+    for (let y = HZ; y < BH; y++) for (let x = 0; x < BW; x++) { // the sea, with the moon's road on it
+      const dy = y - HZ, w = 6 + dy * 0.5, g = Math.abs(x - MX) / w, hsh = hash((x >> (dy < 20 ? 1 : 2)) * 7 + y * 131);
+      if (g < 1 && hsh < (1 - g) * 0.7) P(sky, x, y, g < 0.35 && hsh < 0.25 ? '#e8faea' : '#7cb8a8');
+      else if (hsh < 0.05) P(sky, x, y, dy < 12 ? '#2a5660' : '#204a56'); else if (hsh > 0.96) P(sky, x, y, '#081622');
+    }
+    // far: phantom galleons on the horizon, pale as the haze, their lanterns still burning
+    const far = mk(), GP = { light: '#6a9c9a', mid: '#467a80', dark: '#386a72', sail: '#5e9294', sailD: '#4a8086', rope: '#467a80', win: '#c8ffd0', hole: '#18344a' };
+    const GP2 = {}; for (const k in GP) GP2[k] = k === 'win' ? GP[k] : mix(GP[k], '#2a5260', 0.35);
+    galleon(far, 112, HZ + 3, GP, { s: 0.6, seed: 5, sails: 0.95, cut: 1, lit: true });
+    galleon(far, 420, HZ + 2, GP2, { s: 0.42, seed: 9, flip: true, sails: 0.9, cut: 1, lit: true });
+    galleon(far, 566, HZ + 2, GP2, { s: 0.28, seed: 12, sails: 1, cut: 1 });
+    for (const [gx, w] of [[112, 40], [420, 28], [566, 18]]) for (let k = -w; k <= w; k++) for (let j = 2; j < 8; j++) if (hash((gx + k) * 3 + j * 17) < 0.5 * (1 - Math.abs(k) / w) * (1 - j / 8)) P(far, gx + k, HZ + j, j < 4 ? '#8cc4b4' : '#5c9494'); // their wan glow on the water
+    fog(far, HZ - 18, HZ + 2, '#2a5260', 0, 0.5, true);
+    // mid: the graveyard of ships, run aground on black rocks
+    const mid = mk(), WP = { light: '#6a9a9a', mid: '#2a4854', dark: '#1a303c', sail: '#3e646a', sailD: '#2c4e58', rope: '#34566a', win: '#8ae0b0', hole: '#0a1620' };
     const WL = 262, rk = ridge(104, 1, [2, 3, 5, 9, 17]);
     galleon(mid, 150, WL - 2, WP, { s: 1.15, tilt: -0.2, seed: 21, masts: [1, 0.55, 1], sails: 0.55, sink: 8, hole: true });
     galleon(mid, 470, WL, WP, { s: 0.95, tilt: 0.3, flip: true, seed: 33, masts: [0.4, 1, 0.3], sails: 0.5, sink: 12, hole: true });
-    land(mid, (x) => WL + 6 - Math.pow(Math.max(0, rk(x) - 0.15), 1.4) * 60, { edge: '#4a747c', light: '#2c4a56', mid: '#1a2e3a', dark: '#12222e', haze: '#1c4450' }, { lit: 30, haze: [WL + 4, WL + 40, 0.9], tex: (x, y) => (y >= WL + 2 && y <= WL + 3 && hash(x * 3 + y) < 0.5 ? '#6a9c98' : 0) });
-    // drifting sea fog
-    const mist = mk(), fn = fbm(105, 160, 4, 5);
-    for (let y = 170; y < 300; y++) for (let x = 0; x < BW; x++) { const v = fn(x, y) - 0.52 + 0.14 * (1 - Math.abs(y - 240) / 70); if (v > 0) D(mist, x, y, v > 0.1 ? '#5a8a8c' : '#44747a', Math.min(0.62, v * 6)); }
+    land(mid, (x) => WL + 6 - Math.pow(Math.max(0, rk(x) - 0.15), 1.4) * 60, { edge: '#4a747c', light: '#2c4a56', mid: '#1a2e3a', dark: '#12222e', haze: '#163a48' }, { lit: 30, haze: [WL + 4, WL + 40, 0.9], tex: (x, y) => (y >= WL + 2 && y <= WL + 3 && hash(x * 3 + y) < 0.5 ? '#6a9c98' : 0) });
+    // fog banks rolling over the water: solid wisps with lit crowns, not a veil over everything
+    const mist = mk(), fn = fbm(105, 160, 4, 5), fg = grid2((x, y) => fn(x, y), 196, 300);
+    for (let y = 198; y < 298; y++) {
+      const E = (yy) => Math.max(Math.exp(-Math.pow((yy - 226) / 6, 2)) * 0.8, Math.exp(-Math.pow((yy - 274) / 9, 2))) * 0.17, env = E(y);
+      for (let x = 0; x < BW; x++) {
+        const v = fg(x, y) - 0.68 + env; if (v <= 0) continue;
+        const crown = fg(x, y - 2) - 0.68 + E(y - 2) <= 0;
+        if (v > 0.01 || th(x, y) < 0.5) P(mist, x, y, crown ? '#6a9a98' : v > 0.05 ? '#2e5660' : '#3c6870');
+      }
+    }
     // near: reef rocks, a drowned mast and hull ribs
     const near = mk(), NP = { light: '#2e4e5a', mid: '#0c1822', dark: '#060e16' }, nk = ridge(106, 1, [2, 3, 5, 8, 13, 21]);
     for (let i = 0; i < 7; i++) { const x = 380 + i * 13, h = 34 + Math.sin(i / 6 * Math.PI) * 26; limb(near, x, 300, -Math.PI / 2 - 0.25, h, 2.2, 0.012, NP, { tip: 1 }); } // ribs of a hull
@@ -657,31 +714,34 @@
     line(near, 152, 214, 198, 222, '#0c1822', 2); line(near, 152, 213, 198, 221, '#2e4e5a');
     poly(near, [[156, 223], [192, 229], [188, 252], [178, 245], [172, 260], [162, 246], [158, 252]], (px, py) => ((px + py) % 9 === 0 ? '#12222e' : th(px, py) < 0.25 ? '#1c3440' : '#142632'));
     land(near, (x) => 296 - Math.pow(Math.max(0, nk(x)), 1.3) * 44, { edge: '#3c6470', light: '#1c3440', mid: '#0c1822', dark: '#060e16' }, { lit: 26, tex: (x, y) => (y >= 294 && y <= 295 && hash(x * 5 + y) < 0.45 ? '#4a747c' : y > 295 ? '#0a1a26' : 0) });
-    return { sky, layers: [{ B: far, f: 0.04, yf: 0.03, drift: 0.6 }, { B: mid, f: 0.18, yf: 0.14 }, { B: mist, f: 0.26, yf: 0.16, drift: 5 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'dust' };
+    return { sky, layers: [{ B: far, f: 0.04, yf: 0.03, drift: 0.6 }, { B: mid, f: 0.18, yf: 0.14 }, { B: mist, f: 0.26, yf: 0.16, drift: 5 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'mist' };
   };
 
   S.storm = () => {
     const HZ = 236, n = fbm(111, 160, 5, 1.8), n2 = fbm(112, 80, 4, 1.4);
     const sky = grad([[0, '#0a0e18'], [0.4, '#141c2a'], [0.737, '#2a3a4c'], [0.738, '#16283a'], [1, '#0c1826']]);
-    const RC = ['#080b14', '#0f1420', '#182030', '#232e42', '#31405a', '#46587a'], RL = ['#232e42', '#3a4a6c', '#5a6c98', '#8a98c4', '#c0c8ec', '#eef0ff'];
-    const LX = 190, LY = 150;
+    const RA = ['#080b14', '#0f1420', '#182030', '#232e42', '#31405a', '#46587a', '#62749c', '#8a98c4', '#bcc6ea', '#eef0ff'];
+    const LX = 190, LY = 156;
+    const vf = grid2((x, y) => { const w = n2(x, y) - 0.5; return n(x + w * 60, y + w * 40); }, 0, HZ);
     for (let y = 0; y < HZ; y++) for (let x = 0; x < BW; x++) {
-      const w = n2(x, y) - 0.5, v = n(x + w * 60, y + w * 40), k = clamp((v - 0.3) * 2.3 + (y / HZ - 0.5) * 0.25);
-      const lit = clamp(1 - Math.hypot(x - LX, (y - LY) * 1.4) / 120);                      // the cloud lit from inside by lightning
-      let c = tone(RC, k, x, y);
-      if (lit > 0) { const b = lit * lit * (0.35 + v * 1.2); if (b > 0.12) c = tone(RL, clamp(b * 1.15), x, y); }
+      const v = vf(x, y), k = clamp((v - 0.3) * 2.3 + (y / HZ - 0.5) * 0.25);
+      const lit = clamp(1 - Math.hypot(x - LX, (y - LY) * 1.25) / 150), b = lit * lit * Math.max(0, v - 0.28) * 2.6; // lit from inside by lightning: the billows glow, the gaps stay dark
+      let c = tone(RA, clamp(k * 0.55 + b), x, y);
       if (y > HZ - 26) c = mix(c, '#3c5062', (y - (HZ - 26)) / 26 * 0.6);                       // rain veil over the horizon
       sky.d[y * BW + x] = K(c);
     }
     for (let y = HZ; y < BH; y++) for (let x = 0; x < BW; x++) { const h = hash((x >> 2) * 7 + y * 131); if (h < 0.06) P(sky, x, y, '#3a5266'); else if (h > 0.95) P(sky, x, y, '#0a1420'); if (Math.abs(x - LX) < 40 + (y - HZ) && h < 0.13) P(sky, x, y, '#6a80a4'); }
     // scud racing under the cloud base
-    const scud = mk(), sn = fbm(113, 160, 4, 2.6);
-    for (let y = 70; y < 200; y++) for (let x = 0; x < BW; x++) { const v = sn(x, y) - 0.5 - Math.abs(y - 130) / 240; if (v > 0) { const c = v > 0.09 ? '#0a0e18' : sn(x, y - 3) - 0.5 - Math.abs(y - 133) / 240 < 0.01 ? '#2c3a52' : '#121826'; D(scud, x, y, c, Math.min(1, v * 14)); } }
+    const scud = mk(), sn = grid2(fbm(113, 160, 4, 2.6), 66, 202);
+    for (let y = 70; y < 200; y++) for (let x = 0; x < BW; x++) { const v = sn(x, y) - 0.56 - Math.abs(y - 112) / 160; if (v > 0) { const c = v > 0.07 ? '#0c111c' : sn(x, y - 3) - 0.56 - Math.abs(y - 115) / 160 < 0.01 ? '#2c3a52' : '#141a28'; if (v > 0.01 || th(x, y) < 0.5) P(scud, x, y, c); } }
     // far swell and the lighthouse on its rock
     const far = mk(), w1 = swell([[5, 9, 0.3], [13, 4, 1.1]]), rk = ridge(114, 1, [3, 5, 9, 17]);
     {
       const X = 452, BASE = 236, TOP = BASE - 82;
-      for (const s of [-1, 1]) for (let y = -30; y <= 30; y++) for (let d = 6; d < 230; d++) { const sp = d * 0.13 + 1, off = Math.abs(y - s * d * 0.03); if (off < sp) D(far, X + s * d, TOP + 5 + y + d * 0.05, off < sp * 0.4 ? '#b8b490' : '#7c8080', 0.42 * (1 - d / 230) * (1 - off / sp)); }
+      for (const s of [-1, 1]) for (let d = 5; d < 200; d++) { // the beam: a dithered wedge of light, strongest near the lamp
+        const sp = 1.5 + d * 0.16, cy = TOP + 6 - d * 0.04;
+        for (let y = Math.floor(cy - sp); y <= cy + sp; y++) { const off = Math.abs(y - cy) / sp, a = (1 - d / 200) * (1 - off * off) * (s < 0 ? 1 : 0.7); if (a * 1.25 > th(X + s * d, y)) P(far, X + s * d, y, off < 0.35 && a > 0.4 ? '#e8e0b0' : a > 0.3 ? '#a8a488' : '#6a7280'); }
+      }
       for (let y = 0; y < 70; y++) { const w = 5 + y * 0.07; for (let k = Math.round(-w); k <= Math.round(w); k++) { const band = Math.floor(y / 14) % 2 === 0, u = k / w; P(far, X + k, TOP + 12 + y, band ? (u < -0.3 ? '#b8b4b8' : u > 0.4 ? '#5a5c6c' : '#8a8a94') : (u < -0.3 ? '#8a4a4c' : u > 0.4 ? '#421f2c' : '#642f38')); } }
       rect(far, X - 7, TOP + 10, 15, 2, '#2a3040'); rect(far, X - 4, TOP + 2, 9, 8, (px, py, i) => (i === 0 || i === 8 || i === 4 ? '#2a3040' : '#fff4c0')); poly(far, [[X - 6, TOP + 2], [X, TOP - 5], [X + 6, TOP + 2]], '#2a3040'); P(far, X, TOP - 6, '#2a3040'); P(far, X, TOP - 7, '#2a3040');
       for (let k = -60; k <= 60; k++) { const h = (1 - Math.pow(Math.abs(k) / 60, 1.6)) * 20 + rk(k * 7 + 300) * 5; for (let y = 0; y < h + 6; y++) P(far, X + k, BASE + 4 - y, y > h - 2 ? '#3c4a5c' : k < -10 + rk(y * 30) * 14 ? '#283444' : '#161f2c'); }
@@ -698,8 +758,8 @@
       for (let x = 0; x < BW; x++) { const tp = top(x), crest = (base - tp) / mx; if (crest > 0.6) for (let k = 1; k < 9; k++) D(B, x + k * 0.8, tp - k, '#c8d8dc', (crest - 0.55) * 1.6 * (1 - k / 9) * (hash(x * 13 + k) < 0.5 ? 1 : 0)); } // spindrift blown off the top
       return B;
     };
-    const midW = wave(1, 268, [[4, 18, 0.9], [9, 8, 2.2], [17, 3, 0.4]], { edge: '#9cb4bc', light: '#2a4258', mid: '#1a2e44', dark: '#111f32', streak: '#2a4258' });
-    const nearW = wave(2, 296, [[3, 24, 2.0], [7, 11, 0.6], [13, 4, 1.7]], { edge: '#8aa4b0', light: '#1e3348', mid: '#101e30', dark: '#0a1422', streak: '#1e3348' });
+    const midW = wave(1, 268, [[4, 18, 0.9], [9, 8, 2.2], [17, 3, 0.4]], { edge: '#3a5468', light: '#2a4258', mid: '#1a2e44', dark: '#111f32', streak: '#2a4258' });
+    const nearW = wave(2, 296, [[3, 24, 2.0], [7, 11, 0.6], [13, 4, 1.7]], { edge: '#2c4458', light: '#1e3348', mid: '#101e30', dark: '#0a1422', streak: '#1e3348' });
     // rain, driven hard from the right
     const rain = mk(), r = J.rng(115);
     for (let i = 0; i < 620; i++) { const x = Math.floor(r() * BW), y = Math.floor(r() * BH), len = 5 + Math.floor(r() * 9), c = r() < 0.25 ? '#8a9cb8' : '#56688a'; for (let k = 0; k < len; k++) P(rain, x - Math.round(k * 0.45), (y + k) % BH, c); }
@@ -724,14 +784,15 @@
   S.ruins = () => {
     const sky = grad(['#262666', '#40408a', '#6c56a0', '#a66ca4', '#de8ca0', '#fcb49c', '#ffd8a4', '#fff0c4']);
     stars(sky, 60, 121, 0, 110, ['#ffffff', '#d0c8ff']);
-    const SX = 122, SY = 252, cs = fbm(122, 160, 4, 6);
+    const SX = 122, SY = 230, cs = grid2(fbm(122, 160, 4, 6), 70, 266);
     halo(sky, SX, SY, 18, 110, '#fff0c0', 0.75, 1.5); halo(sky, SX, SY, 18, 40, '#ffffe8', 0.8, 1.2);
-    ell(sky, SX, SY, 19, 19, (x, y, u, v) => (u * u + v * v > 0.8 ? '#fff4c8' : '#fffff0'));
     for (let y = 70; y < 262; y++) for (let x = 0; x < BW; x++) { // high streaks of cloud catching the first light on their bellies
       const v = cs(x, y) - 0.56 + 0.06 * Math.sin(y / 30); if (v <= 0) continue;
       const under = cs(x, y + 3) - 0.56 + 0.06 * Math.sin((y + 3) / 30) <= 0, warm = clamp(1.2 - Math.hypot(x - SX, y - SY) / 300);
       L(sky, x, y, under ? mix('#ffc0a8', '#fff4d0', warm) : mix('#8c64a8', '#e89aa8', warm * (y / 262)), Math.min(1, v * 12) * 0.9, 4);
     }
+    ell(sky, SX, SY, 17, 17, (x, y, u, v) => (u * u + v * v > 0.78 ? '#fff4c8' : '#fffff0'));            // the sun, just clearing the cloud sea
+    for (const [dy, w] of [[-4, 30], [3, 40]]) for (let k = -w; k <= w; k++) L(sky, SX + k, SY + dy, '#c890b0', 0.8 * (1 - Math.abs(k) / w), 3); // thin cloud across its face
     // far: the cloud sea rolling to the horizon
     const seaB = mk(), p1 = puffs(123, 12), p0 = puffs(129, 8);
     land(seaB, (x) => 246 - p0(x + 200) * 0.6, { edge: '#ffe8c8', light: '#f8c8b8', mid: '#e4a4b4', dark: '#c688ac', haze: '#f0b4b0' }, { lit: 20, maxLit: 5, maxDark: 6, haze: [250, 290, 0.6] });
@@ -742,25 +803,36 @@
     for (let i = 0; i < 14; i++) { const x = hash(i * 7 + 1) * BW, y = 150 + hash(i * 3) * 80, w = 2 + hash(i) * 4; ell(far, x, y, w, w * 0.8, (px, py, u, v) => (v < -0.2 ? '#a88cbc' : u > 0.3 ? '#5c4c88' : '#74609c')); } // drifting rubble
     // mid: the broken colossus, shoulder-deep in cloud, and its fallen hand
     const mid = mk(), CP = ['#4c4480', '#625492', '#7c68a4', '#a084b4', '#d4a8b8', '#ffd8b8'], mossy = fbm(124, 20, 2), crack = ridge(125, 1, [7, 13, 29, 53]);
-    const stone = (x, y, l) => { let c = tone(CP, clamp(l), x, y); if (mossy(x, y) > 0.72 && l < 0.7) c = l > 0.4 ? '#5c8478' : '#44686c'; return c; };
+    const stone = (x, y, l) => { let c = tone(CP, clamp(l), x, y); if (mossy(x, y) > 0.76 && l < 0.6 && th(x, y) < 0.75) c = l > 0.3 ? '#62807c' : '#4a6470'; return c; };
     {
-      const X = 440, TOPY = 132;
-      const cut = (x, y) => x - X > 14 - (y - TOPY) * 0.5 + crack(y * 9) * 7 && y < TOPY + 62;         // the sheared-off side of the head
-      for (let y = TOPY + 66; y < BH; y++) for (let k = -92; k <= 92; k++) { // shoulders and chest
-        const dy = y - (TOPY + 66), lim = Math.min(88, 30 + Math.sqrt(dy) * 11) + crack(y * 5 + 99) * 2; if (Math.abs(k) > lim) continue; if (k > 44 && dy < 22 + crack(k * 9) * 6) continue;
-        const l = 0.45 - k / 150 - (lim - Math.abs(k) < 3 && k > 0 ? 0.3 : 0) + (k < 0 && lim + k < 3 ? 0.5 : 0) + (dy < 2 ? 0.4 : 0) - (Math.abs(k) < 13 && dy < 12 ? 0.25 : 0) - ((dy + Math.abs(k) / 3 | 0) % 26 === 0 ? 0.3 : 0); P(mid, X + k, y, stone(X + k, y, l));
-      }
-      rect(mid, X - 13, TOPY + 54, 27, 14, (px, py, i, j) => stone(px, py, 0.3 - i / 40 + (i < 2 ? 0.5 : 0) - (j < 5 ? 0.15 : 0))); // neck
-      for (let y = -14; y < 60; y++) for (let k = -22; k <= 22; k++) { // head with a tall helm
-        const w = y < 0 ? 15 + y * 0.6 : y < 34 ? 21 - Math.pow(Math.abs(y - 14) / 20, 2) * 3 : 21 - (y - 34) * 0.55; if (Math.abs(k) > w) continue; const px = X + k, py = TOPY + y; if (cut(px, py)) continue;
-        let l = 0.5 - k / 44 + (w + k < 2.5 ? 0.5 : 0) - (w - k < 3 ? 0.25 : 0);
-        if (y < 14) l += (y === 13 ? -0.4 : 0.08) - (k % 7 === 0 ? 0.15 : 0);                                        // helm dome and its ribs
-        else { if (y < 18) l -= 0.3; if (y > 17 && y < 23 && Math.abs(Math.abs(k) - 9) < 5) l = y < 21 ? -0.2 : 0.15; if (Math.abs(k) < 2 && y > 18 && y < 36) l += k < 0 ? 0.3 : -0.25; if (y > 35 && y < 38 && Math.abs(k) < 5) l -= 0.3; if (y > 42 && y < 45 && Math.abs(k) < 8) l -= 0.35; if (y === 45 && Math.abs(k) < 6) l += 0.2; }
-        if (cut(px + 2, py)) l = -0.2;
-        P(mid, px, py, stone(px, py, l));
-      }
-      for (let y = -30; y < -12; y++) for (let k = -3; k <= 3; k++) if (Math.abs(k) <= (y + 31) / 4) P(mid, X + k, TOPY + y, stone(X + k, TOPY + y, 0.6 - k / 5)); // crest spike
-      for (const [dx, dy, s] of [[34, 6, 5], [44, 24, 3], [30, 40, 4], [52, -8, 2], [40, -22, 3]]) ell(mid, X + dx, TOPY + dy, s, s * 0.8, (px, py, u, v) => stone(px, py, 0.5 - u * 0.4 - v * 0.3)); // the pieces, still hanging in the air
+      const X = 440; // a colossal armoured guardian, broken at the shoulder, its spear snapped
+      const cap = (x0, y0, x1, y1, r0, r1, o = {}) => { // tapered capsule with cylindrical shading, lit from the upper left (the dawn)
+        const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1, R = Math.max(r0, r1);
+        for (let y = Math.floor(Math.min(y0, y1) - R); y <= Math.max(y0, y1) + R; y++) for (let x = Math.floor(Math.min(x0, x1) - R); x <= Math.max(x0, x1) + R; x++) {
+          const t = clamp(((x - x0) * dx + (y - y0) * dy) / L2), ex = x - (x0 + dx * t), ey = y - (y0 + dy * t), r = r0 + (r1 - r0) * t, d = Math.hypot(ex, ey);
+          if (d > r || (o.cut && o.cut(x, y))) continue;
+          const nx = ex / r, ny = ey / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+          let l = -nx * 0.62 - ny * 0.42 + nz * 0.45 + 0.12 + (o.dl || 0);
+          if (d > r - 1.2) l = nx < 0.2 && ny < 0.4 ? l + 0.25 : l - 0.3;
+          if (o.tex) l = o.tex(x, y, l, t, nx);
+          P(mid, x, y, stone(x, y, l));
+        }
+      };
+      const sx = (k) => (x, y) => x - X > k + crack(y * 7) * 5;
+      cap(X, 300, X, 246, 30, 30, { tex: (x, y, l) => l - ((y - 262) % 12 === 0 ? 0.3 : 0) });                                  // tassets
+      cap(X, 246, X, 202, 30, 38, { cut: (x, y) => x - X > 30 - (202 - y) * 0 && y < 214 + crack(x * 5) * 6, tex: (x, y, l) => l - (y === 230 || y === 231 ? 0.35 : 0) - (Math.abs(x - X) < 1.5 && y > 206 ? 0.25 : 0) + (Math.abs(x - X) < 1.5 && x < X ? 0.15 : 0) });
+      cap(X, 186, X, 176, 9, 9, { dl: -0.15 });                                                                                         // neck
+      cap(X - 34, 198, X - 34, 198, 15, 15, { tex: (x, y, l) => l - (Math.abs(Math.hypot(x - X + 34, y - 198) - 10) < 0.7 ? 0.3 : 0) }); // pauldron
+      cap(X - 42, 200, X - 60, 166, 9, 8);                                                                                              // the raised arm
+      cap(X - 60, 166, X - 56, 128, 8, 7, { tex: (x, y, l, t) => l - (t > 0.55 && t < 0.62 ? 0.3 : 0) });
+      for (let y = 56; y < 250; y++) { if (y < 64 && hash(y * 3) < (64 - y) / 8) continue; for (let k = -1; k <= 1; k++) P(mid, X - 56 + k, y, stone(X - 56 + k, y, k < 0 ? 0.62 : k > 0 ? 0.18 : 0.38)); } // the spear, snapped off
+      cap(X - 56, 124, X - 56, 124, 8.5, 8.5, { tex: (x, y, l) => l - ((x - X + 56 + 40) % 4 === 0 && y > 120 ? 0.2 : 0) });        // fist around it
+      cap(X + 34, 200, X + 34, 200, 13, 13, { cut: sx(36) });                                                                       // the other shoulder, sheared away
+      cap(X, 168, X, 142, 14, 13, { tex: (x, y, l) => { const ax = Math.abs(x - X); if (y > 152 && y < 156 && ax < 10) return -0.2; if (y >= 156 && y < 168 && ax < 2.5) return -0.15; if (y === 151 && ax < 11) return l + 0.25; return l; } }); // helm, T-shaped visor
+      for (let y = 118; y < 144; y++) for (let k = -2; k <= 2; k++) if (Math.abs(k) <= 2 - (y < 122 ? (122 - y) / 2 : 0)) P(mid, X + k, y, stone(X + k, y, 0.7 - k * 0.18 - (y - 118) / 80)); // crest
+      for (let i = 0; i < 46; i++) { const t = i / 46, x = X + 30 - t * 34 + crack(i * 11) * 4, y = 192 + t * 70; P(mid, x, y, stone(x, y, -0.2)); P(mid, x + 1, y, stone(x + 1, y, 0.1)); } // a long crack
+      for (const [hx, len] of [[X - 46, 22], [X - 24, 34], [X + 12, 18], [X + 26, 40]]) for (let k = 0; k < len; k++) { const y = 186 + Math.round(hash(hx) * 10) + k; P(mid, hx + Math.round(Math.sin(k / 5 + hx) * 1.2), y, k % 5 === 0 ? '#7aa890' : '#4e7c70'); } // hanging vines
+      for (const [dx, dy, s] of [[54, 188, 5], [64, 206, 3], [50, 222, 4], [70, 176, 2], [60, 160, 3]]) ell(mid, X + dx, dy, s, s * 0.8, (px, py, u, v) => stone(px, py, 0.5 - u * 0.4 - v * 0.3)); // the pieces, still hanging in the air
     }
     {
       const X = 150, Y = 236; // open hand
@@ -781,6 +853,13 @@
     const sky = grad(['#0c2244', '#0a1a3a', '#07122c', '#050c20', '#040816', '#02040c']);
     const sh = ridge(131, 1, [2, 3, 5]);
     for (let y = 0; y < 240; y++) for (let x = 0; x < BW; x++) { const a = sstep(0.3, 0.9, sh(x - y * 0.3)) * (1 - y / 240) * 0.35; if (a > 0) L(sky, x, y, '#2c6a94', a, 4); } // the last of the daylight
+    { // something vast passing far overhead, only a shadow against the gloom, and an eye
+      const sh = (x, y) => { L(sky, x, y, '#040a1a', 0.5, 3); return 0; };
+      ell(sky, 470, 92, 104, 14, sh); ell(sky, 372, 95, 30, 11, sh); ell(sky, 470, 104, 60, 8, sh);
+      poly(sky, [[566, 90], [612, 70], [604, 92], [614, 112], [566, 98]], sh); poly(sky, [[440, 80], [468, 62], [480, 80]], sh);
+      P(sky, 360, 92, '#3a8a90'); P(sky, 361, 92, '#58c0b8');
+    }
+    for (let i = 0; i < 240; i++) { const x = hash(i * 7 + 1) * BW, y = hash(i * 13 + 2) * 260, b = hash(i * 3); L(sky, x, y, b < 0.15 ? '#7ae8e0' : '#2a7a90', 0.35 + b * 0.6, 3); } // drifting plankton
     // far: trench walls and colossal arms rising behind them
     const far = mk(), FP = { light: '#1c3660', mid: '#122446', dark: '#0c1a36', glow: '#2a6a88' }, ff = ridge(132, 1, [1, 2, 3, 5, 8, 13]);
     limb(far, 110, 330, -Math.PI / 2 + 0.2, 250, 20, (t) => -0.004 - t * t * 0.03, FP, { sucker: 12, taper: 0.8 });
@@ -788,19 +867,19 @@
     limb(far, 520, 330, -Math.PI / 2 + 0.1, 170, 14, (t) => -0.02 * Math.sin(t * 5), FP, { sucker: 12, taper: 0.8 });
     land(far, (x) => 250 - Math.pow(Math.abs(ff(x)), 0.8) * 70 - ff(x * 2 + 40) * 10, { edge: '#1e3c66', light: '#152c52', mid: '#0e1e3e', dark: '#0a1630', haze: '#040816' }, { lit: 16, haze: [250, 320, 0.8] });
     // mid: the leviathan's skeleton and things that glow
-    const mid = mk(), BP = { light: '#93a8c4', mid: '#62789c', dark: '#3e5078', glow: '#3e5078' }, r = J.rng(133);
+    const mid = mk(), BP = { light: '#7088a8', mid: '#4c6086', dark: '#33446a', glow: '#33446a' }, r = J.rng(133);
     const spineY = (x) => 258 - Math.sin((x - 60) / 420 * Math.PI) * 26;
     for (let i = 0; i < 15; i++) { // ribs, far side then near side
       const x = 96 + i * 25, h = 62 + Math.sin(i / 14 * Math.PI) * 58, y = spineY(x);
-      limb(mid, x + 4, y, -Math.PI / 2 - 0.5, h * 0.8, 2.2, 0.03, { light: '#3e5078', mid: '#2c3c62', dark: '#22304e' }, { tip: 1, taper: 0.5 });
+      limb(mid, x + 5, y, -Math.PI / 2 - 0.42, h * 0.72, 2, 0.03, { light: '#26365a', mid: '#1e2c4c', dark: '#18243f' }, { tip: 1, taper: 0.5 });
       limb(mid, x, y, -Math.PI / 2 + 0.55, h, 3.4, -0.036, BP, { tip: 1, taper: 0.5 });
     }
-    for (let x = 60; x < 500; x++) { const y = spineY(x), seg = (x - 60) % 12; for (let k = -4; k <= 4; k++) if (seg > 1) P(mid, x, y + k, k < -2 ? '#93a8c4' : k > 2 ? '#3e5078' : '#62789c'); if (seg === 6 || seg === 7) for (let k = 5; k < 10; k++) P(mid, x, y - k, '#62789c'); }
+    for (let x = 60; x < 500; x++) { const y = spineY(x), seg = (x - 60) % 12; for (let k = -4; k <= 4; k++) if (seg > 1) P(mid, x, y + k, k < -2 ? '#7088a8' : k > 2 ? '#33446a' : '#4c6086'); if (seg === 6 || seg === 7) for (let k = 5; k < 10; k++) P(mid, x, y - k, '#4c6086'); }
     {
       const X = 36, Y = 240; // skull
-      ell(mid, X, Y, 34, 22, (px, py, u, v) => { const e = Math.hypot(u - 0.3, (v + 0.15) * 1.4); if (e < 0.3) return e < 0.1 ? '#3ad8c8' : '#0a1630'; if (Math.hypot(u + 0.75, v * 2 - 0.2) < 0.12) return '#22304e'; return v > 0.55 && u < 0.5 ? 0 : tone(['#3e5078', '#62789c', '#93a8c4', '#b8c8d8'], clamp(0.5 - u * 0.2 - v * 0.7), px, py); });
-      for (let k = 0; k < 9; k++) poly(mid, [[X - 30 + k * 6, Y + 11], [X - 27 + k * 6, Y + 19 + (k % 2) * 3], [X - 24 + k * 6, Y + 11]], '#b8c8d8');
-      poly(mid, [[X - 28, Y + 22], [X + 20, Y + 20], [X + 30, Y + 8], [X + 34, Y + 26], [X - 20, Y + 30]], (px, py) => (py < Y + 23 ? '#93a8c4' : '#4a5e86'));
+      ell(mid, X, Y, 34, 22, (px, py, u, v) => { const e = Math.hypot(u - 0.3, (v + 0.15) * 1.4); if (e < 0.3) return e < 0.1 ? '#3ad8c8' : '#0a1630'; if (Math.hypot(u + 0.75, v * 2 - 0.2) < 0.12) return '#22304e'; return v > 0.55 && u < 0.5 ? 0 : tone(['#2c3c62', '#4c6086', '#7088a8', '#90a4bc'], clamp(0.5 - u * 0.2 - v * 0.7), px, py); });
+      for (let k = 0; k < 9; k++) poly(mid, [[X - 30 + k * 6, Y + 11], [X - 27 + k * 6, Y + 19 + (k % 2) * 3], [X - 24 + k * 6, Y + 11]], '#90a4bc');
+      poly(mid, [[X - 28, Y + 22], [X + 20, Y + 20], [X + 30, Y + 8], [X + 34, Y + 26], [X - 20, Y + 30]], (px, py) => (py < Y + 23 ? '#7088a8' : '#3a4c72'));
       halo(mid, X + 10, Y - 3, 3, 14, '#3ad8c8', 0.5);
     }
     const jelly = (x, y, s, c, c2) => { halo(mid, x, y, s, s * 2.6, c, 0.45, 1.6); ell(mid, x, y, s, s * 0.8, (px, py, u, v) => (v > 0.25 ? 0 : u * u + v * v > 0.7 ? c : v < -0.3 && u < 0.2 ? '#f0ffff' : c2)); for (let i = -2; i <= 2; i++) for (let k = 0; k < s * (2 + Math.abs(i % 2)); k++) D(mid, x + i * s * 0.36 + Math.sin(k / 3 + i) * 1.3, y + s * 0.2 + k, c, 0.95 - k / (s * 3.4)); };
@@ -822,5 +901,398 @@
   //  WORLD 8: VELSCOUR'S DOMINION
   // =====================================================================================
 
-  void fog; void hash;
+  // gnarled, leafless tree: recursive tapering limbs that wander as they grow (sprung back
+  // toward their starting heading, so they stay upright), lit from the left
+  function deadTree(B, x, base, h, w, pal, seed, o = {}) {
+    const r = J.rng(seed), gn = o.gnarl || 1;
+    const seg = (px, py, a, len, w0, depth) => {
+      const a0 = a;
+      for (let k = 0; k < len; k++) {
+        a += (a0 - a) * 0.1 + (r() - 0.5) * 0.24 * gn;
+        px += Math.cos(a); py += Math.sin(a);
+        const ww = Math.max(0.5, w0 * (1 - (k / len) * 0.45)), nx = -Math.sin(a), ny = Math.cos(a);
+        for (let j = -ww; j <= ww; j += 0.5) { const u = j / ww; P(B, px + nx * j, py + ny * j, u < -0.35 ? pal.light : u > 0.4 ? pal.dark : pal.mid); }
+        if (pal.rim && ww > 1.2) P(B, px - nx * (ww + 0.5), py - ny * (ww + 0.5), pal.rim);
+        if (depth === 0 && k > 2 && r() < 0.2) { const s = r() < 0.5 ? -1 : 1, ta = a + s * (0.6 + r() * 0.5); for (let q = 1; q < 3 + r() * 4; q++) P(B, px + Math.cos(ta) * q, py + Math.sin(ta) * q, pal.mid); } // twigs
+      }
+      if (depth > 0) {
+        const n = 2 + (r() < 0.35 ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+          const na = clamp(a + (i - (n - 1) / 2) * (0.5 + r() * 0.4) + (r() - 0.5) * 0.3, -Math.PI + 0.4, -0.4);
+          seg(px, py, na, len * (0.6 + r() * 0.2), Math.max(0.6, w0 * 0.64), depth - 1);
+        }
+      }
+    };
+    for (const s of [-1, 1]) for (let k = 0; k < w * 2.2; k++) { const t = k / (w * 2.2); for (let j = 0; j < (1 - t) * w * 0.8 + 1; j++) P(B, x + s * (w * 0.6 + k), base - j + t * 2, s < 0 ? pal.light : pal.dark); } // root flare
+    seg(x, base, -Math.PI / 2 + (r() - 0.5) * 0.3, h * (o.trunk || 0.42), w, o.depth || 4);
+  }
+
+  S.ashen = () => {
+    const sky = grad([[0, '#141013'], [0.28, '#221a1d'], [0.5, '#3a2527'], [0.68, '#58322f'], [0.82, '#7a4a3e'], [0.92, '#8e6052'], [1, '#93756a']]);
+    // the blood-red sun, low and swollen, veiled by bands of smoke
+    const SX = 292, SY = 182, SR = 31, sm = fbm(141, 160, 4, 3.2);
+    halo(sky, SX, SY, SR, SR + 90, '#9a2c26', 0.5, 2.2); halo(sky, SX, SY, SR, SR + 26, '#c8463a', 0.45, 1.4);
+    ell(sky, SX, SY, SR, SR, (x, y, u, v) => tone(['#8e1a20', '#ac2426', '#c83430', '#dc5440', '#ee7c58'], clamp(0.82 - v * 0.28 - (u * u + v * v) * 0.55), x, y));
+    const smg = grid2(sm, 30, 306);
+    for (let y = 30; y < 300; y++) for (let x = 0; x < BW; x++) {
+      const v = smg(x, y) - 0.47 - Math.abs(y - 175) / 700; if (v <= 0) continue;
+      const near = clamp(1 - Math.hypot(x - SX, (y - SY) * 1.6) / 160), lip = smg(x, y + 4) - 0.47 - Math.abs(y + 4 - 175) / 700 <= 0;
+      L(sky, x, y, lip && near > 0.1 ? mix('#5a2a2a', '#c4503c', near) : mix('#1c1416', '#3e2224', near), Math.min(1, v * 9) * 0.92, 4);
+    }
+    // columns of smoke from distant fires, leaning with the wind and spreading as they rise
+    for (const [px, top, lean] of [[86, 96, 46], [512, 124, 34]]) {
+      for (let y = top; y < 250; y++) {
+        const t = (250 - y) / (250 - top), cx = px + t * t * lean + Math.sin(y / 13) * 1.5 * t, w = 2.5 + t * 12 + t * t * 20;
+        for (let x = Math.floor(cx - w * 1.6); x <= cx + w * 1.6; x++) {
+          const d = Math.abs(x - cx) / w + (sm(x * 1.7 + px, y * 2.4) - 0.5) * 1.3; if (d > 1) continue;
+          L(sky, x, y, t < 0.12 ? '#6a3a32' : x < cx - w * 0.25 ? '#5a4442' : '#3a2c2c', (1 - d) * (1 - t * 0.75) * 1.3, 4);
+        }
+      }
+      for (let k = -4; k <= 4; k++) L(sky, px + k, 250, '#ff7a3a', 1 - Math.abs(k) / 5, 3);
+    }
+
+    // far: broken ranges, and on the highest of them the Demon Lord's citadel
+    const far = mk(), ff = ridge(142, 1, [1, 2, 3, 5, 8, 13]);
+    land(far, (x) => 226 - Math.pow(Math.abs(ff(x + 40)), 0.9) * 46 - ff(x * 3) * 5, { edge: '#7a5852', light: '#6a4c4a', mid: '#5a4244', dark: '#4e3a3e', haze: '#86685e' }, { haze: [214, 256, 0.85], lit: 30 });
+    {
+      const X = 452, Y = 206, cd = '#3a2a30', cl = '#4e3a3e';
+      const spire = (x, w, h) => { poly(far, [[x - w, Y], [x - w, Y - h], [x, Y - h - w * 2.6], [x + w, Y - h], [x + w, Y]], (px) => (px < x - w + 1 ? cl : cd)); };
+      for (const [dx, w, h] of [[-26, 3, 20], [-16, 4, 30], [-5, 5, 46], [6, 4, 38], [16, 3, 26], [25, 2, 16]]) spire(X + dx, w, h);
+      rect(far, X - 30, Y - 12, 61, 13, cd); for (let k = -30; k < 31; k += 4) rect(far, X + k, Y - 14, 2, 2, cd);
+      for (const [dx, dy] of [[-5, -38], [6, -30], [-16, -22], [-2, -16], [10, -9]]) { P(far, X + dx, Y + dy, '#ff5a3a'); P(far, X + dx, Y + dy + 1, '#c8322a'); }
+      halo(far, X, Y - 50, 2, 16, '#c8322a', 0.5);
+    }
+    // mid: ash dunes and a drowned dead wood
+    const mid = mk(), mf = ridge(143, 1, [1, 2, 3, 5]);
+    const gy = (x) => 262 - mf(x) * 10 - Math.max(0, mf(x * 2 + 77)) * 8;
+    const TP = { light: '#5e4e50', mid: '#44383c', dark: '#362c30' };
+    for (let i = 0; i < 13; i++) { const x = Math.floor(i * 49.2 + hash(i * 7) * 24), s = hash(i * 13); deadTree(mid, x, Math.round(gy(wx(x))) + 3, 34 + s * 44, 1.6 + s * 1.4, TP, 400 + i, { depth: 3, trunk: 0.4 }); }
+    land(mid, gy, { edge: '#a08e8a', light: '#7c6c6a', mid: '#665858', dark: '#584c4e', haze: '#6e6062' }, { lit: 50, haze: [270, 320, 0.6], tex: (x, y, d) => (d > 1 && hash((x >> 2) * 17 + y * 3) < 0.05 ? '#5a4e50' : 0) });
+    for (const [x, len] of [[150, 38], [420, 30]]) { const y = Math.round(gy(x)) + 1; rect(mid, x, y - 4, len, 4, (px, py, i, j) => (i === len - 1 ? '#2e2628' : j === 0 ? '#5e4e50' : j === 3 ? '#362c30' : '#44383c')); ell(mid, x + len, y - 2, 2, 2, '#2e2628'); }
+    // near: charred hills, great black trees with a red rim from the sun, embers in the cracks
+    const near = mk(), nf = ridge(144, 1, [2, 3, 5, 9]);
+    const NH = land(near, (x) => 292 - nf(x) * 8 - Math.pow(Math.max(0, nf(x * 2 + 19)), 2) * 18, { edge: '#5a3a36', light: '#3a2c2e', mid: '#2a2124', dark: '#20191c' }, { lit: 40,
+      tex: (x, y, d) => (d > 3 && hash(x * 7 + y * 131) < 0.006 ? '#ff6a2a' : d > 2 && hash((x >> 1) * 5 + (y >> 1) * 77) < 0.04 ? '#20191c' : 0) });
+    const NP = { light: '#3a2c2e', mid: '#241c1f', dark: '#1a1416', rim: '#5e302c' };
+    for (const [x, h, w] of [[40, 150, 4.5], [214, 112, 3.6], [336, 170, 5], [512, 132, 4]]) deadTree(near, x, Math.round(NH[x]) + 4, h, w, NP, x * 3 + 1, { depth: 4, trunk: 0.44, gnarl: 1.2 });
+    for (let i = 0; i < 9; i++) { const x = Math.floor(i * 71 + 30 + hash(i) * 20), y = Math.round(NH[wx(x)]) + 2, h = 6 + Math.floor(hash(i * 9) * 10); rect(near, x, y - h, 4, h + 2, (px, py, a, b) => (b === 0 && a > 1 ? 0 : a === 0 ? '#3a2c2e' : '#1e1719')); P(near, x + 1, y - h, '#ff6a2a'); } // stumps, some still smouldering
+    return { sky, layers: [{ B: far, f: 0.06, yf: 0.05 }, { B: mid, f: 0.2, yf: 0.15 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'ash' };
+  };
+
+  // a rock stack rising out of mist: rough flanks, strata, cracks, lit from the left
+  function stack(B, cx, top, w, pal, hz) {
+    const jg = ridge(cx * 7 + 3, 1, [11, 23, 41]), cr = ridge(cx * 3 + 1, 1, [5, 9]);
+    for (let y = top; y < BH; y++) {
+      const d = y - top, ww = w * (0.82 + 0.18 * Math.min(1, d / 50)) + jg(y * 3) * 2.6 - (d < 4 ? (4 - d) * 0.8 : 0);
+      for (let k = Math.round(-ww); k <= Math.round(ww); k++) {
+        const u = k / ww; let c = d < 2 ? pal.edge : u < -0.6 ? pal.light : u > 0.5 ? pal.dark : pal.mid;
+        if (d > 3 && (y + Math.round(cr(k * 4) * 4)) % 17 === 0 && Math.abs(u) < 0.95) c = pal.dark;                                    // strata
+        else if (d > 6 && Math.abs(k - Math.round(cr(y * 2) * w * 0.4)) < 1 && hash(Math.floor(y / 9) + cx) < 0.6) c = pal.dark;        // a crack
+        else if (d > 2 && d < 5 && u < 0.3) c = pal.light;
+        if (hz && ((y - hz[0]) / (hz[1] - hz[0])) * hz[2] > th(cx + k, y)) c = pal.haze;
+        P(B, cx + k, y, c);
+      }
+    }
+  }
+  // the skeleton of something vast, laid across a gap: vertebrae for a deck, ribs hanging beneath
+  function skeleton(B, x0, x1, y0, sag, s, ramp) {
+    const sy = (x) => y0 + Math.sin(((x - x0) / (x1 - x0)) * Math.PI) * sag, sp = Math.round(17 * s);
+    const bl = (x, y, l) => tone(ramp, clamp(l), x, y);
+    for (let x = x0 + sp; x <= x1 - sp * 0.5; x += sp) {
+      const t = (x - x0) / (x1 - x0), len = Math.round((22 + Math.pow(Math.sin(t * Math.PI), 0.6) * 88) * s), tot = 2.1 + t * 0.4;
+      limb(B, x + 2 * s, sy(x) + 3 * s, Math.PI / 2 - 0.62, len, 2.6 * s + 0.6, (q) => (tot / len) * (0.3 + q * 1.4), { light: ramp[3], mid: ramp[2], dark: ramp[0] }, { tip: 0.6, taper: 0.7 });
+    }
+    for (let x = x0; x <= x1; x++) {
+      const i = (x - x0) % sp, y = Math.round(sy(x)), hh = Math.round(5 * s), t = (x - x0) / (x1 - x0);
+      if (i < Math.max(1, Math.round(2 * s))) continue;
+      const end = i < 3 * s || i > sp - 2 * s;
+      for (let k = -hh; k <= hh; k++) P(B, x, y + k, bl(x, y + k, 0.62 - (k / hh) * 0.4 - (end ? 0.18 : 0) + (k === -hh ? 0.2 : 0)));
+      const sh = Math.round((7 + Math.sin(t * Math.PI) * 7) * s);                                                                  // dorsal spines raked back
+      if (i > sp * 0.3 && i < sp * 0.6) for (let k = 1; k < sh; k++) P(B, x + Math.round(k * 0.45), y - hh - k, bl(x, y - k, i < sp * 0.45 ? 0.75 : 0.35));
+    }
+  }
+
+  S.bone = () => {
+    const sky = grad([[0, '#0c0618'], [0.25, '#1a0e36'], [0.45, '#311852'], [0.6, '#4e2470'], [0.7, '#703284'], [0.76, '#84428c'], [0.84, '#5a2a70'], [0.93, '#2c1444'], [1, '#160a26']]);
+    stars(sky, 140, 151, 0, 190, ['#ffffff', '#e0c8ff', '#a890d8']);
+    // a sickly moon hanging over the chasm, crossed by thin violet cloud
+    planet(sky, 132, 112, 17, ['#3a4a3e', '#6a8a6a', '#9ab894', '#cce0b8', '#eef8dc'], { lx: -0.7, ly: -0.2, surf: (x, y, u, v) => (Math.hypot(u - 0.3, v + 0.2) < 0.22 || Math.hypot(u + 0.1, v - 0.4) < 0.16 ? '#8aa884' : 0) });
+    halo(sky, 132, 112, 17, 44, '#7a9a7a', 0.3, 2);
+    const cs = grid2(fbm(152, 160, 4, 6), 60, 234);
+    for (let y = 60; y < 230; y++) for (let x = 0; x < BW; x++) { const v = cs(x, y) - 0.55; if (v > 0) L(sky, x, y, cs(x, y + 3) - 0.55 <= 0 ? '#a8649c' : '#3a1c5a', Math.min(1, v * 10) * 0.8, 4); }
+    // far: stone stacks rising out of the abyss, and another skeleton bridging two of them
+    const far = mk(), MIST = '#58296e';
+    const FP = { edge: '#8a5a9a', light: '#6a4284', mid: '#563474', dark: '#482a66', haze: MIST };
+    for (const [x, t, w] of [[30, 200, 15], [176, 184, 21], [300, 206, 12], [430, 176, 18], [560, 194, 14]]) stack(far, x, t, w, FP, [t + 8, t + 80, 1]);
+    skeleton(far, 448, 548, 182, 7, 0.42, ['#4e3268', '#5e3e78', '#74548a', '#8c6c9c', '#a284ae']);
+    skeleton(far, 190, 286, 188, 6, 0.36, ['#4e3268', '#5e3e78', '#74548a', '#8c6c9c', '#a284ae']);
+    // mid: the great ribcage bridge between two bluffs; its horned skull rests on the left one
+    const mid = mk(), MP = { edge: '#9a6aa6', light: '#6a4486', mid: '#4c2c6a', dark: '#3a2056', haze: '#3a1c56' };
+    stack(mid, 66, 224, 42, MP, [236, 330, 1.1]); stack(mid, 440, 232, 34, MP, [246, 330, 1.1]); stack(mid, 606, 214, 20, MP, [228, 330, 1.1]);
+    const BN = ['#3a2454', '#543c6e', '#725a88', '#927c9e', '#b4a0b6'];
+    const bl = (x, y, l) => tone(BN, clamp(l), x, y);
+    skeleton(mid, 102, 418, 212, 18, 1, BN);
+    {
+      const X = 70, Y = 206; // the skull, snout to the left, jaw hanging open
+      const hp = { light: BN[4], mid: BN[2], dark: BN[0] };
+      limb(mid, X + 18, Y - 8, -0.55, 44, 4.6, (q) => -0.03 - q * 0.05, hp, { tip: 0.6, taper: 0.9 });                                          // swept-back horn
+      poly(mid, [[X + 4, Y + 9], [X - 38, Y + 9], [X - 40, Y + 13], [X - 32, Y + 18], [X + 10, Y + 18], [X + 18, Y + 12]], (px, py) => bl(px, py, py < Y + 12 ? 0.55 : 0.28)); // lower jaw
+      for (let k = 0; k < 6; k++) poly(mid, [[X - 34 + k * 6, Y + 10], [X - 32 + k * 6, Y + 5], [X - 30 + k * 6, Y + 10]], BN[3]);                        // its teeth
+      ell(mid, X + 8, Y - 2, 22, 15, (px, py, u, v) => (v > 0.6 ? 0 : bl(px, py, 0.62 - u * 0.2 - v * 0.6)));                                     // cranium
+      poly(mid, [[X - 8, Y - 11], [X - 42, Y - 3], [X - 44, Y + 2], [X - 40, Y + 6], [X - 6, Y + 6]], (px, py) => bl(px, py, 0.66 - (py - Y + 11) / 17 * 0.6)); // snout
+      for (let k = 0; k < 7; k++) poly(mid, [[X - 40 + k * 5, Y + 5], [X - 38 + k * 5, Y + 10], [X - 36 + k * 5, Y + 5]], BN[4]);
+      ell(mid, X - 4, Y - 4, 6, 4.5, (px, py, u, v) => (u * u + v * v < 0.16 ? '#b8e890' : '#160a26'));                                          // eye socket, a cold light deep inside
+      line(mid, X - 12, Y - 10, X + 2, Y - 9, BN[4], 1); line(mid, X - 12, Y - 9, X + 2, Y - 8, BN[1], 1);                                        // brow ridge
+      ell(mid, X - 40, Y - 1, 2, 1.5, '#1e0e34');
+      halo(mid, X - 4, Y - 4, 1, 9, '#88c070', 0.35);
+      limb(mid, X + 4, Y - 14, -1.05, 34, 3.4, (q) => -0.02 - q * 0.06, hp, { tip: 0.5, taper: 0.9 });
+    }
+    // near: black crags at the chasm's lip, broken ribs jutting up
+    const near = mk(), nf = ridge(154, 1, [2, 3, 5, 8, 13]);
+    const NH = land(near, (x) => 298 - Math.pow(Math.max(0, nf(x)), 1.6) * 34 - Math.abs(nf(x * 5)) * 6, { edge: '#5a3a74', light: '#2e1c44', mid: '#1e1230', dark: '#160c26' }, { lit: 30 });
+    for (const [x, len, a, w] of [[180, 120, -Math.PI / 2 + 0.5, 6], [196, 80, -Math.PI / 2 + 0.6, 4], [520, 96, -Math.PI / 2 - 0.45, 5]]) limb(near, x, Math.round(NH[x]) + 8, a, len, w, (q) => (a > -Math.PI / 2 ? -1 : 1) * (0.006 + q * 0.014), { light: '#5a4870', mid: '#36284a', dark: '#22182f' }, { tip: 0.8, taper: 0.8 });
+    return { sky, layers: [{ B: far, f: 0.07, yf: 0.06 }, { B: mid, f: 0.2, yf: 0.15 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'dust' };
+  };
+
+  // a black glass spire in flat facets with hard violet edge lights
+  function spike(B, x, base, w, h, lean, pal) {
+    const tx = x + lean, ty = base - h, rx = x + w * 0.18;
+    poly(B, [[x - w, base], [tx, ty], [rx, base]], (px, py) => (((px - x) * 2 + (py - base)) % 29 === 0 ? pal.sheen : (py - ty) / h < 0.25 && th(px, py) < 0.5 ? pal.sheen : pal.lit));
+    poly(B, [[rx, base], [tx, ty], [x + w, base]], (px, py) => (th(px, py) < 0.18 && py > ty + h * 0.5 ? pal.mid : pal.dark));
+    line(B, x - w, base, tx, ty, pal.edge); line(B, rx, base, tx, ty, pal.mid); P(B, tx, ty, pal.glint); P(B, tx, ty + 1, pal.glint);
+  }
+
+  S.obsidian = () => {
+    const sky = grad([[0, '#050309'], [0.35, '#0c0716'], [0.6, '#1a0e2c'], [0.78, '#2c1446'], [0.9, '#40205c'], [1, '#4c2a66']]);
+    stars(sky, 110, 161, 0, 200, ['#ffffff', '#c8a8ff', '#8a6ad0']);
+    // a black sun in eclipse: a thin white ring, a violet corona and long fine streamers
+    const EX = 300, EY = 128, ER = 20, str = ridge(162, 1, [5, 7, 11, 13, 19, 23]);
+    for (let y = EY - 110; y < EY + 110; y++) for (let x = EX - 150; x < EX + 150; x++) {
+      const dx = x - EX, dy = y - EY, d = Math.hypot(dx, dy); if (d < ER) continue;
+      const a = Math.atan2(dy, dx), s = Math.pow(Math.abs(str((a / TAU + 0.5) * BW)), 2.2), reach = 12 + s * 130 * (Math.abs(Math.sin(a)) < 0.5 ? 1 : 0.55);
+      const v = Math.pow(clamp(1 - (d - ER) / reach), 2.6) * 0.85 + Math.pow(clamp(1 - (d - ER) / 10), 2) * 0.5;
+      if (v > 0.02) L(sky, x, y, v > 0.6 ? '#e8d0ff' : v > 0.3 ? '#a070e0' : '#5a2c94', Math.min(1, v * 1.3), 5);
+    }
+    ell(sky, EX, EY, ER + 1, ER + 1, (x, y, u, v) => (u * u + v * v > 0.84 ? (u + v < 0 ? '#ffffff' : '#e8d8ff') : '#05020a'));
+    const SP = (k) => ({ lit: mix('#3c2a5c', '#4c2a66', k), sheen: mix('#6a54a0', '#4c2a66', k), mid: mix('#2a1c44', '#4c2a66', k), dark: mix('#1a1030', '#4c2a66', k), edge: mix('#a888e0', '#4c2a66', k), glint: mix('#f0e0ff', '#4c2a66', k) });
+    // far: a forest of glass spires on the horizon, in clumps
+    const far = mk(), r = J.rng(163), fp = SP(0.55);
+    for (let c = 0; c < 9; c++) { const cx = c * 71 + r() * 30, n = 3 + Math.floor(r() * 4); for (let i = 0; i < n; i++) { const h = 16 + r() * r() * 96 * (i === 0 ? 1 : 0.6), w = 3 + h * 0.11; spike(far, Math.floor(cx + (r() - 0.5) * 30), 262, w, h, (r() - 0.5) * h * 0.3, fp); } }
+    for (let x = 0; x < BW; x++) for (let y = 256; y < BH; y++) P(far, x, y, y === 256 ? fp.edge : fp.dark);
+    fog(far, 190, 262, '#4c2a66', 0, 0.6, true);
+    // mid: the labyrinth: walls of polished black glass at two depths, crystal growing along their
+    // tops, blocks returning into the distance at their ends, pointed gateways onto darkness
+    const mid = mk();
+    const band = (ramp, v, x, y) => ramp[clamp(Math.floor(v * (ramp.length - 1) + 0.5 + (th(x, y) - 0.5) * 0.4), 0, ramp.length - 1)]; // crisp bands, narrow dithered seams
+    const wall = (y0, segs, P0, refl) => {
+      const R = [P0.base, P0.r1, P0.r2, P0.r3];
+      for (const [x0, x1, gate] of segs) {
+        const ret = 9, gx = (x0 + x1) / 2, gw = 9, gt = y0 + 30, sh = hash(x0 * 3) * 60;
+        for (let y = y0; y < BH; y++) for (let x = x0; x < x1 + ret; x++) {
+          const dt = y - y0;
+          if (x >= x1) { // the return face, running back into depth
+            const q = x - x1, yt = y0 + Math.round(q * 0.55); if (y < yt) continue;
+            P(mid, x, y, y === yt ? P0.r2 : q === ret - 1 ? P0.base : y < yt + 4 ? P0.r1 : P0.side); continue;
+          }
+          if (gate && Math.abs(x - gx) <= gw && y > gt - 18) { // gothic opening
+            const ax = Math.abs(x - gx), inside = y >= gt ? ax <= gw - 1 : Math.hypot(ax + gw - 1, y - gt) <= (gw - 1) * 2 && Math.hypot(ax - gw + 1, y - gt) <= (gw - 1) * 2;
+            if (inside) { P(mid, x, y, y > BH - 40 && th(x, y) < (y - BH + 40) / 60 ? '#2a1846' : '#06030c'); continue; }
+            const ins2 = y >= gt ? ax <= gw + 1 : Math.hypot(ax + gw + 1, y - gt) <= (gw + 1) * 2 && Math.hypot(ax - gw - 1, y - gt) <= (gw + 1) * 2;
+            if (ins2) { P(mid, x, y, x < gx ? P0.edge : P0.r1); continue; }
+          }
+          let c;
+          if (dt === 0) c = P0.edge; else if (x === x0) c = P0.edge; else if (x === x0 + 1) c = P0.r2;
+          else {
+            c = band(R, clamp(1 - dt / refl) * 0.98 + (x - x0 < 12 ? 0.12 : 0), x, y);                        // the violet sky mirrored near the top
+            const g = ((x - x0 + sh) - dt * 0.7) % 96;                                                         // a broad glass sheen, then a thin one
+            if ((g >= 0 && g < 7) || (g >= 11 && g < 13)) c = R[Math.min(3, R.indexOf(c) + 1)];
+          }
+          P(mid, x, y, c);
+        }
+        for (let x = x0 + 3; x < x1 - 2; x += 4 + Math.floor(hash(x * 7) * 9)) { if (gate && Math.abs(x - gx) < gw + 6) continue; const h = 3 + hash(x * 13 + y0) * hash(x) * 22; spike(mid, x, y0 + 1, 2 + h * 0.18, h, (hash(x * 5) - 0.5) * h * 0.5, P0.sp); }
+        if (gate) spike(mid, Math.round(gx), y0 + 1, 6, 26, 0, P0.sp);
+      }
+    };
+    const WB = { base: '#1c1232', r1: '#271a42', r2: '#34245a', r3: '#4a3878', side: '#140c26', edge: '#8a6cc4', sp: SP(0.4) };
+    const WF = { base: '#0e0a1a', r1: '#181028', r2: '#251a40', r3: '#3a2c64', side: '#08060f', edge: '#9a7ad8', sp: SP(0.12) };
+    wall(186, [[0, 70, 0], [104, 214, 1], [250, 300, 0], [336, 452, 1], [490, 560, 0], [594, 632, 0]], WB, 46);
+    fog(mid, 200, 320, '#2c1446', 0.15, 0.5, true);
+    wall(230, [[20, 150, 1], [186, 262, 0], [300, 384, 0], [420, 546, 1], [580, 616, 0]], WF, 40);
+    fog(mid, 266, 320, '#1a0e2c', 0, 0.45, true);
+    // near: shards bursting from the floor
+    const near = mk(), np = { lit: '#22183a', sheen: '#4a3a78', mid: '#160f28', dark: '#0c0818', edge: '#8a6ad0', glint: '#e8d8ff' };
+    for (let i = 0; i < 14; i++) { const x = Math.floor(i * 46 + r() * 30), h = 24 + r() * r() * 110, w = 6 + h * 0.16; spike(near, x, 312, w, h, (r() - 0.5) * h * 0.7, np); }
+    const nr = ridge(164, 1, [3, 5, 9]);
+    land(near, (x) => 300 - nr(x) * 3, { edge: '#6a4ab0', light: '#1c1430', mid: '#100a1e', dark: '#0a0614' }, { lit: 20 });
+    return { sky, layers: [{ B: far, f: 0.06, yf: 0.05 }, { B: mid, f: 0.2, yf: 0.15 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'sparkle' };
+  };
+
+  // round arch on two piers, lit from the left
+  function arch(B, x, base, w, h, t, pal) {
+    const R = w / 2, cx = x + R, sy = base - h + R;
+    for (let y = base - h; y <= base; y++) for (let k = 0; k <= w; k++) {
+      const px = x + k, dx = px - cx, dy = y - sy;
+      if (y < sy) { const d = Math.hypot(dx, dy); if (d > R || d < R - t) continue; } else if (k >= t && k <= w - t) continue;
+      const lit = y < sy ? -dx / R * 0.5 - dy / R * 0.6 : k < t ? (k < 2 ? 1 : 0.4) : (k > w - 2 ? -0.5 : 0);
+      P(B, px, y, lit > 0.5 ? pal.hi : lit > 0.1 ? pal.light : lit < -0.3 ? pal.dark : pal.mid);
+    }
+  }
+  // a run of steps floating in the void; dir = 1 climbs to the right; inv draws it upside down
+  function stairs(B, x, y, n, sw, sh, dir, pal, inv) {
+    for (let i = 0; i < n; i++) for (let k = 0; k < sw; k++) {
+      const px = x + (i * sw + k) * dir, top = -(i + 1) * sh, bot = -(i * sh) + sh + 3 - (k / sw) * sh;
+      for (let j = top; j <= bot; j++) {
+        const c = j === top ? pal.hi : j < top + 2 ? pal.light : bot - j < 2 ? pal.dark : (k === 0 && dir > 0) || (k === sw - 1 && dir < 0) ? pal.light : pal.mid;
+        P(B, px, inv ? y - j : y + j, c);
+      }
+    }
+  }
+  // a floating sliver of mirror: a pale slice of the sky, bright edge on the lit side
+  function shard(B, pts, ramp, edge) {
+    let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    poly(B, pts, (x, y) => tone(ramp, clamp(1 - ((y - y0) / (y1 - y0 + 1)) * 0.8 + ((x + y) % 9 === 0 ? 0.25 : 0)), x, y));
+    line(B, pts[0][0], pts[0][1], pts[1][0], pts[1][1], edge);
+  }
+
+  S.echo = () => {
+    const HZ = 236;
+    const sky = grad([[0, '#0a0a1e'], [0.3, '#17163a'], [0.52, '#2a2658'], [0.66, '#433a78'], [0.735, '#6e60a0'], [0.74, '#a89cd0'], [0.75, '#5e5290'], [0.85, '#302a60'], [1, '#141230']]);
+    stars(sky, 90, 171, 0, 200, ['#ffffff', '#c0d8ff', '#a8a0e0']);
+    // echoes: rings spreading from one bright point in the void
+    for (const [rad, a] of [[26, 0.9], [44, 0.7], [66, 0.55], [92, 0.42], [122, 0.3], [156, 0.2]]) for (let i = 0; i < rad * 7; i++) {
+      const ang = (i / (rad * 7)) * TAU, x = 300 + Math.cos(ang) * rad, y = 140 + Math.sin(ang) * rad * 0.92; if (y > HZ - 2) continue;
+      L(sky, x, y, '#b8d0ff', a * (0.6 + 0.4 * Math.sin(ang * 3 + rad)), 4);
+    }
+    ell(sky, 300, 140, 7, 7, (x, y, u, v) => (u * u + v * v > 0.5 ? '#c8d8ff' : '#ffffff')); halo(sky, 300, 140, 7, 20, '#a0b8ff', 0.6);
+    // far: endless arcades standing on the mirror plane, and their reflections
+    const far = mk();
+    const fade = (p, k) => { const o = {}; for (const n in p) o[n] = mix(p[n], '#5a4e8c', k); return o; };
+    const AP = { hi: '#c8bce4', light: '#a498c8', mid: '#8478b0', dark: '#665a98' };
+    const arcade = (P0, w, h, t, pal) => {
+      for (let x = 0; x < BW; x += P0) arch(far, x, HZ - 1, w, h, t, pal);
+      for (let x = 0; x < BW; x++) for (let j = 0; j < 5; j++) P(far, x, HZ - h - 5 + j, j === 0 ? pal.hi : j === 4 ? pal.dark : pal.mid);  // entablature
+      for (let x = 0; x < BW; x++) P(far, x, HZ - 1, pal.light);
+    };
+    arcade(20, 20, 28, 3, fade(AP, 0.65));
+    arcade(64, 64, 74, 7, fade(AP, 0.46));
+    for (let x = 0; x < BW; x += 64) for (let y = HZ - 84; y < HZ - 79; y++) for (let k = 26; k < 38; k++) P(far, x + k, y, y === HZ - 84 ? '#a89cd0' : '#6e62a0'); // blocks along the top
+    for (let y = HZ; y < BH; y++) { // reflection: squashed, fading, shivering a little
+      const sy = HZ - 1 - (y - HZ) * 1.25, wob = Math.round(Math.sin(y * 1.3) * 0.7);
+      for (let x = 0; x < BW; x++) { const c = G(far, x + wob, sy); if (c && th(x, y) < 0.85 - (y - HZ) / 140) far.d[y * BW + x] = mix(c, '#3a3270', 0.5 + (y - HZ) / 160); }
+    }
+    // mid: floating stairs that lead nowhere, an arch adrift on its slab, mirror shards
+    const mid = mk(), SP = { hi: '#c8c0e8', light: '#9a90c8', mid: '#6e649e', dark: '#4e4680' }, PA = { hi: '#d0c8ee', light: '#a49ad0', mid: '#7a70aa', dark: '#585088' };
+    const slab = (x, y, w) => { rect(mid, x, y, w, 5, (px, py, i, j) => (j === 0 ? '#d0c8ee' : j === 4 ? '#3a3266' : i < 2 ? '#a49ad0' : '#7a70aa')); poly(mid, [[x + 3, y + 5], [x + w - 3, y + 5], [x + w * 0.62, y + 5 + w * 0.3], [x + w * 0.4, y + 5 + w * 0.22]], (px, py) => (py < y + 8 ? '#585088' : px < x + w * 0.45 ? '#4e4680' : '#3a3266')); };
+    arch(mid, 146, 186, 44, 70, 6, PA); slab(136, 186, 64); stairs(mid, 92, 221, 6, 7, 6, 1, SP);
+    arch(mid, 452, 140, 34, 52, 5, PA); slab(444, 140, 50);
+    stairs(mid, 264, 112, 5, 7, 6, -1, SP, true); stairs(mid, 330, 232, 8, 6, 5, 1, SP); stairs(mid, 560, 196, 4, 7, 6, -1, SP);
+    const MR = ['#5a5498', '#8a88c8', '#b8c4ec', '#e8f4ff'];
+    for (const [x, y, s, a] of [[60, 120, 12, 0.3], [262, 160, 8, -0.5], [396, 96, 11, 1.2], [610, 150, 14, 2.2], [530, 84, 7, 0.8]]) {
+      const pts = [0, 2.2, 4.1].map((q, i) => [x + Math.cos(a + q) * s * (i === 1 ? 1.4 : 1), y + Math.sin(a + q) * s * (i === 1 ? 1.4 : 1)]);
+      shard(mid, pts, MR, '#ffffff'); P(mid, pts[0][0], pts[0][1], '#ffffff');
+    }
+    // near: great mirror blades rising out of the plane
+    const near = mk(), NR = ['#2a2658', '#433a78', '#6a6aa8', '#a8b8e0'];
+    for (const [x, w, h, l] of [[60, 16, 90, -14], [250, 11, 60, 10], [380, 20, 120, 22], [560, 13, 70, -8]]) {
+      shard(near, [[x - w, 312], [x + l, 312 - h], [x + w, 312]], NR, '#d8e4ff');
+      line(near, x + l, 312 - h, x + w * 0.2, 312, '#2a2658');
+    }
+    const er = ridge(172, 1, [3, 5]);
+    land(near, (x) => 300 - er(x) * 2, { edge: '#a8b8e0', light: '#2a2658', mid: '#1c1a44', dark: '#141230' }, { lit: 20 });
+    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: mid, f: 0.18, yf: 0.14, drift: 1.2 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'sparkle' };
+  };
+
+  // the Demon Lord's sigil: a ring with two great horns and a slit eye
+  function sigil(B, cx, cy, s, c, cd) {
+    for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) { const d = Math.hypot(x, y); if (d <= s && d > s * 0.62) P(B, cx + x, cy + y, y > s * 0.3 && x > 0 ? cd : c); }
+    for (const sg of [-1, 1]) for (let i = 0; i < s * 2.2; i++) { const t = i / (s * 2.2), x = cx + sg * (s * 0.55 + Math.sin(t * 2.2) * s * 0.75), y = cy - s * 0.6 - t * s * 1.5, w = Math.max(0, Math.round((1 - t) * 1.6)); for (let k = -w; k <= w; k++) P(B, x + k, y, sg > 0 && k === w ? cd : c); }
+    ell(B, cx, cy, Math.max(1, s * 0.16), s * 0.42, c);
+  }
+
+  S.throne = () => {
+    const sky = grad([[0, '#070306'], [0.35, '#12060c'], [0.6, '#200a10'], [0.78, '#3a0e10'], [0.9, '#6a1c12'], [1, '#a03c14']]);
+    // far: the back wall of the hall, pierced by tall windows of burning glass
+    const far = mk();
+    const GL = ['#6a1424', '#8a1c2a', '#4a1c5e', '#a8501e', '#74286a', '#9a1e24'];
+    const wins = [[40, 56, 30, 134], [200, 36, 38, 160], [360, 56, 30, 134], [520, 36, 38, 160]].map(([cx, y0, W, H]) => ({ cx, y0, W, H }));
+    const inWin = (w, dx, y, pad) => { const h2 = w.W / 2 + pad; if (Math.abs(dx) > h2 || y > w.y0 + w.H + pad) return false; return y >= w.y0 || (Math.hypot(Math.abs(dx) + h2, y - w.y0) <= h2 * 2 && Math.hypot(Math.abs(dx) - h2, y - w.y0) <= h2 * 2); };
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      let c = 0;
+      for (const w of wins) {
+        const dx = x - w.cx; if (Math.abs(dx) > w.W / 2 + 4) continue;
+        if (inWin(w, dx, y, 0)) {
+          const lx = dx + 100, ly = y - w.y0 + 200, lead = lx % 6 === 0 || ly % 11 === 0 || dx === 0;
+          const md = Math.hypot(dx, y - (w.y0 + w.H * 0.4)), med = md < w.W * 0.4;
+          if (med) c = md > w.W * 0.4 - 1.5 ? '#1a080c' : md > w.W * 0.4 - 3 ? '#e0a050' : '#4a1018';
+          else if (lead) c = '#1a080c';
+          else { const h = hash(Math.floor(lx / 6) * 31 + Math.floor(ly / 11) * 7 + w.cx); c = GL[Math.floor(h * GL.length)]; if (th(x, y) < 0.3 && y - w.y0 < w.H * 0.28) c = mix(c, '#ffc890', 0.3); }
+        } else if (inWin(w, dx, y, 4)) c = dx < 0 ? '#4a2228' : dx > w.W / 2 ? '#1e0c12' : '#2e141a';           // deep splayed reveal
+        if (c) break;
+      }
+      if (!c) { // dressed stone, darkening upward into the vaults, warming toward the lava glow below
+        const row = Math.floor(y / 10), bx = (x + (row & 1) * 12) % 24, joint = y % 10 === 0 || bx === 0;
+        const v = 0.42 + (hash(row * 53 + Math.floor((x + (row & 1) * 12) / 24)) - 0.5) * 0.3 - (y < 120 ? (120 - y) / 220 : 0);
+        c = tone(['#100608', '#1a0a0e', '#241014', '#30161a'], clamp(v), x, y);
+        if (joint) c = '#0c0406'; else if (y % 10 === 1 || bx === 1) c = mix(c, '#3a1c20', 0.5);
+        if (y > 190) c = mix(c, '#8a2a12', ((y - 190) / 130) * 0.55);
+      }
+      far.d[y * BW + x] = K(c);
+    }
+    for (const w of wins) { halo(far, w.cx, w.y0 + w.H * 0.55, w.W * 0.5, w.W * 1.5, '#7a2030', 0.22, 1.5, 0.45); sigil(far, w.cx, Math.round(w.y0 + w.H * 0.4) + 2, Math.round(w.W * 0.2), '#ffd080', '#a85a18'); rect(far, w.cx - w.W / 2 - 5, w.y0 + w.H + 4, w.W + 10, 3, (px, py, i, j) => (j === 0 ? '#5a2a26' : '#1a080c')); }
+    for (let x = 0; x < BW; x++) { // the gallery rail, and the glow of the lava far below it
+      for (let y = 236; y < 242; y++) P(far, x, y, y === 236 ? '#8a4428' : y < 239 ? '#3a1612' : '#1a0806');
+      if (x % 12 < 4) for (let y = 242; y < 258; y++) P(far, x, y, x % 12 === 0 ? '#8a4428' : x % 12 === 3 ? '#1a0806' : '#3a1612');
+      for (let y = 258; y < 262; y++) P(far, x, y, y === 258 ? '#8a4428' : '#1a0806');
+      for (let y = 262; y < BH; y++) { const t = (y - 262) / 58; P(far, x, y, tone(['#3a0e0c', '#5a160e', '#7a2410', '#a03a16', '#c0561c'], clamp(t * 1.05 + (hash(x >> 3) - 0.5) * 0.25), x, y)); }
+      for (let y = 242; y < 258; y++) if (x % 12 >= 4 && th(x, y) < (y - 242) / 30) P(far, x, y, '#5a160e');
+    }
+    // mid: two colossal pillars per turn, each hung with a banner of the Demon Lord; vault ribs overhead
+    const mid = mk(), PL = ['#0e0508', '#1a0a0e', '#2a1216', '#3c1a1c', '#56261e'];
+    const PW = 26;
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      const cx = ((x + 60) % 320) - 160; let c = 0;                                       // pillars at x = 100 and 420
+      const ax = Math.abs(cx);
+      if (ax <= PW + 6 && ((y > 30 && y < 48) || y > 296)) {                                // capital and plinth blocks
+        const u = cx / (PW + 6); c = tone(PL, clamp(0.7 - u * 0.45 - (y === 47 || y === 297 ? 0.6 : 0) + (y === 31 || y === 298 ? 0.25 : 0)), x, y);
+        if (y > 36 && y < 42 && (x & 3) === 0) c = PL[0];
+      } else if (ax <= PW) {
+        const u = cx / PW, fl = ((cx + 40) % 7) === 0, l = 0.58 - u * 0.42 + (u < -0.88 ? 0.35 : 0) - (fl ? 0.22 : 0);
+        c = tone(PL, clamp(l), x, y);
+        if (y > 180 && u > 0.2 && ((y - 180) / 140) * (u - 0.2) * 2.6 > th(x, y)) c = y > 250 ? '#a8401c' : '#6a2014';   // lava light licking the shaft
+      } else if (y < 34) {                                                                   // the vault: ribs springing from the capitals
+        const vx = ax - PW, rad = Math.hypot(vx - 134, y + 100);
+        if (rad < 138 && rad > 130) c = rad > 136 ? '#0c0406' : rad > 133 ? '#2e1418' : '#4a2224';
+        else if (rad >= 138) c = '#0e0508';
+      }
+      if (c) mid.d[y * BW + x] = K(c);
+    }
+    const banner = (x, y, w, h) => {
+      rect(mid, x - 4, y - 3, w + 8, 3, (px, py, i, j) => (j === 0 ? '#e0a050' : '#6a3a14')); P(mid, x - 5, y - 2, '#ffd080'); P(mid, x + w + 4, y - 2, '#ffd080');
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const tail = j - (h - w / 2), notch = tail > 0 && Math.abs(i - w / 2 + 0.5) < tail; if (notch) continue;
+        const fold = Math.sin((i / w) * Math.PI * 3 + 0.6), edge = i === 0 || i === w - 1 || (tail > -1 && Math.abs(Math.abs(i - w / 2 + 0.5) - tail) < 1.2);
+        const c = edge ? (i >= w / 2 ? '#7a4a14' : '#d09040') : i === 2 || i === w - 3 ? '#4a0c16' : tone(['#3a0812', '#5a101c', '#7a1a24', '#94282e'], clamp(0.5 + fold * 0.32 - (j / h) * 0.25), x + i, y + j);
+        P(mid, x + i, y + j, c);
+      }
+      sigil(mid, x + w / 2 - 0.5, y + 36, 8, '#e0a050', '#7a4a14');
+      for (let j = 0; j < 4; j++) { P(mid, x + w / 2 - 0.5, y + h - 2 + j + 2, '#d09040'); }
+    };
+    for (const X of [100, 420]) banner(X - 17, 54, 34, 140);
+    // near: one huge pillar in shadow, rimmed by the lava below, and chains with braziers
+    const near = mk(), NP = ['#060204', '#0e0608', '#180a0c', '#26100e'];
+    for (let y = 0; y < BH; y++) for (let k = -34; k <= 34; k++) {
+      const u = k / 34, fl = ((k + 40) % 9) === 0; let c = tone(NP, clamp(0.45 - u * 0.4 - (fl ? 0.2 : 0) + (u < -0.9 ? 0.3 : 0)), 300 + k, y);
+      if (u > 0.55 && ((y - 120) / 200) * (u - 0.55) * 4 > th(300 + k, y)) c = y > 240 ? '#8a3014' : '#4a160e';
+      if (k === 34) c = y > 160 ? '#b04a1a' : '#3a1210';
+      P(near, 300 + k, y, c);
+    }
+    const chain = (x0, len) => { for (let k = 0; k < len; k++) { if (k % 6 < 4) { P(near, x0, k, '#3a2224'); P(near, x0 + 1, k, '#120808'); } else { P(near, x0 - 1, k, '#4a2a2a'); P(near, x0 + 2, k, '#120808'); } } return len; };
+    for (const [x0, len] of [[120, 120], [530, 82]]) { // braziers hanging on chains
+      const y = chain(x0, len); chain(x0 - 8, len - 4); chain(x0 + 9, len - 4);
+      halo(near, x0, y + 1, 4, 30, '#ff7a2a', 0.42, 1.6);
+      poly(near, [[x0 - 11, y], [x0 + 12, y], [x0 + 7, y + 9], [x0 - 6, y + 9]], (px, py) => (py === y ? '#8a4a28' : px < x0 - 4 ? '#3a1a14' : '#1a0a08'));
+      for (let k = -9; k <= 9; k++) { const fh = 4 + Math.round(Math.abs(Math.sin(k * 1.7)) * 6 * (1 - Math.abs(k) / 11)); for (let j = 1; j <= fh; j++) P(near, x0 + k, y - j, j > fh - 2 ? '#ffd060' : j > fh * 0.5 ? '#ff9a2a' : '#e8501a'); }
+    }
+    return { sky, layers: [{ B: far, f: 0.08, yf: 0.06 }, { B: mid, f: 0.24, yf: 0, top: true }, { B: near, f: 0.58, yf: 0, top: true }], particles: 'embers' };
+  };
 })();
