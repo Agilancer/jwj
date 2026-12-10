@@ -424,10 +424,12 @@
     m.e(2, 40, 'tplat:u11:3:1');
     m.coinCol(2, 31, 6);
     // -- storey 4: checkpoint 2, then the set piece. A balloon ride up the cuckoo shaft: the big
-    //    Cuckoo Clock's bird punches right across it (only the clock's own side is safe, or go up
+    //    Cuckoo Clock's bird punches left across it (only the clock's own side is safe, or go up
     //    while the bird is in), then the tower's great pendulum sweeps the top of the shaft; time
     //    the drift left over the belfry floor under it (JUMP lets go of the balloons with a hop).
     m.set(7, 28, 'k');
+    // a short Bonestack patrols the shaft's foot; the stub pillar keeps it off the checkpoint
+    m.pillar(13, 28, 28); m.e(18, 28, 'bonestack:2');
     m.coins(10, 26, 8, -1);
     m.fill(22, 22, 22, 25, '#'); // the shaft's left wall
     m.e(24, 25, 'balloonblock');
@@ -490,7 +492,7 @@
     m.set(38, 7, 'o'); m.set(39, 7, 'o'); m.set(40, 7, '+'); m.set(41, 7, 'o'); m.set(42, 7, 'o'); m.set(43, 7, '1');
     m.coins(38, 4, 7); // on the gallery roof
     // -- the first trap: one rope
-    m.e(53, 3, 'rope:8:45:0'); m.coins(50, 9, 7, 1);
+    m.e(53, 3, 'rope:8:45:0'); m.coins(50, 9, 7, 1); m.coins(59, 13, 4); // the pillar between the traps
     // -- the second trap: rope, a hanging flat, rope
     m.e(67, 3, 'rope:8:45:0'); m.e(72, 3, 'swingplat:8:35:1:3:180'); m.e(77, 3, 'rope:8:45:180');
     m.coins(69, 8, 6);
@@ -498,6 +500,7 @@
     // -- the orchestra rail: the coins dip into it, and a trapdoor leads down into the pit (bonus)
     m.coins(85, 13, 6, 2);
     m.door(88, 15, { to: 'pit', door: 0, secret: true });
+    m.coins(90, 13, 3);
     m.set(94, 13, 'k'); // checkpoint 1, before the hardest part
     m.e(96, 10, 'discoblock:5'); // the masks out there dance (and hold still) for five seconds
     // -- the set piece, the Grand Drape: four swings and a rest flat over the long trap, a pair of
@@ -507,7 +510,7 @@
     m.str(106, 10, '------');
     m.e(112, 6, 'masks:2'); // over the flat's far end: they clear his head, not his jump for the next rope
     m.e(114, 3, 'rope:8:45:180'); m.e(119, 3, 'swingplat:8:40:1:3:90'); m.e(124, 3, 'rope:8:45:0');
-    m.coins(103, 12, 3); m.coins(115, 12, 3);
+    m.coins(103, 12, 3); m.coins(115, 12, 3); m.coins(119, 7, 3);
     m.coinCol(124, 4, 4);
     m.str(126, 5, '---'); m.set(127, 4, '3'); m.set(126, 4, '+'); m.set(128, 4, 'o');
     // -- the wings: the prompter's box (a Cuckoo Clock on top: time the hop), checkpoint 2, a Heart
