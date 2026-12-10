@@ -498,6 +498,9 @@
     };
     for (let i = 0; i < 4; i++) mk('ec_shy' + (i + 1), { ph: i, lick: i % 2 });
     mk('ec_shy_hide1', { shy: 1, ph: 0 }); mk('ec_shy_hide2', { shy: 1, ph: 2 }); mk('ec_shy_peek', { shy: 1, ph: 1, peek: 1 }); mk('ec_shy_hurt', { hurt: 1, ph: 3 });
+    // outline-only copies of the shy frames: the see-through ghost is drawn at ~78% and these go on top
+    // fully opaque, so it never loses its edge against a dark graveyard sky
+    for (const n of ['ec_shy_hide1', 'ec_shy_hide2', 'ec_shy_peek']) { const d = A.defs[n]; A.def(n + '_ol', P, d.rows.map((r) => r.replace(/[^o]/g, '.')), { ax: d.ax, ay: d.ay }); }
   }
 
   // ---------- Jack-o'-Trot (pumpkin walker that leaves a witch-flame) ----------
