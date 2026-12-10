@@ -238,7 +238,7 @@
     // ---- E. THE ROADS MEET (the chimney lets out here). Bell 2.
     m.door(150, 13, { hidden: true });
     m.set(154, 13, 'k');
-    m.str(157, 10, '?!?'); m.items.push({ x: 158, y: 10, item: 'heart' });
+    m.set(157, 10, '?'); m.e(158, 10, 'heartblock'); m.set(159, 10, '?'); // heals, or waits if Jamie is full
     // ---- F. SET PIECE "FONDUE GEYSERS": a 30-tile chocolate lake. Fudge geysers erupt on a beat
     //      (the fizz warns first): wait on a wafer post, ride a geyser up, cross the donut bridge
     //      before it drops, down to the next post, again. The far bank hides a surf-only tunnel.
@@ -254,14 +254,15 @@
     m.fill(197, 14, 198, 16, '#'); m.set(197, 13, '+'); m.e(198, 13, 'chest:1up');
     m.coins(192, 13, 5);
     // ---- G. CONCLUDE: off the bank (gem 3 sits in a pocket inside it: the coins at its foot run
-    //      into a soft wall), a last ducky pond, a blue gummy, a hidden 1UP, and the goal.
+    //      into a soft wall), a blue gummy guarding the last dock (stomp it from the bank top),
+    //      a last ducky pond, a hidden 1UP, and the goal.
     m.ground(201, 205, 10);
     m.fill(202, 11, 204, 13, '.'); m.fill(205, 11, 205, 13, 'f');
     m.set(203, 13, '3'); m.set(202, 13, 'o'); m.set(204, 13, 'o');
     m.coins(206, 13, 3);
 
+    m.e(209, 13, 'gummy:blu');
     pool(m, 214, 220); m.e(215, 14, 'ducky'); m.fill(212, 13, 213, 13, 's');
-    m.e(225, 13, 'gummy:blu'); m.e(229, 13, 'bogglob');
     m.set(223, 10, 'o'); m.hidden(224, 10, '1up'); m.set(225, 10, 'o');
     m.set(232, 13, 'E');
     const main = m.room({
@@ -283,17 +284,28 @@
       ],
     });
 
-    // ---- the COCOA CHIMNEY: a vertical coin shaft. Bubble vents float Jamie up between wafer
-    //      ledges past columns of coins; the top door lets out where the two roads meet.
-    const c = new R(14, 30, { theme: 'choco', indoor: true, music: 'candy', bgwall: 'all', ambient: 'embers' });
-    c.fill(0, 0, 13, 1, '#'); c.ground(0, 13, 29); c.fill(0, 0, 0, 29, '#'); c.fill(13, 0, 13, 29, '#');
-    c.door(2, 28, { to: 'main', door: 0 });
-    c.e(6, 28, 'bubblespawner:110:9');
-    c.str(9, 21, '----'); c.e(10, 20, 'bubblespawner:110:9:55');
-    c.str(1, 13, '----'); c.e(3, 12, 'bubblespawner:110:9');
-    c.str(7, 5, '------'); c.door(11, 4, { to: 'main', door: 1 });
-    c.coinCol(6, 19, 8); c.coinCol(10, 12, 7); c.coinCol(3, 5, 7); c.coins(7, 4, 3);
-    const chimney = c.room({ reachHints: [] });
+    // ---- the COCOA CHIMNEY: a vertical coin shaft. Bubble vents float Jamie up a zig-zag of
+    //      wafer ledges (5 rows a stage, so a ridden bubble always gets there before it pops),
+    //      past columns of coins, to a pinata party at the top. The top door lets out where the
+    //      two roads meet. A missed bubble only drops Jamie to the stage below.
+    const c = new R(14, 28, { theme: 'choco', indoor: true, music: 'candy', bgwall: 'all', ambient: 'embers' });
+    c.fill(0, 0, 13, 1, '#'); c.ground(0, 13, 27); c.fill(0, 0, 0, 27, '#'); c.fill(13, 0, 13, 27, '#');
+    c.door(2, 26, { to: 'main', door: 0 });
+    c.e(5, 26, 'bubblespawner:110:7');                                   // stage 1: floor -> ledge 1
+    c.str(7, 22, '-----'); c.e(9, 21, 'bubblespawner:110:7:0.7:40');      // stage 2: ledge 1 -> 2
+    c.str(3, 17, '-----'); c.e(5, 16, 'bubblespawner:110:7:0.7:80');      // stage 3: ledge 2 -> 3
+    c.str(7, 12, '-----'); c.e(9, 11, 'bubblespawner:110:7:0.7:20');      // stage 4: ledge 3 -> top
+    c.str(2, 7, '-------');
+    c.door(3, 6, { to: 'main', door: 1 });
+    c.e(7, 4, 'pinatablock:5:1up');                                     // the party: 5 bonks, coins each, a 1UP
+    c.coinCol(5, 20, 5); c.coinCol(9, 15, 5); c.coinCol(5, 10, 5); c.coinCol(9, 5, 5);
+    for (const [y, xs] of [[21, [7, 11]], [16, [3, 7]], [11, [7, 11]]]) for (const x of xs) c.set(x, y, 'o');
+    const chimney = c.room({ reachHints: [
+      [5, 26, 8, 21],      // vent 1 bubble: floor up to ledge 1      (L22_chimney)
+      [9, 21, 6, 16],      // vent 2 bubble: ledge 1 up to ledge 2    (L22_chimney)
+      [5, 16, 8, 11],      // vent 3 bubble: ledge 2 up to ledge 3    (L22_chimney)
+      [9, 11, 6, 6],       // vent 4 bubble: ledge 3 up to the top    (L22_chimney)
+    ] });
 
     J.addLevel(22, {
       name: 'Chocolate River', short: '22 CHOCOLATE RIVER', theme: 'choco', music: 'candy', tagline: 'RIDE THE RIVER OR RISE ABOVE IT!', secrets: 5, par: 260,
