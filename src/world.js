@@ -1076,10 +1076,11 @@
       if (this.slowmo > 0) this.slowmo--;
       p.update();
       this.wetCheck(p, room);
-      const slow = this.slowmo > 0;
+      // slowFoes: the clock block (src/blocks.js) slows foes, their shots and hazards marked slowable
+      const slow = this.slowmo > 0 || this.slowFoes > 0;
       for (const e of room.entities) {
         if (e.dead) continue;
-        if (slow && e.enemy && (this.t % 5 < 3)) { if (e.anim) e.anim(); continue; }
+        if (slow && (e.enemy || (this.slowFoes > 0 && (e.enemyShot || e.slowable))) && (this.t % 5 < 3)) { if (e.anim) e.anim(); continue; }
         if (!e.awake) { if (e.x + e.w > this.cam.x - 48 && e.x < this.cam.x + J.view.w + 48 && e.y < this.cam.y + J.view.h + 64 && e.y + e.h > this.cam.y - 96) e.awake = true; else if (!e.alwaysAwake) continue; }
         e.update();
         if (e.vy > 0.5 || e._wet) this.wetCheck(e, room);

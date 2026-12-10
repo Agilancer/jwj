@@ -159,7 +159,7 @@
         const put = () => {
           const L = game.level; if (!L || !L.player || L.t < 2) return setTimeout(put, 50);
           const r = L.room, tx = Math.floor(L.player.cx / 16), ty = Math.floor((L.player.y + L.player.h - 1) / 16);
-          list.forEach((spec, i) => { const e = J.spawnEntity(L, r, { spec, x: tx + 4 + i * gap, y: ty }); if (e) { e.room = r; r.entities.push(e); } });
+          list.forEach((spec, i) => { const e = J.spawnEntity(L, r, { spec, x: tx + 4 + i * gap, y: ty + (+q.get('spawny') || 0) }); if (e) { e.room = r; r.entities.push(e); } });
           if (L.refreshSolids) L.refreshSolids();
         };
         put();
