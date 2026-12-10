@@ -841,6 +841,72 @@
     return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: dial, f: 0.12, yf: 0.1 }, { B: mid, f: 0.26, yf: 0.2 }, { B: near, f: 0.46, yf: 0.32, off: 24 }, { B: top, f: 0.6, yf: 0.4, top: true }], particles: 'dust' };
   };
 
+  // Inside the clock tower's shaft (L19): a brick wall with tall leaded windows, and behind the glass the
+  // going train of the clock turning in its own dim light. Both layers tile vertically (tileY) so the
+  // climb keeps scrolling past new windows and wheels.
+  S.clockshaft = () => {
+    const sky = grad(['#0e080c', '#140c10', '#181014', '#140c10'], [0, 0.4, 0.75, 1]);
+    // ---- far: the clockwork behind the glass ----
+    const far = mk(), bp = ['#3a2620', '#6a4a30', '#98723f', '#c49a58'];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // the machine room's back wall: dark riveted plates
+      const u = x % 80, v = y % 64; let c = bay(x, y) < 0.5 ? '#1e1418' : '#24181c';
+      if (u === 0 || v === 0) c = '#120a0e'; else if (u === 1 || v === 1) c = '#2c1e20'; else if ((u === 5 || u === 75) && (v === 5 || v === 59)) c = '#3a2a28';
+      pt(far, x, y, c);
+    }
+    for (const [x, y, r] of [[120, 90, 70], [430, 230, 80], [300, 20, 50]]) for (const dy of [-H, 0, H]) halo(far, x, y + dy, 0, r, '#4a2e22', 0.6);
+    for (const x of [74, 214, 372, 520]) pillar(far, x, 0, H, 6, ['#1a1014', '#3e2c28', '#5e4634']); // arbors
+    // a dense train of wheels on a jittered grid (every window, wherever the parallax puts it, looks onto several)
+    const rw = J.rng(733), wheels = [];
+    for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 7; gx++) {
+      const r = 16 + rw() * 30;
+      wheels.push([R(gx * 91.4 + (gy & 1) * 45 + rw() * 22), R(gy * 80 + 30 + rw() * 24), R(r), Math.max(8, R(r * 0.45)), rw()]);
+    }
+    wheels.sort((a, b) => a[2] - b[2]); // small wheels first: the big ones overlap them, as if nearer
+    for (const [x, y, r, n, ph] of wheels) for (const dy of [-H, 0, H]) if (y + dy + r + 8 > 0 && y + dy - r - 8 < H) cog(far, x, y + dy, r, n, bp, ph, r > 40 ? 6 : 5);
+    for (const [x0, len] of [[250, 170], [560, 120]]) for (let y = 0; y < len; y++) { const X = x0 + (y % 6 < 3 ? 0 : 1); pt(far, X, y, y % 3 === 0 ? '#5c4432' : '#3e2c28'); pt(far, X + 1, y, '#140c10'); } // chains
+    { const x = 300, y = 200; for (let k = 0; k < 100; k++) { pt(far, x, (y - 100 + k + H) % H, '#5c4432'); pt(far, x + 1, (y - 100 + k + H) % H, '#24181c'); } disc(far, x, y, 9, '#6e5236'); disc(far, x - 1, y - 1, 6, '#8a6a44'); disc(far, x - 3, y - 3, 2, '#a8865a'); } // pendulum bob
+    // ---- near: the tower wall and its windows (the glass panes are holes onto the far layer) ----
+    const near = mk(), WIN = [107, 320, 533], ww = 30, wy0 = 46, wy1 = 286; // half-width; arch springs at wy0 + ww
+    const inWin = (x, y, g) => { // g: grow the shape by g px (frame rings)
+      for (const cx of WIN) {
+        const dx = x - cx; if (Math.abs(dx) > ww + g) continue;
+        if (y > wy1 + g) continue;
+        if (y >= wy0 + ww) return true;
+        const dy = y - (wy0 + ww); if (dx * dx + dy * dy <= (ww + g) * (ww + g)) return true;
+      }
+      return false;
+    };
+    const bk = ['#1c1014', '#2a181a', '#32201e', '#3c2824'];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (inWin(x, y, 0)) continue;
+      let c;
+      if (inWin(x, y, 2)) c = '#120a0e'; // dark reveal, then a stone frame
+      else if (inWin(x, y, 5)) { const lit = x - WIN.reduce((b, v) => (Math.abs(x - v) < Math.abs(x - b) ? v : b)) < 0; c = inWin(x, y - 1, 5) ? (lit ? '#5a4238' : '#3a2a28') : '#6e5444'; }
+      else if (inWin(x, y, 6)) c = '#120a0e';
+      else { // brick, 16 x 8, staggered, with a lit top edge and the odd darker brick
+        const row = y >> 3, bx = (x + (row & 1) * 8) >> 4, lx = (x + (row & 1) * 8) & 15, ly = y & 7, hh = J.hash(bx, row, 19);
+        c = lx === 0 || ly === 7 ? bk[0] : ly === 0 ? bk[3] : hh < 0.2 ? bk[1] : (hh > 0.85 && bay(x, y) < 0.5) ? bk[3] : bk[2];
+      }
+      pt(near, x, y, c);
+    }
+    for (const cx of WIN) { // leading: a centre mullion and transoms, iron with a lit edge
+      for (let y = wy0 + 2; y <= wy1; y++) { pt(near, cx - 1, y, '#3a2c2c'); pt(near, cx, y, '#160e12'); }
+      for (let y = wy0 + ww + 20; y < wy1; y += 48) for (let x = cx - ww; x <= cx + ww; x++) { pt(near, x, y, '#3a2c2c'); pt(near, x, y + 1, '#160e12'); }
+      for (let k = 0; k < 120; k++) { // two faint sheen streaks on the glass
+        const y = wy0 + ww + 10 + k * 1.6, x1 = cx - 22 + k * 0.32;
+        if (y > wy1 - 4) break;
+        if (bay(R(x1), R(y)) < 0.5) pt(near, x1, y, '#4a4656');
+        if (k % 2 === 0) pt(near, x1 + 5, y + 3, '#3a3846');
+      }
+      rect(near, cx - ww - 7, wy1 + 3, 2 * ww + 15, 4, '#6e5444'); rect(near, cx - ww - 7, wy1 + 3, 2 * ww + 15, 1, '#8a6c56'); rect(near, cx - ww - 7, wy1 + 7, 2 * ww + 15, 2, '#120a0e'); // sill
+    }
+    for (const x of [214, 426]) { // brass steam pipes between the windows
+      for (let y = 0; y < H; y++) { rect(near, x - 3, y, 7, 1, '#5c4430'); pt(near, x - 2, y, '#8a6a40'); pt(near, x + 3, y, '#2a1c18'); pt(near, x - 3, y, '#1c1014'); }
+      for (let y = 30; y < H; y += 80) { rect(near, x - 5, y, 11, 4, '#6e5236'); rect(near, x - 5, y, 11, 1, '#a07c4c'); rect(near, x - 5, y + 3, 11, 1, '#2a1c18'); }
+    }
+    return { sky, layers: [{ B: far, f: 0.14, yf: 0.14, tileY: true }, { B: near, f: 0.32, yf: 0.32, tileY: true }], particles: 'dust' };
+  };
+
   S.opera = () => {
     const sky = grad(['#16080f', '#2c0e18', '#481622', '#3a111b', '#200a11'], [0, 0.3, 0.6, 0.85, 1]);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x % 32) - 16, v = ((y + ((x / 32 | 0) % 2) * 16) % 32) - 16, d = Math.abs(u) + Math.abs(v); if (d === 9 || d < 2) { if (bay(x, y) < 0.7) pt(sky, x, y, '#5a1c28'); } }
@@ -1146,9 +1212,10 @@
     const FT = hills(far, 248, fd, ['#6e3432', '#7e3e38', '#904a3e', '#a45846', '#b8684e'], { exp: 0.85, haze: '#dc9264', h0: 192, h1: 262, hm: 0.85, bottom: 274 });
     { const D = icing(422, FT, 3, 10, 10, 214); for (let x = 0; x < W; x++) if (D[x] > 0) mvert(x, FT[x], FT[x] + D[x] * Math.min(1, (214 - FT[x]) / 12)); shade(far, ['#d8a888', '#e6bc9a', '#f2d2b0', '#faE2c4'.toLowerCase()], { rim: 2, sh: 1, haze: '#dc9264', h0: 190, h1: 262, hm: 0.6 }); }
     for (const fx of [118, 352, 520]) { let bx = fx; for (let x = fx - 20; x < fx + 20; x++) if (FT[wx(x)] > FT[wx(bx)]) bx = x; stream(far, bx - 2, 5, FT[wx(bx)] + 2, 250, ['#7a3e36', '#8a4a3c', '#9a5442', '#b06a4e', '#c8845e'], 5); }
-    // mid: stacked wafer cliffs glazed with chocolate; the great chocolate falls pour off them
-    const mid = mk(), r2 = J.rng(423);
-    const wf = ['#8a5638', '#a06842', '#b27a4e', '#c48c5a'], cr = ['#c4a07e', '#d8b894'];
+    // mid: stacked wafer mesas, flat-topped and hazed toward the sky (no chocolate-drip caps: those mark
+    // the real platforms in front); the great chocolate falls pour off them
+    const mid = mk(), r2 = J.rng(423), hz = (h, k = 0.34) => J.mixHex(h, '#e6a274', k);
+    const wf = ['#8a5638', '#a06842', '#b27a4e', '#c48c5a'].map((h) => hz(h)), cr = ['#c4a07e', '#d8b894'].map((h) => hz(h)), wo = hz('#6a3e28');
     const slab = (x0, y0, w, h) => {
       x0 = R(x0); w = R(w);
       for (let y = y0; y < y0 + h; y++) for (let k = 0; k < w; k++) {
@@ -1158,7 +1225,7 @@
         else if ((k + 3) % 6 === 0 || m % 5 === 2) c = wf[0];
         else if ((k + 2) % 6 === 0 || m % 5 === 3) c = wf[2];
         if (u < 0.07 && m > 0) c = wf[3]; else if (u > 0.8 && (u > 0.9 || bay(x, y) < 0.5)) c = c === wf[3] || c === wf[2] ? wf[1] : wf[0];
-        if (k === 0 || k === w - 1) c = '#6a3e28';
+        if (k === 0 || k === w - 1) c = wo;
         pt(mid, x, y, c);
       }
     };
@@ -1171,13 +1238,10 @@
         slab(sx, y, sw, sh); y += sh; first = false;
         rect(mid, sx + 1, y, sw - 2, 3, cr[1]); rect(mid, sx + 1, y + 2, sw - 2, 1, cr[0]); rect(mid, sx + sw * 0.8, y, sw * 0.2 - 1, 3, cr[0]); y += 3;
       }
-      const T = new Float32Array(W).fill(H + 10); for (let k = 0; k < w; k++) T[wx(x0 + k)] = top - 3;
-      const D = icing(424 + x0, T, 5, 7, 12, H); for (let k = -1; k <= w; k++) { const x = wx(x0 + k); mvert(x, top - 3, top - 3 + (k < 0 || k === w ? 3 : D[x])); }
-      mell(x0 + w * 0.32, top - 3, 6, 2.5); mell(x0 + w * 0.72, top - 3, 4, 2);
-      shade(mid, ['#3a1812', '#4c2216', '#64301e', '#86482c'], { rim: 2, sh: 2 });
+      rect(mid, x0, top - 1, w, 1, wo); rect(mid, x0 + 1, top, R(w * 0.8), 1, hz('#d8a070', 0.2)); // a plain wafer edge on top
     }
     fog(mid, 226, 270, '#b8744e', 0, 0.5, true);
-    const fcol = ['#4e2618', '#64321e', '#82462c', '#c48858', '#a8683e'];
+    const fcol = ['#4e2618', '#64321e', '#82462c', '#c48858', '#a8683e'].map((h) => hz(h, 0.26));
     const falls = [[188, 58, 176], [416, 54, 186], [22, 28, 198]];
     for (const [fx, fw, ft] of falls) {
       sheet(mid, fx, fw, ft - 2, 272, fcol, fx);
