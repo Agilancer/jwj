@@ -343,7 +343,13 @@
     c.ctx.putImageData(img, 0, 0);
     return c;
   };
-  const H = J.hash;
+  // same values as J.hash (every call here passes a seed), kept local so the per-pixel painters inline it
+  const H = (x, y, s) => {
+    let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
   const MIXC = new Map();
   const mix = (a, b, t) => { const k = a + b + t; let v = MIXC.get(k); if (v === undefined) { v = J.mixHex(a, b, t); MIXC.set(k, v); } return v; };
   const mod = (a, n) => ((a % n) + n) % n;
@@ -511,8 +517,8 @@
     if (lx === 15 || ly === 7) return P[1];
     const v = H(bx, row, 11);
     let c = v < 0.3 ? P[1] : v > 0.85 ? P[3] : P[2];
-    if (v > 0.5 && v < 0.62 && ly > 2 && ly < 6 && lx === 4 + Math.floor(v * 40) % 8 + (ly & 1)) c = P[0]; // hairline crack
-    if (v > 0.93 && ((lx + ly) & 1)) c = P[5];
+    if (v > 0.5 && v < 0.62 && ly > 2 && ly < 6) { const k = 4 + (Math.floor(v * 40) % 7) + (ly - 3); if (lx === k) c = P[0]; else if (lx === k + 1) c = P[3]; } // hairline crack
+    if (v > 0.93) c = mix(c, P[5], 0.5); // sooty brick
     return c;
   };
   BODY.metal = (P, wx, wy) => {
@@ -1062,6 +1068,22 @@
     }
     return D;
   }
+  // centre of the brick / panel / board a pixel belongs to, for bodies laid out on a grid
+  const stag = (wx, wy, bw, bh, off) => { const row = Math.floor(wy / bh), o = (row & 1) * off, bx = Math.floor((wx + o) / bw); return [bx * bw - o + (bw >> 1), row * bh + (bh >> 1)]; };
+  const GRIDCELL = {
+    masonry: (x, y) => stag(x, y, 16, 8, 8),
+    blocks: (x, y) => stag(x, y, 32, 16, 16),
+    scifi: (x, y) => stag(x, y, 32, 16, 16),
+    metal: (x, y) => stag(x, y, 16, 16, 0),
+    stage: (x, y) => stag(x, y, 32, 24, 0),
+    hull: (x, y) => stag(x, y, 16, 10, 8),
+    marble: (x, y, th) => { const o = th.marble || {}, bw = o.bw || 32; return stag(x, y, bw, o.bh || 16, o.stagger === undefined ? bw / 2 : o.stagger); },
+    planks: (x, y, th) => {
+      const o = th.plank || {}, pw = o.w || 8, len = o.len || 48, a = o.vert ? x : y, b = o.vert ? y : x;
+      const pi = Math.floor(a / pw), sh = Math.floor(H(pi, 0, 25) * len), bc = Math.floor((b + sh) / len) * len - sh + (len >> 1), ac = pi * pw + (pw >> 1);
+      return o.vert ? [ac, bc] : [bc, ac];
+    },
+  };
   function paintGround(B, room, tx, ty, th, depth) {
     const g = (x, y) => GROUNDLIKE.has(room.tileAt(x, y)) || (y >= room.h);
     const nb = { u: g(tx, ty - 1), d: g(tx, ty + 1), l: g(tx - 1, ty), r: g(tx + 1, ty) };
@@ -1071,17 +1093,23 @@
     const P = th.bodyPal, CO = th.capPal[0];
     const iUL = nb.u && nb.l && !g(tx - 1, ty - 1), iUR = nb.u && nb.r && !g(tx + 1, ty - 1), iDL = nb.d && nb.l && !g(tx - 1, ty + 1), iDR = nb.d && nb.r && !g(tx + 1, ty + 1);
     // depth: bilinear blend of the tile-distance field, ordered-dithered into the deep palette
-    let dth = null, d00 = 0, d10 = 0, d01 = 0, d11 = 0, any = false;
+    let dth = null, d00 = 0, any = false, cellAt = null, dvAt = null;
     if (depth && !th.noDeep) {
       const w = room.w, h = room.h, at = (x, y) => { x = x < 0 ? 0 : x >= w ? w - 1 : x; y = y < 0 ? 0 : y; return y >= h ? depth[(h - 1) * w + x] + (y - h + 1) : depth[y * w + x] || 0; };
       const here = at(tx, ty);
-      if (here >= 2) { dth = deepTheme(th); any = true; d00 = [at(tx - 1, ty - 1), at(tx, ty - 1), at(tx + 1, ty - 1), at(tx - 1, ty), here, at(tx + 1, ty), at(tx - 1, ty + 1), at(tx, ty + 1), at(tx + 1, ty + 1)]; }
+      cellAt = GRIDCELL[th.body] || null;
+      if (here >= 2 || (cellAt && here >= 1)) { dth = deepTheme(th); any = true; d00 = [at(tx - 1, ty - 1), at(tx, ty - 1), at(tx + 1, ty - 1), at(tx - 1, ty), here, at(tx + 1, ty), at(tx - 1, ty + 1), at(tx, ty + 1), at(tx + 1, ty + 1)]; }
+      // gridded bodies (bricks, panels, boards) switch to the deep palette a whole cell at a time, no dither
+      if (cellAt) dvAt = (x, y) => { const fx = x / 16 - 0.5, fy = y / 16 - 0.5, ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy; return at(ix, iy) * (1 - ax) * (1 - ay) + at(ix + 1, iy) * ax * (1 - ay) + at(ix, iy + 1) * (1 - ax) * ay + at(ix + 1, iy + 1) * ax * ay; };
     }
     for (let py = 0; py < TS; py++) {
       for (let px = 0; px < TS; px++) {
         const wx = tx * TS + px, wy = ty * TS + py;
         let t = th;
-        if (any) {
+        if (any && cellAt) {
+          const cp = cellAt(wx, wy, th);
+          if (dvAt(cp[0], cp[1]) + (lowf(cp[0], cp[1], 13, 7) - 0.5) * 1.3 > 2.45) t = dth;
+        } else if (any) {
           const fx = (px + 0.5) / 16 + 0.5, fy = (py + 0.5) / 16 + 0.5, ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, i = iy * 3 + ix;
           const dv = d00[i] * (1 - ax) * (1 - ay) + d00[i + 1] * ax * (1 - ay) + d00[i + 3] * (1 - ax) * ay + d00[i + 4] * ax * ay;
           if ((dv + (lowf(wx, wy, 13, 7) - 0.5) * 1.3 - 2.45) / 0.3 > (BAYER[(wx & 3) + ((wy & 3) << 2)] + 0.5) / 16) t = dth;
@@ -1927,7 +1955,21 @@
         break;
       }
       case 'urchin': {
-        for (let s = 0; s < 2; s++) { const cx = 4 + s * 8, cy = 11; for (let a = 0; a < 12; a++) { const ang = Math.PI + (a / 11) * Math.PI; for (let r = 4; r < 8; r++) pt(Math.round(cx + Math.cos(ang) * r), Math.round(cy + Math.sin(ang) * r), r === 7 ? P[3] : P[0]); } for (let y = -3; y <= 3; y++) for (let x = -4; x <= 3; x++) { const d = (x + 0.5) * (x + 0.5) / 16 + y * y / 10; if (d <= 1) pt(cx + x, cy + y, d > 0.7 ? P[0] : x + y < -2 ? P[3] : x + y > 1 ? P[1] : P[2]); } }
+        // two sea urchins: a small round body bristling with long thin spines (dark root, pale tip)
+        for (let s = 0; s < 2; s++) {
+          const cx = 4 + s * 8, cy = 12.5;
+          for (let a = 0; a < 7; a++) {
+            const ang = Math.PI * (1 + a / 6) + (s ? 0.12 : -0.12) * (a & 1), len = a & 1 ? 6 : 8.5;
+            for (let r = 2; r <= len; r += 0.4) {
+              const x = Math.floor(cx + Math.cos(ang) * r), y = Math.floor(cy + Math.sin(ang) * r);
+              if (y < 15) pt(x, y, r > len - 1.6 ? P[3] : r > len - 3.5 ? P[2] : P[1]);
+            }
+          }
+          for (let y = -2; y <= 2; y++) for (let x = -3; x <= 2; x++) {
+            const d = ((x + 0.5) * (x + 0.5)) / 9 + ((y + 0.5) * (y + 0.5)) / 6.2;
+            if (d <= 1) pt(cx + x, Math.floor(cy) + y, d > 0.6 ? P[0] : x + y < -1 ? P[2] : P[1]);
+          }
+        }
         for (let x = 0; x < 16; x++) pt(x, 15, P[0]);
         break;
       }
@@ -2009,7 +2051,7 @@
   function wallColor(th, wx, wy) {
     const P = th.bgwall;
     switch (th.wall || ((th.body === 'masonry' || th.body === 'metal' || th.decor === 'castle' || th.decor === 'lava') ? 'brick' : 'rubble')) {
-      case 'brick': { const row = Math.floor(wy / 8), off = (row & 1) * 8, lx = mod(wx + off, 16), ly = mod(wy, 8); if (lx === 0 || ly === 0) return P[0]; if (ly === 1) return P[2]; return H(Math.floor((wx + off) / 16), row, 97) < 0.2 && ((wx + wy) & 1) ? P[0] : P[1]; }
+      case 'brick': { const row = Math.floor(wy / 8), off = (row & 1) * 8, lx = mod(wx + off, 16), ly = mod(wy, 8); if (lx === 0 || ly === 0) return P[0]; if (ly === 1) return P[2]; return H(Math.floor((wx + off) / 16), row, 97) < 0.22 ? mix(P[1], P[0], 0.45) : P[1]; }
       case 'blocks': { const row = Math.floor(wy / 16), off = (row & 1) * 16, lx = mod(wx + off, 32), ly = mod(wy, 16); if (lx === 0 || ly === 0) return P[0]; if (ly === 1 || lx === 1) return P[2]; const g = CARVE[Math.floor(H(Math.floor((wx + off) / 32), row, 98) * CARVE.length)]; if (H(Math.floor((wx + off) / 32), row, 99) < 0.3 && lx >= 12 && lx < 20 && ly >= 4 && ly < 12 && g[ly - 4][lx - 12] === '#') return P[0]; return P[1]; }
       case 'planks': { const lx = mod(wx, 8), bi = Math.floor(wx / 8), seam = mod(wy + Math.floor(H(bi, 0, 100) * 64), 64); if (lx === 0 || seam === 0) return P[0]; if (lx === 1) return P[2]; if (seam === 4 && lx === 4) return P[0]; return P[1]; }
       case 'wallpaper': { const u = mod(wx, 16), v = mod(wy, 24), d = Math.abs(u - 8) + Math.abs(v - 12) * 0.66; if (u === 0) return P[0]; if (d < 2) return P[2]; if (d >= 5 && d < 6) return P[2]; if (d < 7 && ((u + v) & 1)) return mix(P[1], P[2], 0.5); return P[1]; }
@@ -2043,6 +2085,28 @@
     if (open(tx, ty - 1)) for (let px = 0; px < 16; px++) { put(B, X0 + px, Y0, P[0]); put(B, X0 + px, Y0 + 1, mix(rim, P[0], 0.5)); put(B, X0 + px, Y0 + 2, P[0]); }
     if (open(tx + 1, ty)) for (let py = 0; py < 16; py++) { put(B, X0 + 13, Y0 + py, P[0]); put(B, X0 + 14, Y0 + py, mix(rim, P[1], 0.4)); put(B, X0 + 15, Y0 + py, P[0]); }
     if (open(tx - 1, ty)) for (let py = 0; py < 16; py++) { put(B, X0, Y0 + py, P[0]); put(B, X0 + 1, Y0 + py, rim); put(B, X0 + 2, Y0 + py, P[0]); }
+  }
+
+  // the fake-wall sprite copies one tile of ground interior; pick the candidate whose mean colour and texture
+  // are closest to the ground's typical look, so a secret wall does not stand out as a dark or flat square
+  function fakeOrigin(th) {
+    const cands = [];
+    for (let k = 0; k < 14; k++) {
+      const ox = 16 * (40 + k * 7), oy = 16 * (18 + ((k * 5) % 9));
+      let r = 0, g = 0, bl = 0, r2 = 0;
+      for (let py = 0; py < 16; py += 2) for (let px = 0; px < 16; px += 2) {
+        const h = bodyColor(th, ox + px, oy + py), n = parseInt(h.slice(1, 7), 16);
+        const cr = n >> 16, cg = (n >> 8) & 255, cb = n & 255, l = cr + cg + cb;
+        r += cr; g += cg; bl += cb; r2 += l * l;
+      }
+      const m = [r / 64, g / 64, bl / 64], ml = m[0] + m[1] + m[2];
+      cands.push({ ox, oy, m, sd: Math.sqrt(Math.max(0, r2 / 64 - ml * ml)) });
+    }
+    const avg = [0, 1, 2].map((i) => cands.reduce((a, c) => a + c.m[i], 0) / cands.length);
+    const sds = cands.map((c) => c.sd).sort((a, b) => a - b), msd = sds[sds.length >> 1];
+    let best = cands[0], bs = Infinity;
+    for (const c of cands) { const sc = Math.abs(c.m[0] - avg[0]) + Math.abs(c.m[1] - avg[1]) + Math.abs(c.m[2] - avg[2]) + Math.abs(c.sd - msd) * 0.5; if (sc < bs) { bs = sc; best = c; } }
+    return [best.ox, best.oy];
   }
 
   // ---------------- prerender a room ----------------
@@ -2093,7 +2157,7 @@
       S.crumble = [0, 1, 2].map((stg) => mk((b) => paintCrumble(b, th, stg)));
       S.cracked = mk((b) => paintCracked(b, th));
       // fake wall: the ground interior, grid-aligned so tiled patterns line up with the real ground
-      S.fake = mk((b) => { for (let py = 0; py < 16; py++) for (let px = 0; px < 16; px++) put(b, px, py, bodyColor(th, px + 16 * 48, py + 16 * 20)); });
+      S.fake = mk((b) => { const [ox, oy] = fakeOrigin(th); for (let py = 0; py < 16; py++) for (let px = 0; px < 16; px++) put(b, px, py, bodyColor(th, px + ox, py + oy)); });
       S.conv = [0, 1, 2, 3].map((f) => mk((b) => paintConveyor(b, th, f)));
       this.sprites[themeName] = S;
       return S;
@@ -2149,7 +2213,7 @@
       else if (px === 13 || py === 13) c = mix(G[1], G[2], 0.5);
       if ((px === 0 || px === 15) && (py === 0 || py === 15)) c = null;
       for (const [cx, cy] of [[3, 3], [11, 3], [3, 11], [11, 11]]) { if (px === cx && py === cy) c = G[4]; else if (px === cx + 1 && py === cy + 1) c = G[1]; }
-      if (!used && f >= 0 && px > 1 && py > 1 && px < 14 && py < 14) { const d = px + py - (f * 9 + 2); if (d >= 0 && d < 3) c = d === 1 ? '#ffffff' : '#fff8d0'; }
+      if (!used && f >= 0 && px > 1 && py > 1 && px < 14 && py < 14) { const d = px + py - (f * 9 + 2); if (d === 0) c = '#fffbe4'; else if (d === 1) c = mix(G[3], '#ffffff', 0.55); }
       put(b, px, py, c);
     }
     if (!used) {
