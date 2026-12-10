@@ -76,46 +76,46 @@
   // side (3/4) view, facing right: hair swept up and back into the bun, shaved side with the ear
   head('j_head', `
     ..............
-    .......ooo....
-    .....oozzyoo..
-    ...ooyzyyyyhoo
-    ..ohhhyyhhhhho
-    .oDDHhhhhhhhHo
-    .oddDHHHhhhlso
-    .odDddDSsssslo
-    .oddSSdsseseso
-    .odDsSdssesess
-    ..oDdduussSmso
-    ...oDuuuuuuuo.
+    ......oooo....
+    ....oozzyyoo..
+    ...ozyyzzyyho.
+    ..ohyyhyyyyhho
+    .oDHhhyhhhhlso
+    .oddDHhssssslo
+    .odDdSSsesseso
+    .oddSsSsesseso
+    .odDdSdsssssss
+    ..oDdsssssSmso
+    ...oDssssssSo.
     ....ooooooooo.
   `, 'j_bun', 0, 0, 'f');
-  face('j_head_blink', 'j_head', [[8, 8, 's'], [11, 8, 's'], [7, 9, 'S'], [12, 9, 'e']]);
-  face('j_head_hurt', 'j_head', [[8, 7, 'H'], [11, 7, 'H'], [8, 8, 's'], [11, 8, 's'], [7, 9, 'e'], [12, 9, 'e'], [10, 10, 'o'], [11, 10, 'o'], [10, 11, 'm'], [11, 11, 'o']]);
-  face('j_head_happy', 'j_head', [[8, 8, 's'], [11, 8, 's'], [7, 8, 'e'], [9, 8, 'e'], [12, 8, 'e'], [10, 8, 'e'], [8, 9, 's'], [11, 9, 's'], [9, 10, 'o'], [10, 10, 'W'], [11, 10, 'W'], [12, 10, 'o'], [10, 11, 'm'], [11, 11, 'o']]);
-  face('j_head_up', 'j_head', [[8, 7, 'e'], [11, 7, 'e'], [8, 9, 's'], [11, 9, 's'], [10, 10, 's'], [11, 10, 'o']]);
-  face('j_head_grit', 'j_head', [[8, 8, 'H'], [11, 8, 'H'], [7, 8, 'S'], [12, 8, 'H'], [10, 10, 'W'], [11, 10, 'W'], [9, 10, 'o'], [12, 10, 'o']]);
-  face('j_head_shock', 'j_head', [[8, 7, 'e'], [11, 7, 'e'], [10, 10, 'o'], [11, 10, 'o'], [10, 11, 'o'], [11, 11, 'm']]);
+  face('j_head_blink', 'j_head', [[8, 7, 's'], [11, 7, 's'], [7, 8, 'e'], [10, 8, 'e']]);
+  face('j_head_hurt', 'j_head', [[8, 6, 's'], [11, 6, 's'], [7, 6, 'H'], [12, 6, 'H'], [8, 7, 'e'], [7, 7, 's'], [8, 8, 's'], [7, 8, 'e'], [11, 7, 'e'], [12, 7, 's'], [11, 8, 's'], [12, 8, 'e'], [10, 10, 'o'], [11, 10, 'o'], [11, 11, 'm']]);
+  face('j_head_happy', 'j_head', [[8, 7, 's'], [11, 7, 's'], [7, 8, 'e'], [10, 8, 'e'], [10, 10, 'o'], [11, 10, 'o'], [11, 11, 'm']]);
+  face('j_head_up', 'j_head', [[8, 6, 'e'], [11, 6, 'e'], [8, 8, 's'], [11, 8, 's'], [8, 5, 'H'], [11, 5, 'H']]);
+  face('j_head_grit', 'j_head', [[7, 6, 'H'], [8, 7, 'H'], [11, 7, 'H'], [12, 6, 'H'], [8, 6, 's'], [11, 6, 's'], [9, 10, 'o'], [10, 10, 'W'], [11, 10, 'W'], [12, 10, 'o']]);
+  face('j_head_shock', 'j_head', [[8, 5, 'H'], [11, 5, 'H'], [8, 6, 's'], [11, 6, 's'], [10, 10, 'o'], [11, 10, 'o'], [10, 11, 'o'], [11, 11, 'm']]);
   // facing the camera: bun peeks over the crown, undercut and ears on both sides
   head('j_head_front', `
     ..............
     ..............
     ....oooooo....
-    ...ohyzzyhho..
-    ..ohyzyyyhhHo.
-    .oDHhyhhhhHDo.
-    .odHsslsssHdo.
-    oSdssssssssdSo
-    osdsessssesdso
-    .odsessSsesdo.
-    .oDussmSssuDo.
-    ..oDuuuuuuDo..
+    ...ohyzzyho...
+    ..ohyzyyzyho..
+    .oDHhyhhyhHDo.
+    .odHssssssHdo.
+    .odssssssssdo.
+    oSdssessessdSo
+    osdSsessesSdso
+    .oSsssSSsssSo.
+    ..oSssssssSo..
     ...oooooooo...
   `, 'j_bun_f', 4, 0, 'b');
-  face('j_head_front_blink', 'j_head_front', [[4, 8, 's'], [9, 8, 's']]);
+  face('j_head_front_blink', 'j_head_front', [[5, 8, 's'], [8, 8, 's'], [4, 9, 'e'], [9, 9, 'e']]);
   // big grin with a wink, for the thumbs up
-  face('j_head_grin', 'j_head_front', [[3, 9, 'e'], [4, 8, 'e'], [5, 9, 'e'], [4, 9, 's'], [3, 10, 'S'], [10, 10, 'S'], [4, 10, 'o'], [5, 10, 'W'], [6, 10, 'W'], [7, 10, 'W'], [8, 10, 'W'], [9, 10, 'o'], [4, 11, 'u'], [5, 11, 'o'], [6, 11, 'm'], [7, 11, 'm'], [8, 11, 'o'], [9, 11, 'u']]);
+  face('j_head_grin', 'j_head_front', [[5, 8, 's'], [4, 9, 'e'], [5, 9, 'e'], [4, 7, 'H'], [5, 10, 'o'], [6, 10, 'W'], [7, 10, 'W'], [8, 10, 'o'], [6, 11, 'm'], [7, 11, 'm']]);
   // both eyes shut in a happy squint, for the dance
-  face('j_head_joy', 'j_head_front', [[3, 9, 'e'], [4, 8, 'e'], [5, 9, 'e'], [4, 9, 's'], [8, 9, 'e'], [9, 8, 'e'], [10, 9, 'e'], [9, 9, 's'], [3, 10, 'S'], [10, 10, 'S'], [5, 10, 'o'], [6, 10, 'W'], [7, 10, 'W'], [8, 10, 'o'], [6, 11, 'm'], [7, 11, 'm']]);
+  face('j_head_joy', 'j_head_front', [[5, 8, 's'], [5, 9, 's'], [8, 8, 's'], [8, 9, 's'], [3, 9, 'e'], [4, 8, 'e'], [5, 9, 'e'], [8, 9, 'e'], [9, 8, 'e'], [10, 9, 'e'], [5, 10, 'o'], [6, 10, 'W'], [7, 10, 'W'], [8, 10, 'o'], [6, 11, 'm'], [7, 11, 'm']]);
   // from behind: the bun and its tie, shaved back and sides
   head('j_head_back', `
     ..............
