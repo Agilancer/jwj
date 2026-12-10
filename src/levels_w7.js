@@ -151,7 +151,7 @@
     const main = m.room({
       swim: true, music: 'underwater', bg: 'beach',
       bgRects: [[0, 20, 124, 31], [2, 8, 13, 17], [100, 4, 125, 8], [66, 16, 72, 18], [42, 16, 48, 18], [116, 15, 118, 19]],
-      reachHints: [[34, 9, 31, 3], [3, 17, 6, 11]],
+      reachHints: [[34, 9, 31, 3]],
     });
 
     // ---------- bonus: the Pearl Grotto (a current loop with a red-coin ring) ----------
@@ -283,8 +283,7 @@
     m.set(262, 12, 'E');
 
     const main = m.room({
-      bgRects: [[171, 11, 198, 13], [163, 11, 169, 12]],
-      reachHints: [[24, 12, 36, 10], [57, 10, 78, 12], [104, 9, 127, 9], [104, 9, 127, 3], [150, 9, 163, 9], [185, 13, 189, 13], [233, 12, 258, 12]],
+      bgRects: [[171, 11, 198, 13], [163, 11, 170, 13]],
     });
 
     // ---------- the ghost ship's interior: a two-switch airlock ----------
@@ -419,7 +418,6 @@
 
     const main = m.room({
       bgRects: [[31, 26, 39, 133], [40, 130, 41, 133], [27, 70, 30, 72], [68, 137, 76, 140]],
-      reachHints: [[67, 49, 73, 20], [25, 27, 17, 26], [15, 26, 6, 25]],
     });
     // the gale: a getter, so the player, the streaks and the debris all read the same gust
     const CYCLE = 420;
@@ -517,7 +515,8 @@
     // coin in the birdhouse high on the wall (Jamie can't reach it)
     rock(122, 13, 125);
     m.fill(123, 0, 125, 9, '#');
-    m.e(123, 12, 'gate:a:3'); m.e(122, 6, 'birdslot:a');
+    for (let x = 123; x <= 125; x++) m.e(x, 12, 'gate:a:3'); // three gates deep: no blinking past
+    m.e(122, 6, 'birdslot:a');
 
     // ---------- the Slingstar's trench (Slingstar alone) ----------
     rock(126, 16, 137);
@@ -551,7 +550,7 @@
     m.set(246, 10, 'E');
 
     const main = m.room({
-      reachHints: [[16, 13, 27, 13], [50, 13, 67, 13], [50, 13, 72, 6], [90, 13, 105, 11], [150, 12, 171, 12], [184, 12, 203, 8], [216, 8, 242, 10]],
+      reachHints: [[150, 12, 171, 12], [184, 12, 203, 8]],
     });
 
     // ---------- bonus: the Sentinel's Vault (a sentinel is the only step up to gem 3; a domino row pays out) ----------
