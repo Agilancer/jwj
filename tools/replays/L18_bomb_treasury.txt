@@ -1,4 +1,4 @@
-# Level 18 main, reachHint [94,11,97,9]: from the shelf under the lock-B lintel, bump the Bomb Block;
+# Level 18 main, route [94,11,97,9] (demo: reach.js finds it without a hint now): from the shelf under the lock-B lintel, bump the Bomb Block;
 # its blast breaks the crate seal beside it, then hop up into the alcove and take the treasury door.
 # run: node tools/drive.js "level=18&x=93&y=11" .scratch/r18b @tools/replays/L18_bomb_treasury.txt
 # expect ["seal",0,0] (both crates gone), ["alcove",97..98,9], then ["treasury",...]

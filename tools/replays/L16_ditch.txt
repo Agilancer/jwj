@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [233,11,244,11]: the last aim barrel fired RIGHT crosses the ditch to the bell knoll.
+# Level 16 main, route [233,11,244,11] (demo: reach.js finds it without a hint now): the last aim barrel fired RIGHT crosses the ditch to the bell knoll.
 # run: node tools/drive.js "level=16&x=232&y=11" .scratch/r16l @tools/replays/L16_ditch.txt
 # __aim(tx,dir) taps jump the moment the aim barrel in column tx points at dir (0 up, 1 up-right, 2 right): keyboard events only.
 # expect ["main",242..246,11,...]

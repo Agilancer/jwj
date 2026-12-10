@@ -1,4 +1,4 @@
-# Level 19 main, reachHint [24,28,21,20] (the set piece): bump the Balloon Block, steer out from under
+# Level 19 main, route [24,28,21,20] (demo: reach.js finds it without a hint now) (the set piece): bump the Balloon Block, steer out from under
 # it, and float up the cuckoo shaft keeping away from each clock's side as it comes level (the clock on
 # the right wall: hug the right wall behind it), then drift left over the belfry floor and let go.
 # run: node tools/drive.js "level=19&x=24&y=28" .scratch/r19c @tools/replays/L19_balloon_shaft.txt

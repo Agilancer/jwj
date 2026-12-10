@@ -1,4 +1,4 @@
-# Level 17 main, reachHint [141,13,142,5]: Grapple Hook straight up (hold UP + action) under the first
+# Level 17 main, route [141,13,142,5] (demo: reach.js finds it without a hint now): Grapple Hook straight up (hold UP + action) under the first
 # hanging rail; the reel flings Jamie up through it. Then the high road to the gatehouse roof.
 # run: node tools/drive.js "level=17&x=140&y=13&power=grapple" .scratch/r17e @tools/replays/L17_grapple_rail.txt
 # __hop(edges) runs right and jumps as Jamie passes each edge (px), landing between jumps.

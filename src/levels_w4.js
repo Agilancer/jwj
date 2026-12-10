@@ -104,14 +104,9 @@
     m.ground(242, 253, 12);
     m.set(251, 11, 'E');
     const main = m.room({
-      reachHints: [
-        [51, 13, 53, 6], // intro barrel to the hay bank
-        [75, 12, 76, 6], // Seed Pouch beanstalk on the stump, up through the loft floor
-        [86, 13, 98, 13], [101, 13, 108, 8], [114, 9, 131, 13], // develop chains
-        [143, 12, 160, 12], [161, 12, 180, 13], [161, 12, 164, 4], // twist; the cellar ledge
-        [192, 13, 229, 11], [192, 13, 204, 3], // mill run
-        [233, 11, 244, 11], [233, 11, 241, 5], // the last ditch; the moon ledge
-      ],
+      // (the checker flies the barrels itself now; it doesn't take the aim barrel's up-right shot
+      // into the mill attic: replay L16_mill_attic)
+      reachHints: [[192, 13, 204, 3]], // the mill attic secret
     });
     // -- bonus: the Cider Cellar. A red ring starts the clock; the red coins hang on barrel lines.
     const c = new R(30, 15, { theme: 'pumpkin', indoor: true, bgwall: 'all', music: 'spooky', ambient: 'motes' });
@@ -125,7 +120,7 @@
     for (const [x, y] of [[8, 8], [11, 5], [14, 5], [25, 6], [13, 12], [20, 12]]) c.e(x, y, 'redcoin');
     c.coins(10, 12, 3); c.coins(15, 12, 4);
     c.set(4, 9, 'T'); c.set(27, 10, 'T');
-    const cellar = c.room({ reachHints: [[8, 12, 22, 6]] });
+    const cellar = c.room();
     J.addLevel(16, {
       name: 'Pumpkin Hollow', short: '16 PUMPKIN HOLLOW', theme: 'pumpkin', music: 'spooky', tagline: 'RIDE THE CIDER BARRELS!', secrets: 4, par: 240,
       rooms: { main, cellar },
@@ -220,14 +215,8 @@
     m.coins(235, 11, 5, -1);
     m.set(247, 13, 'E');
     const main = m.room({
-      reachHints: [
-        [35, 13, 44, 13], // the blue ghost bridge
-        [61, 13, 70, 7], // the ghost stair
-        [117, 13, 121, 13], // the boomerang rings the green bell through the ghost gate of the mausoleum
-        [141, 13, 142, 5], // Grapple Hook straight up onto the first rail
-        [143, 13, 161, 13], [143, 13, 180, 13], // Surf Board: gem 2 under the sunken roof; the far bank
-        [205, 13, 223, 13], // the bell gauntlet
-      ],
+      // (a switch rung by a thrown boomerang isn't simulated)
+      reachHints: [[117, 13, 121, 13]], // the boomerang rings the green bell through the ghost gate
     });
     // -- bonus: the Crypt. Its bells only ring in here (colour state is per room).
     const c = new R(44, 15, { theme: 'graveyard', indoor: true, bgwall: 'all', music: 'spooky', ambient: 'motes' });
@@ -243,7 +232,7 @@
     for (const [x, y] of [[37, 11], [37, 12], [39, 11], [39, 12], [38, 10]]) c.e(x, y, 'sblock:yellow');
     c.coins(17, 9, 9); c.coins(31, 12, 5); c.coins(6, 12, 6);
     c.set(12, 9, 'T'); c.set(33, 9, 'T');
-    const crypt = c.room({ reachHints: [[15, 12, 27, 12]] });
+    const crypt = c.room();
     J.addLevel(17, {
       name: 'Gravestone Grove', short: '17 GRAVESTONE GROVE', theme: 'graveyard', music: 'spooky', tagline: 'RING THE SPIRIT BELLS!', secrets: 3, par: 260,
       rooms: { main, crypt },
@@ -322,21 +311,19 @@
     m.e(222, 13, 'tele:m'); m.e(187, 7, 'tele:m');
     m.fill(224, 3, 228, 10, '#'); m.e(224, 13, 'lasergrid:3');
     m.set(228, 13, '3'); m.set(226, 13, 'o'); m.set(227, 13, 'o'); m.set(226, 12, '+');
-    // the closet's way out (a cloak that runs out or is lost inside must not trap him): a mirror to
-    // a high shelf he drops down from, too high to reach from the floor, so it is no way in
-    m.e(225, 13, 'tele:j'); m.str(215, 7, '---'); m.e(216, 6, 'tele:j');
+    // the closet's way out (a cloak that runs out or is lost inside must not trap him): a mirror up
+    // to a sealed booth in the closet's roof; its blue switch drops the booth's wall and he jumps
+    // down to the hall. Nothing gets in from outside (no flight, no thrown boomerang).
+    m.e(225, 13, 'tele:j');
+    m.fill(225, 5, 227, 6, '.'); m.set(225, 4, '.'); m.e(226, 6, 'tele:j'); m.e(225, 4, 'switch:blue');
+    m.set(224, 5, '.'); m.set(224, 6, '.'); m.e(224, 5, 'sblock:blue:on'); m.e(224, 6, 'sblock:blue:on');
     m.coins(215, 11, 3);
     // -- the upper hall: the walk home to the bell, a Shygeist and Mr. Vanish
     m.e(170, 7, 'bonestack:2');
     m.e(158, 5, 'vanish:6');
     m.coins(176, 6, 5); m.coins(150, 6, 5);
     m.set(143, 7, 'E');
-    const main = m.room({
-      reachHints: [
-        [20, 13, 5, 6], // the gallery mirror pair to the portrait alcove (gem 1)
-        [94, 11, 97, 9], // the Bomb Block blows the crate seal of the treasury alcove
-      ],
-    });
+    const main = m.room();
     // -- the Library: dark, lamps to light, shelves to climb; key B on the top shelf, gem 2 in
     //    the far top corner
     const l = new R(48, 17, { theme: 'manor', indoor: true, bgwall: 'all', dark: true, ambient: 'motes', music: 'spooky' });
@@ -459,14 +446,7 @@
     m.e(20, 20, 'gate:b:9:lift:2');
     m.fill(19, 3, 19, 10, '#'); m.fill(23, 3, 23, 10, '#');
     m.set(21, 10, '3'); m.set(20, 10, '+'); m.coins(20, 7, 3);
-    const main = m.room({
-      reachHints: [
-        [11, 64, 3, 64], // the gale spins the pinwheel: the closet gates lift
-        [22, 37, 25, 31], // the Bridge Block ladder to the loft nook
-        [24, 28, 21, 20], // the balloon ride up the cuckoo shaft
-        [21, 20, 21, 11], // the gale spins the belfry pinwheel: the lift climbs to gem 3
-      ],
-    });
+    const main = m.room();
     // -- bonus: the Gear Loft. Ride the great gear ring round the loft; gem 2 at its crown.
     const g = new R(30, 15, { theme: 'clocktower', indoor: true, bgwall: 'all', ambient: 'dust', music: 'spooky' });
     g.fill(0, 0, 29, 1, '#'); g.ground(0, 29, 13); g.fill(0, 0, 0, 14, '#'); g.fill(29, 0, 29, 14, '#');

@@ -1,4 +1,4 @@
-# Level 19 main, reachHint [11,64,3,64] (the forced gale use): face the pinwheel, blow it with the
+# Level 19 main, route [11,64,3,64] (demo: reach.js finds it without a hint now) (the forced gale use): face the pinwheel, blow it with the
 # Gale Horn, and the three closet gates slide up for 6 s; walk into the stair closet.
 # run: node tools/drive.js "level=19&x=13&y=64&power=gale" .scratch/r19a @tools/replays/L19_pinwheel_gates.txt
 # expect ["gate",true] then ["main",2..4,64] (Mr. Vanish may land a card on the way: that costs the horn, not the run)

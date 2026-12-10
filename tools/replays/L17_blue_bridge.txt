@@ -1,4 +1,4 @@
-# Level 17 main, reachHint [35,13,44,13]: ring the blue bell (jump under it), then walk the ghost bridge.
+# Level 17 main, route [35,13,44,13] (demo: reach.js finds it without a hint now): ring the blue bell (jump under it), then walk the ghost bridge.
 # run: node tools/drive.js "level=17&x=31&y=13" .scratch/r17a @tools/replays/L17_blue_bridge.txt
 # __walkTo(px) holds left/right until Jamie's centre is at px (keyboard events only).
 # expect ["main",47..50,13,...]

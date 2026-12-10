@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [75,12,76,6]: plant the Seed Pouch on the chopping stump; the beanstalk climbs through the hayloft floor to gem 1.
+# Level 16 main, route [75,12,76,6] (demo: reach.js finds it without a hint now): plant the Seed Pouch on the chopping stump; the beanstalk climbs through the hayloft floor to gem 1.
 # run: node tools/drive.js "level=16&x=73&y=13&power=seed" .scratch/r16b @tools/replays/L16_hayloft_seed.txt
 # __walkTo(px) holds left/right until Jamie's centre is at px; __jumpOffVine(feetY) taps jump once he is
 # climbing with his feet above feetY: it lets go of up first (holding up re-grabs the stalk). Keyboard events only.

@@ -1,4 +1,4 @@
-# Level 17 main, reachHint [61,13,70,7]: hop on the ghost step, stand under the yellow bell and ring it:
+# Level 17 main, route [61,13,70,7] (demo: reach.js finds it without a hint now): hop on the ghost step, stand under the yellow bell and ring it:
 # the step you stand on fades and the one above appears. Then jump up onto Chapel Hill.
 # run: node tools/drive.js "level=17&x=58&y=13" .scratch/r17b @tools/replays/L17_ghost_stair.txt
 # expect ["main",70..74,7,...]

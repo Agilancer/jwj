@@ -1,4 +1,4 @@
-# Level 18 main, reachHint [20,13,5,6]: the gallery mirror at x=20 warps Jamie into the sealed portrait
+# Level 18 main, route [20,13,5,6] (demo: reach.js finds it without a hint now): the gallery mirror at x=20 warps Jamie into the sealed portrait
 # alcove (pad at 5,6); walk right for gem 1, then ride the mirror back out.
 # run: node tools/drive.js "level=18&x=20&y=13" .scratch/r18g @tools/replays/L18_gallery_mirror.txt
 # expect ["in",5,6], ["main",7..8,6,[1,0,0]], ["back",20,13]

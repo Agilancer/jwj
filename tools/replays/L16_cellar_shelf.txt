@@ -1,4 +1,4 @@
-# Level 16 cellar, reachHint [8,12,22,6]: up barrel, hold barrel, then the aim barrel fired RIGHT onto the shelf with gem 2.
+# Level 16 cellar, route [8,12,22,6] (demo: reach.js finds it without a hint now): up barrel, hold barrel, then the aim barrel fired RIGHT onto the shelf with gem 2.
 # run: node tools/drive.js "level=16&room=cellar&x=6&y=12" .scratch/r16n @tools/replays/L16_cellar_shelf.txt
 # __aim(tx,dir) taps jump the moment the aim barrel in column tx points at dir (0 up, 1 up-right, 2 right): keyboard events only.
 # expect ["cellar",22..27,6,[0,1,0]]

@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [86,13,98,13]: jump into the bramble barrel, fire right over the thorns.
+# Level 16 main, route [86,13,98,13] (demo: reach.js finds it without a hint now): jump into the bramble barrel, fire right over the thorns.
 # run: node tools/drive.js "level=16&x=86&y=13" .scratch/r16c @tools/replays/L16_bramble_barrel.txt
 # expect ["main",97..100,13,...]
 wait:700

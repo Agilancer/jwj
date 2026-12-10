@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [101,13,108,8]: walk into the up-right barrel, fire, steer onto the mesa.
+# Level 16 main, route [101,13,108,8] (demo: reach.js finds it without a hint now): walk into the up-right barrel, fire, steer onto the mesa.
 # run: node tools/drive.js "level=16&x=99&y=13" .scratch/r16d @tools/replays/L16_mesa_barrel.txt
 # expect ["main",107..109,8,...]
 wait:700

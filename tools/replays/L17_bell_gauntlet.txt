@@ -1,4 +1,4 @@
-# Level 17 main, reachHint [205,13,226,13]: the bell gauntlet. Hop onto the first ghost platform, then on
+# Level 17 main, route [205,13,226,13] (demo: reach.js finds it without a hint now): the bell gauntlet. Hop onto the first ghost platform, then on
 # each platform stand under the bell at its right end, jump to ring it, and steer right onto the platform
 # that just appeared (the one behind fades).
 # run: node tools/drive.js "level=17&x=204&y=13" .scratch/r17g @tools/replays/L17_bell_gauntlet.txt

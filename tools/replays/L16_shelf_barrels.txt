@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [114,9,131,13]: off the shelf into the barrel pair over the long bramble bed.
+# Level 16 main, route [114,9,131,13] (demo: reach.js finds it without a hint now): off the shelf into the barrel pair over the long bramble bed.
 # run: node tools/drive.js "level=16&x=113&y=9" .scratch/r16e @tools/replays/L16_shelf_barrels.txt
 # expect ["main",130..134,13,...]
 wait:700

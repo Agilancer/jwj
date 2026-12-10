@@ -1,4 +1,4 @@
-# Level 17 main, reachHints [143,13,161,13] and [143,13,180,13]: the Surf Board low road across the
+# Level 17 main, route [143,13,161,13] and [143,13,180,13] (demo: reach.js finds it without a hint now): the Surf Board low road across the
 # Drowned Graves: hop the gravestones, skim under the sunken crypt roof (gem 2), out onto the far bank.
 # run: node tools/drive.js "level=17&x=141&y=13&power=surf" .scratch/r17f @tools/replays/L17_surf_low_road.txt
 # __hop(edges) runs right and jumps as Jamie passes each edge (px), landing between jumps.

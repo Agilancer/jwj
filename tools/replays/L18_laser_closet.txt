@@ -1,8 +1,9 @@
 # Level 18 main (no reachHint; demonstration of the cloak lock): cloak in front of the laser grid
 # and walk through to gem 3; then try to leave uncloaked (zapped, cloak lost, thrown back inside)
-# and use the closet's mirror to get out onto the high shelf and drop down.
+# and use the closet's mirror up into the sealed booth in its roof: bump the blue switch, the booth's
+# wall drops, jump down to the hall.
 # run: node tools/drive.js "level=18&x=219&y=13&power=cloak" .scratch/r18l @tools/replays/L18_laser_closet.txt
-# expect ["main",228,13,3,[0,0,1],1], ["back out",225,3,null], then ["out",~216,13]
+# expect ["main",228,13,3,[0,0,1],1], ["back out",225,3,null], ["booth",226,6], then ["out",<=223,13]
 eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
 eval:window.__walkTo=(px)=>{clearInterval(window.__wt);const t=window.__wt=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
 wait:700
@@ -25,7 +26,15 @@ down:ArrowUp
 wait:300
 up:ArrowUp
 wait:900
-eval:__walkTo(213*16+8)
-wait:1200
+eval:(()=>{const L=J.game.level,p=L.player;return ["booth",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+eval:__walkTo(225*16+8)
+wait:500
+down:KeyZ
+wait:200
+up:KeyZ
+wait:700
+shot
+eval:__walkTo(218*16+8)
+wait:1500
 shot
 eval:(()=>{const L=J.game.level,p=L.player;return ["out",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()

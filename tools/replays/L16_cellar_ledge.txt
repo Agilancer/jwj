@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [161,12,164,4]: the second bog aim barrel fired UP lands on the cellar ledge.
+# Level 16 main, route [161,12,164,4] (demo: reach.js finds it without a hint now): the second bog aim barrel fired UP lands on the cellar ledge.
 # run: node tools/drive.js "level=16&x=161&y=12" .scratch/r16i @tools/replays/L16_cellar_ledge.txt
 # expect ["main",162..167,4,...]
 wait:700

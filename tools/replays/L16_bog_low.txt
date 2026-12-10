@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [143,12,160,12]: the first bog aim barrel fired RIGHT relays to the island.
+# Level 16 main, route [143,12,160,12] (demo: reach.js finds it without a hint now): the first bog aim barrel fired RIGHT relays to the island.
 # run: node tools/drive.js "level=16&x=142&y=12" .scratch/r16f @tools/replays/L16_bog_low.txt
 # expect ["main",158..162,12,...]
 wait:700

@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [161,12,180,13]: the second bog aim barrel fired RIGHT, then the hold barrel to the far bank.
+# Level 16 main, route [161,12,180,13] (demo: reach.js finds it without a hint now): the second bog aim barrel fired RIGHT, then the hold barrel to the far bank.
 # run: node tools/drive.js "level=16&x=161&y=12" .scratch/r16h @tools/replays/L16_bog_far.txt
 # expect ["main",178..184,13,...]
 wait:700

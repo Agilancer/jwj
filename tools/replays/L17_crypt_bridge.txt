@@ -1,4 +1,4 @@
-# Level 17 crypt, reachHint [15,12,27,12]: ring the red bell (the red ghost wall fades and the red
+# Level 17 crypt, route [15,12,27,12] (demo: reach.js finds it without a hint now): ring the red bell (the red ghost wall fades and the red
 # ghost bridge over the spikes appears), hop onto the bridge, ring the blue bell from it (the blue
 # wall fades) and drop off the far end in front of the gem cage.
 # run: node tools/drive.js "level=17&room=crypt&x=9&y=12" .scratch/r17h @tools/replays/L17_crypt_bridge.txt

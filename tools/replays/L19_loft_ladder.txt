@@ -1,4 +1,4 @@
-# Level 19 main, reachHint [22,37,25,31]: bump the Bridge Block from below, its ladder grows six rungs
+# Level 19 main, route [22,37,25,31] (demo: reach.js finds it without a hint now): bump the Bridge Block from below, its ladder grows six rungs
 # to the rafters and holds about 7 s; hop up the two girder steps beside it, step across onto the
 # block, climb, and hop right onto the loft nook, then take the bonus door.
 # run: node tools/drive.js "level=19&x=23&y=40" .scratch/r19b @tools/replays/L19_loft_ladder.txt

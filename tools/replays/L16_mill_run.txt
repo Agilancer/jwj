@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [192,13,229,11]: the cider mill run. M1-M2 auto, M3 aim fired RIGHT, M4-M6 auto, M7 hold.
+# Level 16 main, route [192,13,229,11] (demo: reach.js finds it without a hint now): the cider mill run. M1-M2 auto, M3 aim fired RIGHT, M4-M6 auto, M7 hold.
 # run: node tools/drive.js "level=16&x=191&y=13" .scratch/r16j @tools/replays/L16_mill_run.txt
 # __aim(tx,dir) taps jump the moment the aim barrel in column tx points at dir (0 up, 1 up-right, 2 right): keyboard events only.
 # expect ["main",226..233,11,...]

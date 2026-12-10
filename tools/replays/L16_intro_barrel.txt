@@ -1,4 +1,4 @@
-# Level 16 main, reachHint [51,13,53,6]: the intro barrel fires Jamie up onto the hay bank.
+# Level 16 main, route [51,13,53,6] (demo: reach.js finds it without a hint now): the intro barrel fires Jamie up onto the hay bank.
 # run: node tools/drive.js "level=16&x=48&y=13" .scratch/r16a @tools/replays/L16_intro_barrel.txt
 # expect the last eval to print ["main",53..55,6]
 wait:700
