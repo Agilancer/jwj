@@ -75,9 +75,9 @@
     m.fill(99, 13, 107, 13, '^');
     m.e(100, 11, 'note'); m.e(101, 11, 'note'); m.e(105, 11, 'note'); m.e(106, 11, 'note');
     arc(m, 101, 9, 105, 9, 2, 4); arc(m, 106, 9, 110, 11, 2, 4);
-    m.e(114, 10, 'ballooner:2');
-    m.coinCol(114, 4, 3);
-    m.e(120, 13, 'frog');
+    m.e(112, 13, 'frog');
+    m.e(117, 9, 'ballooner:2');
+    m.coinCol(117, 4, 3);
     pool(m, 124, 137);
     m.e(125, 12, 'note'); m.e(126, 12, 'note'); m.e(132, 12, 'note'); m.e(133, 12, 'note');
     arc(m, 127, 10, 132, 10, 5, 6); arc(m, 134, 10, 139, 12, 5, 6);
@@ -94,39 +94,39 @@
     pool(m, 154, 179);
     m.fill(153, 5, 178, 6, '#');
     m.fill(179, 0, 180, 6, '#');
-    m.e(156, 12, 'note'); m.e(160, 12, 'note'); m.e(164, 12, 'note');
-    m.ground(167, 169, 12);
-    m.e(172, 12, 'note'); m.e(176, 12, 'note');
-    arc(m, 156, 10, 160, 10, 1, 3); arc(m, 160, 10, 164, 10, 1, 3); arc(m, 172, 10, 176, 10, 1, 3);
-    m.e(162, 9, 'bee:h:2');
+    for (const x of [156, 157, 161, 162, 172, 173, 177, 178]) m.e(x, 12, 'note');
+    m.ground(166, 168, 12);
+    arc(m, 158, 10, 160, 10, 1, 3); arc(m, 163, 10, 165, 10, 1, 3); arc(m, 174, 10, 176, 10, 1, 3);
+    m.e(166, 3, 'bee:h:3');
     m.coins(155, 4, 21);
     m.door(177, 4, { to: 'gumball', door: 0, secret: true, hidden: true });
     // ---- G. REST + bell 2 (the gumball machine lets out here)
     m.door(184, 13, { hidden: true });
     m.set(187, 13, 'k');
     m.str(190, 10, '?!?'); m.items.push({ x: 191, y: 10, item: 'heart' });
-    // ---- H. SET PIECE "SUGAR RUSH": a boost pad, then a gumdrop-cap relay across the Soda Sea
-    //      (40 tiles: too far for a carried-in jetpack) while a nimbo cloud rains sparks.
-    m.e(196, 13, 'boostpad:r');
-    pool(m, 201, 241);
+    // ---- H. SET PIECE "SUGAR RUSH": a 40-tile relay across the Soda Sea (too far for a carried-in
+    //      jetpack's fuel). Gumdrop caps fling Jamie 7 tiles per TAP bounce at a full run (red low,
+    //      blue high); halfway, a note pair asks for one big HELD bounce (the high coin arc says so),
+    //      then a last cap tosses him onto the far shore.
+    pool(m, 201, 239);
     m.e(203, 12, 'bounce:3:red'); m.e(210, 11, 'bounce:3:blue'); m.e(217, 12, 'bounce:3:red');
-    m.e(224, 10, 'bounce:3:blue'); m.e(231, 12, 'bounce:3:red'); m.e(238, 11, 'bounce:3:blue');
-    arc(m, 203, 9, 210, 8, 3, 6); arc(m, 210, 8, 217, 9, 3, 6); arc(m, 217, 9, 224, 7, 3, 6); arc(m, 224, 7, 231, 9, 3, 6); arc(m, 231, 9, 238, 8, 3, 6);
-    m.e(214, 4, 'nimbo');
-    m.e(227, 6, 'ballooner:1');
+    m.e(224, 12, 'note'); m.e(225, 12, 'note');
+    m.e(233, 12, 'bounce:3:red');
+    arc(m, 204, 10, 209, 9, 4, 6); arc(m, 211, 9, 216, 10, 4, 6); arc(m, 218, 10, 223, 10, 4, 6);
+    arc(m, 226, 10, 232, 10, 6, 7); arc(m, 234, 10, 240, 12, 4, 6);
     // ---- I. CONCLUDE: gem 3 in a gumdrop mound (its base is soft: the coin trail runs into it),
-    //      a rising note staircase over the soda, the summit and the bell (a cap for a high strike)
-    m.coins(244, 13, 4);
-    m.ground(249, 253, 10);
-    m.fill(249, 12, 249, 13, 'f');
-    m.fill(250, 11, 252, 13, '.');
-    m.set(251, 13, '3'); m.set(250, 13, '+'); m.coins(250, 11, 3);
-    pool(m, 256, 266);
-    m.e(258, 12, 'note'); m.e(261, 10, 'note'); m.e(264, 8, 'note');
-    arc(m, 258, 9, 261, 7, 1, 3); arc(m, 261, 7, 264, 5, 1, 3);
-    m.ground(267, 281, 7);
-    m.e(271, 6, 'bounce:1:red');
-    m.coinCol(271, 3, 3);
+    //      a last tap-then-hold note staircase over the soda, the summit and the goal
+    m.coins(243, 13, 4);
+    m.ground(247, 251, 10);
+    m.fill(247, 12, 247, 13, 'f');
+    m.fill(248, 11, 250, 13, '.');
+    m.set(249, 13, '3'); m.set(248, 13, '+'); m.coins(248, 11, 3);
+    pool(m, 255, 265);
+    for (const x of [257, 258]) m.e(x, 12, 'note');
+    for (const x of [262, 263]) m.e(x, 10, 'note');
+    arc(m, 259, 10, 261, 8, 1, 3); arc(m, 264, 8, 268, 6, 3, 5);
+    m.ground(266, 281, 7);
+    m.coins(270, 6, 4);
     m.set(276, 6, 'E');
     const main = m.room({
       reachHints: [
@@ -137,29 +137,31 @@
         [98, 13, 108, 13],    // notes over the candy spikes                      (L21_spike_notes)
         [123, 13, 138, 13],   // notes over the soda                              (L21_soda_notes)
         [151, 13, 154, 4],    // held bounce on the pedestal note onto the roof   (L21_roof)
-        [153, 13, 168, 11],   // tap notes under the roof to the islet            (L21_corridor)
-        [169, 11, 181, 13],   // ...and on to the far bank                        (L21_corridor)
-        [255, 13, 268, 6],    // note staircase to the summit                     (L21_summit)
+        [153, 13, 167, 11],   // tap notes under the roof to the islet            (L21_corridor)
+        [168, 11, 181, 13],   // ...and on to the far bank                        (L21_corridor)
+        [217, 11, 233, 11],   // Sugar Rush: cap 217 -> held bounce on the note pair -> cap 233 (L21_sugar_rush)
+        [254, 13, 268, 6],    // note staircase to the summit                     (L21_summit)
       ],
     });
 
-    // ---- the GUMBALL MACHINE: a tall glass bonus room. Notes and bumpers pinball Jamie up past
-    //      the gumballs (coins) to gem 2 at the top; the floor door leads out past the twist.
+    // ---- the GUMBALL MACHINE: a tall glass bonus room (a vertical climb). A zig-zag ladder of note
+    //      blocks on wafer shelves: HOLD on each note, drift over to the next shelf, past the
+    //      gumballs (coins) to gem 2 at the top. Falling just drops you back to the floor; the floor
+    //      door leads out past the twist. Two bumpers pinball the careless back to the middle.
     const g = new R(18, 28, { theme: 'gumdrop', indoor: true, music: 'candy', bgwall: 'all', ambient: 'sparkle' });
     g.fill(0, 0, 17, 1, '#'); g.ground(0, 17, 26); g.fill(0, 0, 0, 27, '#'); g.fill(17, 0, 17, 27, '#');
     g.door(2, 25, { to: 'main', door: 1 });
-    g.e(6, 25, 'note'); g.e(11, 25, 'note');
-    g.e(4, 19, 'bumper'); g.e(13, 19, 'bumper');
-    g.str(7, 18, '----');
-    g.e(8, 14, 'note');
-    g.e(4, 11, 'bumper'); g.e(13, 11, 'bumper');
-    g.str(1, 8, '---'); g.str(14, 8, '---');
-    g.str(6, 5, '------');
-    g.set(9, 4, '2'); g.set(7, 4, 'o'); g.set(11, 4, 'o');
-    for (const [x, y] of [[3, 22], [14, 22], [6, 20], [11, 20], [8, 16], [9, 16], [2, 14], [15, 14], [6, 10], [11, 10], [2, 7], [15, 7], [8, 9], [9, 9]]) g.set(x, y, 'o');
-    g.coins(4, 24, 10);
-    g.lucky(9, 21, 'shield');
-    const gumball = g.room({ reachHints: [[6, 25, 9, 17], [9, 17, 15, 7]] }); // (L21_gumball)
+    g.e(4, 25, 'note');                       // floor note -> shelf A (right)
+    g.str(6, 19, '-----'); g.e(9, 18, 'note');  // shelf A, its note -> shelf B (right)
+    g.str(11, 12, '-----'); g.e(14, 11, 'note'); // shelf B, its note -> shelf C (top, left)
+    g.str(5, 5, '--------');
+    g.set(8, 4, '2'); g.coins(5, 4, 3); g.coins(9, 4, 2);
+    g.e(15, 20, 'bumper'); g.e(2, 13, 'bumper');
+    for (const [x, y] of [[4, 21], [5, 19], [7, 15], [8, 13], [10, 13], [12, 9], [13, 7], [12, 6], [16, 16], [1, 9]]) g.set(x, y, 'o');
+    g.coins(7, 24, 9);
+    g.lucky(12, 22, 'shield');
+    // the floor note -> shelf A step needs no hint (the shield block is a step up to shelf A too)
+    const gumball = g.room({ reachHints: [[8, 18, 12, 11], [13, 11, 9, 4]] }); // (L21_gumball)
 
     J.addLevel(21, {
       name: 'Gumdrop Hills', short: '21 GUMDROP HILLS', theme: 'gumdrop', music: 'candy', tagline: 'HOLD JUMP TO BOUNCE HIGH!', secrets: 5, par: 240,

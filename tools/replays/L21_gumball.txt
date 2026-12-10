@@ -1,0 +1,40 @@
+# L21 gumball room hints [8,18 -> 12,11] and [13,11 -> 9,4] (the first stage, floor note -> shelf A, is shown too): the note ladder.
+# Each stage drops Jamie onto a note with JUMP held, then steers onto the next wafer shelf.
+# run: node tools/drive.js "level=21&room=gumball&x=2&y=25" .scratch/L21_gumball @tools/replays/L21_gumball.txt
+# expect three evals: tile y 18 (shelf A), tile y 11 (shelf B), tile y 4 with gem 2 collected (shelf C)
+wait:1200
+eval:(() => { const p = J.game.level.player; p.x = 4 * 16 + 3; p.y = 400 - p.h - 1; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; })()
+down:z
+wait:300
+down:ArrowRight
+wait:300
+up:ArrowRight
+wait:900
+up:z
+wait:200
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+eval:(() => { const p = J.game.level.player; p.x = 9 * 16 + 3; p.y = 288 - p.h - 1; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; })()
+down:z
+wait:300
+down:ArrowRight
+wait:300
+up:ArrowRight
+wait:900
+up:z
+wait:200
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state]; })()
+eval:(() => { const p = J.game.level.player; p.x = 14 * 16 + 3; p.y = 176 - p.h - 1; p.vx = 0; p.vy = 0; p.onGround = false; p.coyote = 0; p.buffer = 0; })()
+down:z
+wait:300
+down:ArrowLeft
+wait:400
+up:ArrowLeft
+wait:900
+up:z
+wait:200
+down:ArrowLeft
+wait:400
+up:ArrowLeft
+wait:200
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.game.level.gemsThisRun]; })()
+shot

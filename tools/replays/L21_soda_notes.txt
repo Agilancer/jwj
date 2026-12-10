@@ -1,0 +1,16 @@
+# L21 hint [123,13 -> 138,13]: note pads over the soda (124..137): hop on, then HOLD for big bounces.
+# run: node tools/drive.js "level=21&x=123&y=13" .scratch/L21_soda_notes @tools/replays/L21_soda_notes.txt
+# expect the eval to print a tile x >= 138, tile y 13, state "normal"
+wait:1200
+down:z
+down:ArrowRight
+wait:250
+up:ArrowRight
+wait:650
+down:ArrowRight
+wait:2000
+up:z
+up:ArrowRight
+wait:300
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot
