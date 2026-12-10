@@ -5,7 +5,9 @@
    - spring: ~8 tiles up (~13 with JUMP held), bouncer cap: ~6 (~10 held)
    Rows: 0 = top. Standard rooms are 17 tall with the ground surface on row 14. */
 (() => {
-  const POOL = 'adegijlmnpqrtuyzABGHJKLMNOPQRVWYZ4567890&%;"/`'.split('');
+  // entity spec characters: anything the tile CHARMAP and DEFAULT_LEGEND don't use (Latin-1 letters
+  // extend the pool so a busy room can hold well over a hundred different specs)
+  const POOL = ('adegijlmnpqrtuyzABGHJKLMNOPQRVWYZ4567890&%;"/`' + 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ').split('');
   class R {
     constructor(w, h = 17, opts = {}) {
       this.w = w; this.h = h; this.g = Array.from({ length: h }, () => Array(w).fill('.'));
