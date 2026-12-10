@@ -59,6 +59,13 @@
   .btn.a.on { background-color: rgba(255, 120, 60, .75); }
   .btn.b { width: var(--bbtn, 68px); height: var(--bbtn, 68px); right: calc(18px + var(--abtn, 84px) + 14px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); }
   .btn.b.on { background-color: rgba(60, 170, 255, .75); }
+  /* C (second ability) sits above the gap between B and A, so the thumb rolls A-B, A-C or B-C */
+  .btn.c { width: var(--bbtn, 68px); height: var(--bbtn, 68px); right: calc(18px + var(--abtn, 84px) * .62 + var(--safe-r)); bottom: calc(26px + var(--abtn, 84px) + 10px + var(--safe-b)); }
+  .btn.c.on { background-color: rgba(120, 220, 110, .75); }
+  .btn.b b, .btn.c b { font-size: 24px; margin-top: -8px; }
+  /* only one ability with a button action: C mirrors B, shown fainter */
+  body.one-action .btn.c { opacity: .45; }
+  body.one-action .btn.c.dim { opacity: .2; }
   .pausebtn {
     position: absolute; top: calc(8px + var(--safe-t)); right: calc(10px + var(--safe-r));
     width: 40px; height: 40px; border-radius: 10px; pointer-events: auto;
@@ -104,7 +111,8 @@
       <path class="arrow" data-d="right" d="M46,0 l-14,-11 v22 z"/>
     </svg>
   </div>
-  <div class="btn b" id="btnB"><b>&#10022;</b><span>ACTION</span></div>
+  <div class="btn c" id="btnC"><b>C</b><span>ITEM 2</span></div>
+  <div class="btn b" id="btnB"><b>B</b><span>ITEM 1</span></div>
   <div class="btn a" id="btnA"><b>&#9650;</b><span>JUMP</span></div>
   <div class="pausebtn" id="btnPause"><i></i><i></i></div>
 </div>
