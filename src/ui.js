@@ -695,7 +695,7 @@
   });
   // a boss as a back-lit shadow (rim light, dark body, glowing eyes), feet at (x, y)
   let silBuf = null;
-  const bufFor = () => silBuf || (silBuf = J.makeCanvas(176, 128));
+  const bufFor = () => silBuf || (silBuf = J.makeCanvas(176, 144)); // feet at (88, 140)
   ui.bossSil = (ctx, w, x, y, t, o = {}) => {
     const W = WORLD[w - 1]; if (!W) return;
     const rim = o.rim || W.rim, body = o.body || '#120818', sc = o.scale || 1, cam = J.BOSS_CAMEO[W.kind];
@@ -703,9 +703,9 @@
     if (cam || (W.kind === 'velscour' && J.velscourCameo)) {
       const B = bufFor(), g = B.ctx;
       g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, B.width, B.height);
-      if (cam) cam(g, 88, 124, t, { flip: o.flip }); else J.velscourCameo(g, 88, 124, t, 1, { flip: o.flip, pose: o.pose });
+      if (cam) cam(g, 88, 140, t, { flip: o.flip }); else J.velscourCameo(g, 88, 140, t, 1, { flip: o.flip, pose: o.pose });
       g.globalCompositeOperation = 'source-in'; g.fillStyle = rim; g.fillRect(0, 0, B.width, B.height);
-      const X = x - 88 * sc, Y = y - 124 * sc;
+      const X = x - 88 * sc, Y = y - 140 * sc;
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]]) ctx.drawImage(B, X + dx, Y + dy, B.width * sc, B.height * sc);
       g.fillStyle = body; g.fillRect(0, 0, B.width, B.height); g.globalCompositeOperation = 'source-over';
       ctx.drawImage(B, X, Y, B.width * sc, B.height * sc);
