@@ -1,17 +1,19 @@
 'use strict';
-/* Jamie: hand-authored pixel parts (legs / torso / arms / head / bun) rigged into animation poses.
-   Design: auburn hair swept back into a man bun (top-knot at the crown) over a buzzed undercut,
-   light stubble, teal jacket, white tee, jeans, red sneakers, orange scarf (the tail is simulated
-   in player.js; the knot is drawn over the collar). Sprites face RIGHT; anchor = feet centre. */
+/* Jamie, the hero. Hand-drawn heads / torsos / shoes / hands, plus a tiny pixel rig that rasterises
+   jeans and sleeves from joint positions (so limbs keep the same volume in every frame).
+   Design: auburn hair swept back into a man bun at the crown over a buzzed undercut (darker, flat,
+   stubbly sides and back with the ear showing), light stubble, teal jacket over a white tee, jeans,
+   red sneakers, long orange scarf (the tail and knot are drawn in player.js).
+   Sprites face RIGHT; every pose is anchored at the feet centre. */
 (() => {
   const A = J.art;
   // Hue-shifted ramps: shadows lean purple/blue, highlights lean warm.
   const P = {
     o: '#2a1631', // coloured outline (deep plum)
-    H: '#5a2117', h: '#963b1f', y: '#cf6630', z: '#f59b4f', // hair (long, on top)
-    d: '#8a5446', D: '#6b3a37', // buzzed undercut (flat stubble tones)
-    S: '#c46a55', s: '#f6b993', l: '#ffe2c6', u: '#b87560', // skin / face stubble
-    e: '#1c1028', W: '#ffffff', m: '#7e2636',
+    H: '#5a2117', h: '#963b1f', y: '#cf6630', z: '#f59b4f', // hair (long, swept back)
+    D: '#4e3444', d: '#765660', // buzzed undercut: flat, cool stubble tones
+    S: '#c46a55', s: '#f6b993', l: '#ffe2c6', u: '#c98a74', // skin; u = light face stubble
+    e: '#1c1028', W: '#ffffff', m: '#8e2a3a',
     R: '#a8341c', r: '#ef6c27', q: '#ffb65c', // scarf
     J: '#124d57', j: '#1d8582', i: '#4cc9b4', k: '#0b3640', // jacket
     t: '#f3efe2', T: '#a9a3c4', // tee
@@ -20,117 +22,140 @@
     g: '#e8a24a', G: '#9c5a1e', // belt buckle / misc
   };
   J.JAMIE_PAL = P;
-  // a statue palette for the 'stone' pose: J.drawJamie(ctx, 'stone', x, y, { variant: 'jstone' })
-  A.variant('jstone', { H: '#4a4a5c', h: '#6c6c80', y: '#8a8a9c', z: '#a8a8b8', d: '#606074', D: '#4a4a5c', S: '#70708a', s: '#9a9aae', l: '#b8b8c8', u: '#7c7c92', e: '#3a3a4c', W: '#b8b8c8', m: '#4a4a5c', R: '#55556a', r: '#7c7c92', q: '#9a9aae', J: '#4a4a5c', j: '#6c6c80', i: '#9a9aae', k: '#3a3a4c', t: '#a8a8b8', T: '#7c7c92', P: '#3a3a4c', p: '#55556a', n: '#7c7c92', B: '#4a4a5c', b: '#6c6c80', c: '#8a8a9c', w: '#a8a8b8', g: '#8a8a9c', G: '#55556a' });
+  // statue palette for the 'stone' pose: J.drawJamie(ctx, 'stone', x, y, { variant: 'jstone' })
+  const STONE = { o: '#2a2838', H: '#4a4a5c', h: '#6c6c80', y: '#8a8a9c', z: '#a8a8b8', d: '#606074', D: '#4a4a5c', S: '#70708a', s: '#9a9aae', l: '#b8b8c8', u: '#7c7c92', e: '#3a3a4c', W: '#b8b8c8', m: '#4a4a5c', R: '#55556a', r: '#7c7c92', q: '#9a9aae', J: '#4a4a5c', j: '#6c6c80', i: '#9a9aae', k: '#3a3a4c', t: '#a8a8b8', T: '#7c7c92', P: '#3a3a4c', p: '#55556a', n: '#7c7c92', B: '#4a4a5c', b: '#6c6c80', c: '#8a8a9c', w: '#a8a8b8', g: '#8a8a9c', G: '#55556a' };
+  A.variant('jstone', STONE);
 
+  const rowsOf = (g) => (Array.isArray(g) ? g : g.split('\n').map((r) => r.trim()).filter(Boolean));
   const def = (name, grid, o) => {
-    const d = A.def(name, P, grid, o);
-    if (grid.split('\n').map((r) => r.trim()).filter(Boolean).some((r) => r.length !== d.w)) console.warn('jamie sprite: ragged rows in ' + name);
-    return d;
+    const rows = rowsOf(grid);
+    if (rows.some((r) => r.length !== rows[0].length)) console.warn('jamie sprite: ragged rows in ' + name);
+    return A.def(name, P, rows, o);
   };
-  const stamp = (name, base, over, ox, oy) => A.compose(name, A.defs[base].w, A.defs[base].h, [{ name: base, x: 0, y: 0 }, { name: over, x: ox, y: oy }]);
 
-  // ---------------- BUNS (drawn over the head so they can lag a pixel behind it) ----------------
+  // =====================================================================================
+  // HEADS (14x13). Each head is drawn without its bun ('<name>_nb', used by the rig so the bun
+  // can lag a pixel behind) and with it ('<name>', e.g. 'j_head' = the HUD lives icon).
+  // =====================================================================================
   def('j_bun', `
-    .ooo.
-    ozyho
-    oyhHH
-    ohHH.
-    .oo..
+    .ooo..
+    ozyho.
+    oyyhHo
+    ohhHo.
+    .oo...
   `);
-  def('j_bun_c', `
-    .ooo.
-    ozyho
-    oyhHo
-    .HHH.
+  def('j_bun_f', `
+    .oooo.
+    oyzzho
+    ohyhHo
+    .oHHo.
   `);
   def('j_bun_b', `
-    .ooo.
-    ozyho
-    oyhHo
-    ohHHo
-    .ooo.
+    .oooo.
+    oyzzho
+    ozyyho
+    ohhhHo
+    .eeee.
   `);
-  // ---------------- HEADS (14x13) ----------------
-  // head(name, grid, bun sprite, bun x, bun y): defines name (with bun; the HUD icon) and name_nb (rig)
-  const head = (name, grid, bun, bx, by) => {
+  // bun z: 'f' = drawn over the head (side / back views), 'b' = tucked behind the crown (front view)
+  const head = (name, grid, bun, bx, by, z) => {
     def(name + '_nb', grid);
-    stamp(name, name + '_nb', bun, bx, by);
-    A.defs[name].bun = A.defs[name + '_nb'].bun = { s: bun, x: bx, y: by };
+    const parts = [{ name: name + '_nb', x: 0, y: 0 }], bp = { name: bun, x: bx, y: by };
+    if (z === 'b') parts.unshift(bp); else parts.push(bp);
+    A.compose(name, 14, 13, parts);
+    A.defs[name].bun = A.defs[name + '_nb'].bun = { s: bun, x: bx, y: by, z };
   };
   const face = (name, base, px) => {
     const b = A.defs[base].bun;
     A.patch(name + '_nb', base + '_nb', px);
-    stamp(name, name + '_nb', b.s, b.x, b.y);
+    const parts = [{ name: name + '_nb', x: 0, y: 0 }], bp = { name: b.s, x: b.x, y: b.y };
+    if (b.z === 'b') parts.unshift(bp); else parts.push(bp);
+    A.compose(name, 14, 13, parts);
     A.defs[name].bun = A.defs[name + '_nb'].bun = b;
   };
-  // side (3/4) view, facing right
+  // side (3/4) view, facing right: hair swept up and back into the bun, shaved side with the ear
   head('j_head', `
     ..............
-    ......ooooo...
-    ....ooyzzyyoo.
-    ...oyyzzyyhhho
-    ..ohyyyhhhhhho
-    ..ohhhhhhhHhho
-    ..oHHHHhhsslso
-    ..oddddSssssso
-    ..odddsSesseso
-    ..oDddsSessess
-    ...oDdussmmsso
-    ....oDuuusuuo.
-    .....ooooooo..
-  `, 'j_bun', 0, 0);
-  face('j_head_blink', 'j_head', [[8, 8, 's'], [11, 8, 's'], [8, 9, 'e'], [11, 9, 'e']]);
-  face('j_head_hurt', 'j_head', [[8, 7, 'H'], [11, 7, 'H'], [8, 8, 'S'], [11, 8, 'S'], [8, 9, 'e'], [11, 9, 'e'], [9, 10, 'o'], [10, 10, 'o']]);
-  face('j_head_happy', 'j_head', [[8, 9, 's'], [11, 9, 's'], [9, 10, 'W'], [10, 10, 'W'], [11, 10, 'W'], [9, 11, 'm'], [10, 11, 'm'], [7, 9, 'S']]);
-  face('j_head_up', 'j_head', [[8, 7, 'e'], [11, 7, 'e'], [8, 9, 's'], [11, 9, 's']]);
-  face('j_head_grit', 'j_head', [[8, 8, 'H'], [11, 8, 'H'], [9, 10, 'W'], [10, 10, 'W'], [11, 10, 'W']]);
-  face('j_head_shock', 'j_head', [[9, 8, 'W'], [12, 8, 'W'], [9, 10, 'o'], [10, 10, 'o'], [9, 11, 'm'], [10, 11, 'm']]);
-  // facing the camera
+    .......ooo....
+    .....oozzyoo..
+    ...ooyzyyyyhoo
+    ..ohhhyyhhhhho
+    .oDDHhhhhhhhHo
+    .oddDHHHhhhlso
+    .odDddDSsssslo
+    .oddSSdsseseso
+    .odDsSdssesess
+    ..oDdduussSmso
+    ...oDuuuuuuuo.
+    ....ooooooooo.
+  `, 'j_bun', 0, 0, 'f');
+  face('j_head_blink', 'j_head', [[8, 8, 's'], [11, 8, 's'], [7, 9, 'S'], [12, 9, 'e']]);
+  face('j_head_hurt', 'j_head', [[8, 7, 'H'], [11, 7, 'H'], [8, 8, 's'], [11, 8, 's'], [7, 9, 'e'], [12, 9, 'e'], [10, 10, 'o'], [11, 10, 'o'], [10, 11, 'm'], [11, 11, 'o']]);
+  face('j_head_happy', 'j_head', [[8, 8, 's'], [11, 8, 's'], [7, 8, 'e'], [9, 8, 'e'], [12, 8, 'e'], [10, 8, 'e'], [8, 9, 's'], [11, 9, 's'], [9, 10, 'o'], [10, 10, 'W'], [11, 10, 'W'], [12, 10, 'o'], [10, 11, 'm'], [11, 11, 'o']]);
+  face('j_head_up', 'j_head', [[8, 7, 'e'], [11, 7, 'e'], [8, 9, 's'], [11, 9, 's'], [10, 10, 's'], [11, 10, 'o']]);
+  face('j_head_grit', 'j_head', [[8, 8, 'H'], [11, 8, 'H'], [7, 8, 'S'], [12, 8, 'H'], [10, 10, 'W'], [11, 10, 'W'], [9, 10, 'o'], [12, 10, 'o']]);
+  face('j_head_shock', 'j_head', [[8, 7, 'e'], [11, 7, 'e'], [10, 10, 'o'], [11, 10, 'o'], [10, 11, 'o'], [11, 11, 'm']]);
+  // facing the camera: bun peeks over the crown, undercut and ears on both sides
   head('j_head_front', `
     ..............
     ..............
-    ....ooooooo...
-    ..ooyzzyyyhoo.
-    .ohyzzyyyhhhho
-    .ohhyyhhhhhhho
-    .odHhhsslhhHdo
-    .oddsssssssddo
-    .osdsesssesdso
-    .osdsesssesdso
-    ..oduSsmmsSudo
-    ...ouuusuuuo..
-    ....ooooooo...
-  `, 'j_bun_c', 5, 0);
-  face('j_head_front_blink', 'j_head_front', [[5, 8, 's'], [9, 8, 's']]);
-  face('j_head_grin', 'j_head_front', [[5, 9, 's'], [9, 9, 's'], [4, 9, 'S'], [10, 9, 'S'], [5, 10, 's'], [9, 10, 's'], [6, 10, 'W'], [7, 10, 'W'], [8, 10, 'W'], [6, 11, 'm'], [7, 11, 'm'], [8, 11, 'm']]);
-  // from behind
+    ....oooooo....
+    ...ohyzzyhho..
+    ..ohyzyyyhhHo.
+    .oDHhyhhhhHDo.
+    .odHsslsssHdo.
+    oSdssssssssdSo
+    osdsessssesdso
+    .odsessSsesdo.
+    .oDussmSssuDo.
+    ..oDuuuuuuDo..
+    ...oooooooo...
+  `, 'j_bun_f', 4, 0, 'b');
+  face('j_head_front_blink', 'j_head_front', [[4, 8, 's'], [9, 8, 's']]);
+  // big grin with a wink, for the thumbs up
+  face('j_head_grin', 'j_head_front', [[3, 9, 'e'], [4, 8, 'e'], [5, 9, 'e'], [4, 9, 's'], [3, 10, 'S'], [10, 10, 'S'], [4, 10, 'o'], [5, 10, 'W'], [6, 10, 'W'], [7, 10, 'W'], [8, 10, 'W'], [9, 10, 'o'], [4, 11, 'u'], [5, 11, 'o'], [6, 11, 'm'], [7, 11, 'm'], [8, 11, 'o'], [9, 11, 'u']]);
+  // both eyes shut in a happy squint, for the dance
+  face('j_head_joy', 'j_head_front', [[3, 9, 'e'], [4, 8, 'e'], [5, 9, 'e'], [4, 9, 's'], [8, 9, 'e'], [9, 8, 'e'], [10, 9, 'e'], [9, 9, 's'], [3, 10, 'S'], [10, 10, 'S'], [5, 10, 'o'], [6, 10, 'W'], [7, 10, 'W'], [8, 10, 'o'], [6, 11, 'm'], [7, 11, 'm']]);
+  // from behind: the bun and its tie, shaved back and sides
   head('j_head_back', `
     ..............
     ..............
-    ....ooooooo...
-    ..oohyyhyyhoo.
-    .ohyyhyhyhyhho
-    .ohhyhhhhhyhho
-    .oHHhhHhHhhHHo
-    .oddddddddddDo
-    .osdddddddddso
-    .osDdddddddDso
-    ..oDDdddddDDo.
-    ...oDDdSdDDo..
-    ....ooooooo...
-  `, 'j_bun_b', 5, 1);
+    ....oooooo....
+    ...ohyyhyho...
+    ..ohyhhhhyho..
+    .ohhhhhhhhhho.
+    .odHHhhhhHHdo.
+    oSdDHHHHHHDdSo
+    osdddddddddsso
+    .odDddddddDdo.
+    .oDdddddddDDo.
+    ..oDDddddDDo..
+    ...oooooooo...
+  `, 'j_bun_b', 4, 0, 'f');
 
-  // ---------------- TORSOS (16 wide, no arms); scarf collar on top, belt row on the hips ----------------
+  // =====================================================================================
+  // TORSOS (16 wide, no arms). Rows 0-3 sit under the scarf knot player.js draws; belt row last.
+  // =====================================================================================
   def('j_t_side', `
     .....oRrrqo.....
     ....oRrrrrro....
-    ....oJJjrttjo...
-    ....oJJjjtTjo...
-    ....oJJjjtTjo...
-    ....oJJjjtTjo...
-    ....okJJjtTjo...
-    .....oJJjJjko...
+    ....okJJrttjo...
+    ....okJJJtTjo...
+    ....okJJJtTjo...
+    ....okJJJtTio...
+    ....okkJJtTjo...
+    .....okJJJjko...
+    .....oPGgPPo....
+  `);
+  def('j_t_lean', `
+    ......oRrrqo....
+    .....oRrrrrro...
+    .....okJJrttjo..
+    .....okJJJtTjo..
+    ....okJJJtTjo...
+    ....okJJJtTio...
+    ....okkJJtTjo...
+    .....okJJJjko...
     .....oPGgPPo....
   `);
   def('j_t_low', `
@@ -147,8 +172,8 @@
     ....oRrrrrrRo...
     ....ojjrrrjJo...
     ....ojjttTjJo...
-    ....ojjttTjJo...
-    ....ojjttTjJo...
+    ....oijttTjJo...
+    ....oijttTjJo...
     ....okjttTJko...
     .....ojttTJo....
     .....oPGgPPo....
@@ -165,406 +190,221 @@
     .....oPPPPPo....
   `);
 
-  // ---------------- ARMS ----------------
-  // arm(name, shoulderX, shoulderY, grid) also makes _f (shaded far-side copy) and _m / _fm (mirrored)
-  const arm = (name, ax, ay, grid) => {
-    const b = def(name, grid), m = { j: 'J', i: 'j', s: 'S', l: 's' };
-    def(name + '_f', b.rows.map((r) => r.replace(/[jisl]/g, (c) => m[c])).join('\n'));
-    A.mirrorDef(name + '_m', name); A.mirrorDef(name + '_fm', name + '_f');
-    A.defs[name].sh = A.defs[name + '_f'].sh = [ax, ay];
-    A.defs[name + '_m'].sh = A.defs[name + '_fm'].sh = [b.w - 1 - ax, ay];
+  // =====================================================================================
+  // RIG: limbs are rasterised with a 2x2 brush, lit on their front/top edge, then outlined.
+  // =====================================================================================
+  const cellsOf = (pts) => {
+    const m = new Map();
+    for (let s = 0; s < pts.length - 1; s++) {
+      const a = pts[s], b = pts[s + 1], n = Math.max(1, Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      for (let k = 0; k <= n; k++) {
+        const x = Math.round(a[0] + (b[0] - a[0]) * k / n), y = Math.round(a[1] + (b[1] - a[1]) * k / n);
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) m.set((x + dx) + ',' + (y + dy), [x + dx, y + dy]);
+      }
+    }
+    return m;
   };
-  arm('j_a_down', 1, 0, `
-    okko
-    ojio
-    ojio
-    ojio
-    ojjo
-    osso
-    osso
-    .oo.
-  `);
-  arm('j_a_fwd', 1, 0, `
-    .oo.....
-    ojio.oo.
-    ojjiosso
-    .ojjjsso
-    ..ojjoo.
-    ...oo...
-  `);
-  arm('j_a_fwd2', 1, 0, `
-    .oo..
-    ojio.
-    ojio.
-    ojjio
-    .ojso
-    .osso
-    ..oo.
-  `);
-  arm('j_a_upf', 1, 5, `
-    .....oo.
-    ....osso
-    ...oisso
-    ..ojio..
-    .ojio...
-    ojjo....
-    .oo.....
-  `);
-  arm('j_a_out', 1, 1, `
-    .ooooooo.
-    ojjiiisso
-    ojjjjjsso
-    .ooooooo.
-  `);
-  arm('j_a_dfwd', 1, 0, `
-    .oo....
-    ojio...
-    ojjio..
-    .ojjio.
-    ..ojsso
-    ...osso
-    ....oo.
-  `);
-  arm('j_a_hip', 3, 0, `
-    ..oo.
-    .ojio
-    ojjio
-    ojjo.
-    ojso.
-    .osso
-    ..oo.
-  `);
-  arm('j_a_bent', 1, 5, `
-    ...oo.
-    ..osso
-    ..osso
-    ..ojio
-    .ojjo.
-    ojjo..
-    .oo...
-  `);
-  arm('j_a_thumb', 1, 4, `
-    ......oo..
-    .....olo..
-    .....oso..
-    .oooooslso
-    ojjiiossso
-    ojjjjossso
-    .ooooooooo
-  `);
-  arm('j_a_hang', 1, 10, `
-    ....oo.
-    ...osso
-    ...osso
-    ...ojio
-    ...ojio
-    ...ojio
-    ...ojio
-    ...ojio
-    ..ojio.
-    .ojjo..
-    ojjo...
-    .oo....
-  `);
+  // a layer = Map 'x,y' -> char. shade a limb: lit pixels on the leading (right) / top edge
+  const limb = (pts, main, lit) => {
+    const c = cellsOf(pts), L = new Map();
+    for (const [k, [x, y]] of c) L.set(k, (!c.has((x + 1) + ',' + y) || !c.has(x + ',' + (y - 1))) && c.has((x - 1) + ',' + y) ? lit : main);
+    return L;
+  };
+  const stampTo = (L, grid, x0, y0, remap) => {
+    const rows = rowsOf(grid);
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') L.set((x0 + x) + ',' + (y0 + y), remap && remap[r[x]] || r[x]); });
+  };
+  // flatten layers back-to-front onto a grid; each layer gets its own 1-px outline
+  const flatten = (layers, w, h, ox, oy) => {
+    const g = Array.from({ length: h }, () => Array(w).fill('.'));
+    const put = (x, y, ch) => { const gx = x + ox, gy = y + oy; if (gx >= 0 && gy >= 0 && gx < w && gy < h) g[gy][gx] = ch; };
+    for (const L of layers) {
+      for (const [k] of L) {
+        const [x, y] = k.split(',').map(Number);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!L.has((x + dx) + ',' + (y + dy))) put(x + dx, y + dy, 'o');
+      }
+      for (const [k, ch] of L) { const [x, y] = k.split(',').map(Number); put(x, y, ch); }
+    }
+    return g.map((r) => r.join(''));
+  };
 
-  // ---------------- LEGS (16 wide); hips on row 0; planted soles on the second-last row ----------------
-  def('j_l_stand', `
-    .....opnpPPo....
-    .....opnoPPo....
-    .....oppoPPo....
-    .....oppoPPo....
-    .....obbboBBo...
-    ....obbbcoBBbo..
-    ....owwwwowwwo..
-    .....oooo.ooo...
-  `);
-  def('j_l_run1', `
-    .....opnpPPo....
-    ....oPPoppnpo...
-    ...oPPo.ooppno..
-    ..oPPo....oppo..
-    .oBBo.....oppbo.
-    .oBBo......obbco
-    ..owo......owwwo
-    ...o........ooo.
-  `);
-  def('j_l_run2', `
-    .....opnpPPo....
-    ....oPPoppno....
-    .ooPPPo.oppo....
-    oBBPPo..oppo....
-    oBBwo..obbbo....
-    .ooo...obbbco...
-    .......owwwwo...
-    ........oooo....
-  `);
-  def('j_l_run3', `
-    .....opnpPPo....
-    ....oppnoPPPPo..
-    ...oppo..ooPPo..
-    ..oppo.....oPPo.
-    .obbo.....oBBBo.
-    .obbco....owwwo.
-    ..owwo.....ooo..
-    ...oo...........
-  `);
-  def('j_l_run4', `
-    .....opnpPPo....
-    ....oppoPPPPo...
-    ...opno.ooPPPo..
-    ..oppo....oPPo..
-    .obbo.....oPPBo.
-    .obco......oBBbo
-    ..owo......owwwo
-    ...o........ooo.
-  `);
-  def('j_l_run5', `
-    .....opnpPPo....
-    ....oppoPPPo....
-    .oopnpo.oPPo....
-    obbppo..oPPo....
-    obcwo..oBBBo....
-    .ooo...oBBBbo...
-    .......owwwwo...
-    ........oooo....
-  `);
-  def('j_l_run6', `
-    .....opnpPPo....
-    ....oPPPoppnpo..
-    ...oPPo..oopno..
-    ..oPPo.....oppo.
-    .oBBo.....obbbo.
-    .oBBbo....owwwo.
-    ..owwo.....ooo..
-    ...oo...........
-  `);
-  def('j_l_jump', `
-    .....opnpPPo....
-    ....oPPoppnno...
-    ...oPPo.oopppo..
-    ...oPPo...obbo..
-    ..oBBo....obbco.
-    ..oBBbo...owwwo.
-    ..owwo.....ooo..
-    ...oo...........
-  `);
-  def('j_l_fall', `
-    .....opnpPPo....
-    ....oPPo.opno...
-    ...oPPo...oppo..
-    ...oPPo...oppo..
-    ..oBBo....obbo..
-    ..oBBbo...obbco.
-    ..owwwo...owwwo.
-    ...ooo.....ooo..
-  `);
-  def('j_l_skid', `
-    .....opnpPPo....
-    ....oppnoPPPo...
-    ...oppo..oPPPo..
-    ..oppo....oPPo..
-    .obbbo....oPBBo.
-    .obbbco....oBBbo
-    .owwwwo....owwwo
-    ..oooo......ooo.
-  `);
-  def('j_l_crouch', `
-    ....oppnnPPPo...
-    ...oppoppnPPPo..
-    ...obbboobBBBo..
-    ..obbbbcooBBBbo.
-    ..owwwwwo.owwwwo
-    ...ooooo...oooo.
-  `);
-  def('j_l_pound', `
-    ....oppnnPPPo...
-    ...oppopnoPPPo..
-    ...obbo...oBBo..
-    ...obbco.oBBbo..
-    ...owwwo.owwwo..
-    ....ooo...ooo...
-  `);
-  def('j_l_climbA', `
-    .....oPppppo....
-    .....oPpoppo....
-    .....oPpoobbo...
-    ....oBbbo.obbo..
-    ....oBbbo..owo..
-    ....owwwo...o...
-    .....ooo........
-    ................
-  `);
-  A.mirrorDef('j_l_climbB', 'j_l_climbA');
-  def('j_l_front', `
-    .....oPpppPo....
-    ....oPpnopnPo...
-    ....oPpo.opPo...
-    ....oPpo.opPo...
-    ...oobbo.obboo..
-    ..obbbbo.obbbbo.
-    ..owwwwo.owwwwo.
-    ...oooo...oooo..
-  `);
-  def('j_l_fbend', `
-    .....oPpppPo....
-    ...ooPpnopnPoo..
-    ..obbbpo.opbbbo.
-    ..obbbbo.obbbbo.
-    ..owwwwo.owwwwo.
-    ...oooo...oooo..
-  `);
-  def('j_l_fstep', `
-    .....oPpppPo....
-    ....oPpnopnPo...
-    ....oPpo.oppPo..
-    ....oPpo..oppo..
-    ...oobbo..obbo..
-    ..obbbbo..obbbo.
-    ..owwwwo...owo..
-    ...oooo.....o...
-  `);
-  A.mirrorDef('j_l_fstepB', 'j_l_fstep');
-  def('j_l_swimA', `
-    .....opnpPPo....
-    ...oopppoPPPo...
-    ..obbppo.oPPBo..
-    ..obbco..oPBBo..
-    ..owwo....oBwo..
-    ...oo......oo...
-  `);
-  def('j_l_swimB', `
-    .....opnpPPo....
-    ....oppnPPPo....
-    ..oopppPPPo.....
-    .obbppPPoo......
-    obbcoBBBo.......
-    owwooBBwo.......
-    .oo..ooo........
-  `);
-  def('j_l_surf', `
-    ....oppnpPPPo...
-    ...oppnoooPPPo..
-    ..oppoo...ooPPo.
-    .obbbo.....oBBo.
-    .obbbco....oBBbo
-    .owwwwo....owwwo
-    ..oooo......ooo.
-  `);
+  // ---- shoes (facing right). [grid, dx, dy]: offset of the grid from the ankle (the shin brush's last top-left) ----
+  const SHOE = {
+    flat: [`
+      Bbbb.
+      Bbbbc
+      wwwww
+    `, -1, 1],
+    heel: [`
+      ...cc
+      .Bbbc
+      Bbbbw
+      wwww.
+    `, -1, 0],
+    toe: [`
+      Bb..
+      Bbbc
+      .wwc
+    `, -1, 1],
+    point: [`
+      Bb..
+      Bbbc
+      .bww
+    `, -1, 1],
+    kick: [`
+      wBb.
+      wbbb
+      .Bbc
+    `, -2, 0],
+    front: [`
+      .bc.
+      Bbbb
+      wwww
+    `, -1, 1],
+  };
+  const FAR_SHOE = { b: 'B', c: 'b' };
+  // leg: hip, thigh vector, shin vector, shoe (legs-local cells: x from the feet centre, y down from the hip row)
+  const leg = (spec, far) => {
+    const [hip, tv, sv, shoe] = spec, knee = add(hip, tv), ankle = add(knee, sv);
+    const L = limb([hip, knee, ankle], far ? 'P' : 'p', far ? 'p' : 'n');
+    const s = SHOE[shoe || 'flat'];
+    stampTo(L, s[0], ankle[0] + s[1], ankle[1] + s[2], far ? FAR_SHOE : null);
+    return L;
+  };
+  // legs def: hip on row 0; the lowest foot (plus o.lift) stands on the ground below the last row; feet centre = column 12
+  const legs = (name, near, far, o = {}) => {
+    const layers = o.nearFirst ? [leg(near, false), leg(far, true)] : [leg(far, true), leg(near, false)];
+    let low = 0;
+    for (const L of layers) for (const k of L.keys()) low = Math.max(low, +k.split(',')[1]);
+    def(name, flatten(layers, 24, o.h || low + 2 + (o.lift || 0), 12, 0));
+  };
+  const add = (a, d) => [a[0] + d[0], a[1] + d[1]];
+  const NH = [-1, 0], FH = [0, 0]; // hips: near (camera side) and far leg
+  const LN = (tv, sv, shoe) => [NH, tv, sv, shoe], LF = (tv, sv, shoe) => [FH, tv, sv, shoe];
 
-  // ---------------- Tiny Jamie (10x12 frames, hand-drawn whole) ----------------
-  def('j_tiny_idle', `
-    .oo.oooo..
-    oyhoyzyho.
-    ohHhhhhhho
-    .oodHslsso
-    ..odsesess
-    ..oDussmo.
-    .oRrrrqo..
-    .oJjtTjo..
-    .okjtTjo..
-    ..oPoPo...
-    .oBboBbo..
-    .owwowwo..
-  `);
-  def('j_tiny_run1', `
-    .oo.oooo..
-    oyhoyzyho.
-    ohHhhhhhho
-    .oodHslsso
-    ..odsesess
-    ..oDussmo.
-    .oRrrrqo..
-    ojJjtTjoo.
-    oskjtTjso.
-    .oPoooPo..
-    oBbo.oBbo.
-    owwo.owwo.
-  `);
-  def('j_tiny_run2', `
-    ..........
-    .oo.oooo..
-    oyhoyzyho.
-    ohHhhhhhho
-    .oodHslsso
-    ..odsesess
-    ..oDussmo.
-    .oRrrrqo..
-    .oJjtTjo..
-    ..oPPPo...
-    ..oBbbo...
-    ..owwwo...
-  `);
-  def('j_tiny_jump', `
-    ooo.oooo.o
-    oyhoyzyhos
-    ooHhhhhhho
-    .oodHslsso
-    ..odsesess
-    ..oDussmo.
-    .oRrrrqoo.
-    .oJjtTjo..
-    .okjtTjo..
-    .oPo.oPo..
-    oBbo.oBbo.
-    owwo..owo.
-  `);
-  // anchor the tiny frames at the feet centre (player.js draws them with J.art.draw at the feet)
-  for (const n of ['idle', 'run1', 'run2', 'jump']) { A.defs['j_tiny_' + n].ax = 5; A.defs['j_tiny_' + n].ay = 12; }
+  // ---- arms: shoulder (torso cells), upper-arm vector, forearm vector, hand ----
+  const HAND = {
+    thumb: [`
+      l..
+      s..
+      sss
+      sSS
+    `, 0, -2],
+  };
+  const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+  const armLayer = (sh, ua, fa, hand, far) => {
+    const e = add(sh, ua), w = add(e, fa);
+    const L = limb([sh, e, w], far ? 'J' : 'j', far ? 'j' : 'i');
+    const hd = HAND[hand];
+    if (hd) { stampTo(L, hd[0], w[0] + hd[1], w[1] + hd[2]); L.hand = [w[0] + 1, w[1] + 1]; } else {
+      const h = add(w, hand || [sgn(fa[0]), sgn(fa[1])]);
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) L.set((h[0] + dx) + ',' + (h[1] + dy), far ? 'S' : (dy ? 'S' : 's'));
+      if (!far) L.set(h[0] + ',' + (h[1] + 1), 's');
+      L.hand = [h[0] + 1, h[1] + 1];
+    }
+    return L;
+  };
+  let armN = 0;
+  const arm = (sh, ua, fa, hand, layer, far) => {
+    const L = armLayer(sh, ua, fa, hand, far);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const k of L.keys()) { const [x, y] = k.split(',').map(Number); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const name = 'j_arm' + (armN++);
+    const d = def(name, flatten([L], x1 - x0 + 3, y1 - y0 + 3, 1 - x0, 1 - y0));
+    d.ox = x0 - 1; d.oy = y0 - 1; d.layer = layer || (far ? 'b' : 'f'); d.hand = L.hand;
+    return name;
+  };
+  // shoulder sockets (torso cells): side view near / far, front & back view left / right
+  const N = [6, 3], F = [10, 3], SL = [4, 3], SR = [11, 3];
+  const AN = (ua, fa, hand, layer) => arm(N, ua, fa, hand, layer || 'f');
+  const AF = (ua, fa, hand) => arm(F, ua, fa, hand, 'b', true);
+  const AL = (ua, fa, hand, layer) => arm(SL, ua, fa, hand, layer || 'f');
+  const AR = (ua, fa, hand, layer) => arm(SR, ua, fa, hand, layer || 'f');
 
-  // ---------------- POSES ----------------
-  // l / t / h: legs, torso, head sprite. ty: torso+head y offset, hy / hx: extra head offset, tx: torso+head x offset.
-  // arms: [sprite, shoulderX, shoulderY, layer] in torso cells ('b' = behind the body, 'f' = in front). bun: [dx, dy] lag of the bun.
-  // hand: [x, y] in torso cells, exported in the layout for things held or hooked.
-  // shoulder sockets in torso cells: side view near / far / far raised; front + back view left / right (and raised)
-  const N = [6, 3], F = [10, 3], FU = [11, 2], SL = [3, 3], SR = [13, 3], UL = [3, 2], UR = [12, 2];
-  const a = (name, at, layer, dx = 0, dy = 0) => [name, at[0] + dx, at[1] + dy, layer || 'f'];
-  const DN = a('j_a_down', N);
+  // =====================================================================================
+  // LEGS
+  // =====================================================================================
+  legs('j_l_stand', [[-2, 0], [0, 2], [0, 2]], [[1, 0], [0, 2], [0, 2]]);
+  // run: contact, down, passing (up) for each leg, near leg forward first
+  legs('j_l_run1', LN([2, 2], [2, 1], 'heel'), LF([-2, 2], [-2, 1], 'toe'));
+  legs('j_l_run2', LN([2, 1], [-1, 1], 'flat'), LF([-1, 2], [-3, 0], 'kick'));
+  legs('j_l_run3', LN([0, 2], [0, 2], 'toe'), LF([2, 1], [0, 2], 'point'));
+  legs('j_l_run4', LN([-2, 2], [-2, 1], 'toe'), LF([2, 2], [2, 1], 'heel'));
+  legs('j_l_run5', LN([-1, 2], [-3, 0], 'kick'), LF([2, 1], [-1, 1], 'flat'));
+  legs('j_l_run6', LN([2, 1], [0, 2], 'point'), LF([0, 2], [0, 2], 'toe'));
+  legs('j_l_jump', LN([2, 1], [-1, 2], 'point'), LF([0, 2], [-1, 2], 'point'), { h: 9 });
+  legs('j_l_peak', LN([2, 1], [0, 2], 'point'), LF([1, 1], [-1, 2], 'point'), { h: 9 });
+  legs('j_l_fall', LN([1, 2], [0, 2], 'flat'), LF([-1, 2], [-1, 2], 'point'), { h: 9 });
+  legs('j_l_skid', LN([2, 1], [2, 1], 'heel'), LF([-1, 2], [-1, 1], 'flat'));
+  legs('j_l_crouch', LN([2, 0], [-1, 2], 'flat'), LF([3, 0], [-1, 2], 'flat'));
+  legs('j_l_pound', LN([2, 0], [0, 2], 'point'), LF([2, 1], [-1, 1], 'point'), { h: 7 });
+  legs('j_l_wall', LN([3, 0], [1, 2], 'toe'), LF([0, 2], [-1, 2], 'point'), { h: 9 });
+  const FL = [-2, 0], FR = [1, 0];
+  legs('j_l_front', [FL, [-1, 2], [0, 2], 'front'], [FR, [1, 2], [0, 2], 'front']);
+  legs('j_l_fclose', [FL, [0, 2], [0, 2], 'front'], [FR, [0, 2], [0, 2], 'front']);
+  legs('j_l_fbend', [FL, [-1, 1], [0, 2], 'front'], [FR, [1, 1], [0, 2], 'front']);
+  legs('j_l_fstepL', [FL, [-1, 1], [0, 1], 'front'], [FR, [1, 2], [0, 2], 'front']);
+  legs('j_l_fstepR', [FL, [-1, 2], [0, 2], 'front'], [FR, [1, 1], [0, 1], 'front']);
+  legs('j_l_climbA', [FL, [0, 1], [0, 1], 'front'], [FR, [0, 2], [0, 2], 'front']);
+  legs('j_l_climbB', [FL, [0, 2], [0, 2], 'front'], [FR, [0, 1], [0, 1], 'front']);
+  legs('j_l_swimA', LN([-2, 1], [-2, 0], 'point'), LF([-1, 2], [-2, 1], 'point'), { h: 8 });
+  legs('j_l_swimB', LN([-2, 0], [-3, 0], 'kick'), LF([-2, 1], [-3, 1], 'kick'), { h: 8 });
+  legs('j_l_surf', LN([-2, 1], [-1, 2], 'flat'), LF([2, 1], [1, 2], 'flat'));
+  legs('j_l_lunge', LN([2, 1], [1, 2], 'flat'), LF([-2, 1], [-2, 1], 'toe'));
+
+  // =====================================================================================
+  // POSES
+  // l / t / h: legs, torso, head sprite. ty: torso+head y offset, hy / hx: extra head offset, tx: torso+head x.
+  // arms: generated arm sprites ('b' behind the body, 'm' between torso and head, 'f' in front). bun: [dx, dy] lag.
+  // hand: [x, y] in torso cells, exported in the layout for held / hooked things.
+  // =====================================================================================
+  const DN = () => [AF([0, 2], [0, 1]), AN([0, 2], [0, 1])];
   const POSES = {
-    idle: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', arms: [DN] },
-    idle2: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', hy: 1, arms: [a('j_a_down', N, 'f', 0, 1)], bun: [0, -1] },
-    blink: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_blink', arms: [DN] },
-    run1: { l: 'j_l_run1', t: 'j_t_side', h: 'j_head', hx: 1, arms: [a('j_a_fwd_m', N), a('j_a_fwd_f', F, 'b')] },
-    run2: { l: 'j_l_run2', t: 'j_t_side', h: 'j_head', hx: 1, ty: 1, arms: [a('j_a_fwd2_m', N), a('j_a_fwd2_f', F, 'b')], bun: [0, -1] },
-    run3: { l: 'j_l_run3', t: 'j_t_side', h: 'j_head', hx: 1, ty: -1, arms: [a('j_a_fwd2', N), a('j_a_fwd2_fm', F, 'b')], bun: [0, 1] },
-    run4: { l: 'j_l_run4', t: 'j_t_side', h: 'j_head', hx: 1, arms: [a('j_a_fwd', N), a('j_a_fwd_fm', F, 'b')] },
-    run5: { l: 'j_l_run5', t: 'j_t_side', h: 'j_head', hx: 1, ty: 1, arms: [a('j_a_fwd2', N), a('j_a_fwd2_fm', F, 'b')], bun: [0, -1] },
-    run6: { l: 'j_l_run6', t: 'j_t_side', h: 'j_head', hx: 1, ty: -1, arms: [a('j_a_fwd2_m', N), a('j_a_fwd2_f', F, 'b')], bun: [0, 1] },
-    jump: { l: 'j_l_jump', t: 'j_t_side', h: 'j_head', arms: [a('j_a_upf', FU), a('j_a_fwd2_fm', F, 'b', -2)], bun: [0, 1] },
-    peak: { l: 'j_l_jump', t: 'j_t_side', h: 'j_head', arms: [a('j_a_out_m', N), a('j_a_out_f', F, 'b')] },
-    fall: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_shock', arms: [a('j_a_upf_m', N), a('j_a_upf_f', FU, 'b')], bun: [0, -1] },
-    skid: { l: 'j_l_skid', t: 'j_t_side', h: 'j_head_grit', ty: 1, hx: -1, arms: [a('j_a_upf_m', N), a('j_a_out_f', F, 'b')], bun: [1, 0] },
-    crouch: { l: 'j_l_crouch', t: 'j_t_low', h: 'j_head', hx: 1, arms: [a('j_a_fwd2', N, 'f', 0, -1)] },
-    lookup: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_up', hx: -1, arms: [DN] },
-    climb1: { l: 'j_l_climbA', t: 'j_t_back', h: 'j_head_back', arms: [a('j_a_upf', UR), a('j_a_upf_m', UL, 'f', 0, 3)] },
-    climb2: { l: 'j_l_climbB', t: 'j_t_back', h: 'j_head_back', arms: [a('j_a_upf', UR, 'f', 0, 3), a('j_a_upf_m', UL)], bun: [0, 1] },
-    hurt: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_hurt', hx: -1, arms: [a('j_a_upf_m', N), a('j_a_upf', FU)], bun: [0, -1] },
-    sad: { l: 'j_l_stand', t: 'j_t_low', h: 'j_head_blink', hy: 2, hx: 1, arms: [a('j_a_down', N, 'f', 0, -1)] }, // game over: slumped, eyes shut
-    win: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_grin', arms: [a('j_a_upf', UR), a('j_a_upf_m', UL)] },
-    wall: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_grit', arms: [a('j_a_upf', FU), a('j_a_fwd2_fm', F, 'b', -2)], bun: [0, -1] },
-    pound: { l: 'j_l_pound', t: 'j_t_side', h: 'j_head_grit', arms: [a('j_a_upf_m', N), a('j_a_upf_f', FU, 'b')], bun: [0, -1] },
-    dash: { l: 'j_l_run1', t: 'j_t_side', h: 'j_head_grit', ty: 2, hx: 2, arms: [a('j_a_out_m', N, 'f', 0, 1), a('j_a_out', F)], bun: [-1, 0] },
-    throw: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [a('j_a_out', N, 'f', 1)], hand: [15, 3] },
-    hold: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', arms: [a('j_a_upf', FU)], hand: [16, -2] },
-    holdfall: { l: 'j_l_jump', t: 'j_t_side', h: 'j_head', arms: [a('j_a_upf', FU)], hand: [16, -2], bun: [0, -1] },
+    idle: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', arms: DN() },
+    idle2: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', ty: 1, arms: [AF([0, 2], [1, 0]), AN([0, 2], [1, 0])], bun: [0, -1] },
+    blink: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_blink', arms: DN() },
+    run1: { l: 'j_l_run1', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([2, 1], [2, -1]), AN([-1, 2], [-2, 1])] },
+    run2: { l: 'j_l_run2', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([1, 2], [2, -1]), AN([-1, 2], [-1, 1])], bun: [0, -1] },
+    run3: { l: 'j_l_run3', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([0, 2], [1, 1]), AN([0, 2], [1, 0])], bun: [-1, 1] },
+    run4: { l: 'j_l_run4', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([-1, 2], [-2, 1]), AN([1, 2], [3, -1])] },
+    run5: { l: 'j_l_run5', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([-1, 2], [-1, 1]), AN([1, 2], [2, 0])], bun: [0, -1] },
+    run6: { l: 'j_l_run6', t: 'j_t_lean', h: 'j_head', hx: 1, arms: [AF([0, 2], [1, 1]), AN([0, 2], [-1, 1])], bun: [-1, 1] },
+    jump: { l: 'j_l_jump', t: 'j_t_side', h: 'j_head', arms: [AF([2, -1], [2, -2]), AN([-1, 2], [-2, 1])], bun: [0, 1] },
+    peak: { l: 'j_l_peak', t: 'j_t_side', h: 'j_head', arms: [AF([2, 0], [2, -1]), AN([-2, 1], [-2, -1])] },
+    fall: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_shock', arms: [AF([2, -1], [1, -2]), AN([-2, -1], [-1, -2])], bun: [0, -1] },
+    skid: { l: 'j_l_skid', t: 'j_t_side', h: 'j_head_grit', ty: 1, hx: -1, arms: [AF([2, -1], [2, -1]), AN([-2, 0], [-2, -1])], bun: [1, 0] },
+    crouch: { l: 'j_l_crouch', t: 'j_t_low', h: 'j_head', hx: 1, arms: [AF([1, 1], [2, 1]), AN([1, 1], [2, 1])] },
+    lookup: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head_up', hx: -1, arms: DN() },
+    climb1: { l: 'j_l_climbA', t: 'j_t_back', h: 'j_head_back', arms: [AR([1, -4], [0, -4]), AL([-1, -2], [0, -2])] },
+    climb2: { l: 'j_l_climbB', t: 'j_t_back', h: 'j_head_back', arms: [AR([1, -2], [0, -2]), AL([-1, -4], [0, -4])], bun: [0, 1] },
+    hurt: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_hurt', hx: -1, arms: [AF([2, -1], [2, -1]), AN([-2, -1], [-2, -1])], bun: [0, -1] },
+    sad: { l: 'j_l_stand', t: 'j_t_low', h: 'j_head_blink', hy: 2, hx: 1, arms: [AN([0, 2], [0, 1])] },
+    win: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_joy', arms: [AR([2, -2], [1, -2]), AL([-2, -2], [-1, -2])] },
+    wall: { l: 'j_l_wall', t: 'j_t_side', h: 'j_head_grit', arms: [AF([2, -1], [1, -2]), AN([3, 0], [3, -1])], bun: [-1, -1] },
+    pound: { l: 'j_l_pound', t: 'j_t_low', h: 'j_head_grit', arms: [AF([2, -1], [1, -3]), AN([-2, -1], [-1, -3])], bun: [0, -1] },
+    dash: { l: 'j_l_lunge', t: 'j_t_lean', h: 'j_head_grit', ty: 1, hx: 2, arms: [AF([-2, 1], [-2, 0]), AN([-2, 1], [-2, 1])], bun: [-1, 0] },
+    throw: { l: 'j_l_lunge', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [AF([-1, 2], [-1, 1]), AN([3, 0], [3, 0])] },
+    hold: { l: 'j_l_stand', t: 'j_t_side', h: 'j_head', hx: -1, arms: [AF([0, 2], [0, 1]), AN([4, -1], [1, -5])] },
+    holdfall: { l: 'j_l_peak', t: 'j_t_side', h: 'j_head', hx: -1, arms: [AF([1, 2], [0, 1]), AN([4, -1], [1, -5])], bun: [0, -1] },
     // ---- level-clear routine ----
-    dance1: { l: 'j_l_fstep', t: 'j_t_front', h: 'j_head_grin', hx: -1, arms: [a('j_a_upf', UR), a('j_a_hip_m', SL, 'f', 1)], bun: [1, 0] },
-    dance2: { l: 'j_l_fbend', t: 'j_t_front', h: 'j_head_front_blink', arms: [a('j_a_bent', UR, 'f', 0, 1), a('j_a_bent_m', UL, 'f', 0, 1)], bun: [0, -1] },
-    dance3: { l: 'j_l_fstepB', t: 'j_t_front', h: 'j_head_grin', hx: 1, arms: [a('j_a_upf_m', UL), a('j_a_hip', SR, 'f', -1)], bun: [-1, 0] },
-    dance4: { l: 'j_l_front', t: 'j_t_back', h: 'j_head_back', arms: [a('j_a_out', SR, 'f', -1), a('j_a_out_m', SL, 'f', 1)], bun: [0, 1] },
-    front: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_front', arms: [a('j_a_down', SL), a('j_a_down_m', SR)] },
-    thumbsup: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_grin', arms: [a('j_a_hip_m', SL, 'f', 1), a('j_a_thumb', UR, 'f', 0, 2)], hand: [18, 3] },
+    dance1: { l: 'j_l_fstepL', t: 'j_t_front', h: 'j_head_joy', tx: 1, arms: [AL([-2, 1], [2, 2]), AR([1, -2], [1, -3])], bun: [-1, 0] },
+    dance2: { l: 'j_l_fbend', t: 'j_t_front', h: 'j_head_grin', arms: [AR([2, -2], [1, -2]), AL([-2, -2], [-1, -2])], bun: [0, -1] },
+    dance3: { l: 'j_l_fstepR', t: 'j_t_front', h: 'j_head_joy', tx: -1, arms: [AR([2, 1], [-2, 2]), AL([-1, -2], [-1, -3])], bun: [1, 0] },
+    dance4: { l: 'j_l_fstepR', t: 'j_t_back', h: 'j_head_back', arms: [AR([2, -1], [2, 0]), AL([-2, -1], [-2, 0])], bun: [0, 1] },
+    front: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_front', arms: [AR([0, 2], [0, 1]), AL([0, 2], [0, 1])] },
+    thumbsup: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_grin', arms: [AL([-2, 1], [2, 2]), AR([2, 0], [2, -1], 'thumb')] },
     // ---- abilities ----
-    swim1: { l: 'j_l_swimA', t: 'j_t_side', h: 'j_head', hx: 1, arms: [a('j_a_out', N, 'f', 1), a('j_a_out_f', F, 'b', 0, -1)] },
-    swim2: { l: 'j_l_swimB', t: 'j_t_side', h: 'j_head', hx: 1, arms: [a('j_a_dfwd_m', N), a('j_a_fwd2_f', F, 'b')], bun: [-1, 0] },
-    swing1: { l: 'j_l_skid', t: 'j_t_side', h: 'j_head_grit', hx: -1, arms: [a('j_a_upf_fm', N, 'b', 1, -1), a('j_a_upf_m', N)], hand: [1, -2], bun: [1, 0] },
-    swing2: { l: 'j_l_skid', t: 'j_t_side', h: 'j_head_grit', ty: 1, hx: 1, arms: [a('j_a_dfwd_f', F, 'b', 0, -1), a('j_a_dfwd', N, 'f', 1)], hand: [12, 8], bun: [-1, -1] },
-    hang: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_up', arms: [a('j_a_hang', FU, 'f', 2), a('j_a_down_f', F, 'b', -5)], hand: [17, -8], bun: [0, 1] },
-    cast: { l: 'j_l_skid', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [a('j_a_out', N, 'f', 1), a('j_a_fwd2_fm', F, 'b', -2)], hand: [15, 3] },
-    surf: { l: 'j_l_surf', t: 'j_t_side', h: 'j_head', arms: [a('j_a_out_m', N), a('j_a_upf_f', FU, 'b', 0, 1)] },
-    stone: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_front_blink', arms: [a('j_a_down', SL, 'f', 1), a('j_a_down_m', SR, 'f', -1)] },
+    swim1: { l: 'j_l_swimA', t: 'j_t_side', h: 'j_head', hx: 1, arms: [AF([2, -1], [2, 0]), AN([2, -1], [3, 0])] },
+    swim2: { l: 'j_l_swimB', t: 'j_t_side', h: 'j_head', hx: 1, arms: [AF([1, 2], [1, 1]), AN([1, 2], [0, 1])], bun: [-1, 0] },
+    swing1: { l: 'j_l_lunge', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [AF([-2, -3], [-1, -3]), AN([-2, -4], [-1, -4])], bun: [1, 0] },
+    swing2: { l: 'j_l_lunge', t: 'j_t_lean', h: 'j_head_grit', ty: 1, hx: 1, arms: [AF([2, 1], [2, 2]), AN([2, 1], [2, 2])], bun: [-1, -1] },
+    hang: { l: 'j_l_fall', t: 'j_t_side', h: 'j_head_up', arms: [AF([0, 2], [0, 1]), AN([0, -5], [0, -5])], bun: [0, 1] },
+    cast: { l: 'j_l_lunge', t: 'j_t_side', h: 'j_head_grit', hx: 1, arms: [AF([-1, 2], [-1, 1]), AN([3, -1], [3, -1])] },
+    surf: { l: 'j_l_surf', t: 'j_t_side', h: 'j_head', arms: [AF([2, 0], [2, -1]), AN([-2, 0], [-2, -1])] },
+    stone: { l: 'j_l_front', t: 'j_t_front', h: 'j_head_front_blink', arms: [AL([0, 2], [0, 1]), AR([0, 2], [0, 1])] },
   };
   J.JAMIE_POSES = POSES;
-  // Returns the layout of a pose (positions relative to feet-centre anchor), used by draw + accessories.
+  // Returns the layout of a pose (positions relative to the feet-centre anchor), used by draw + accessories.
   J.jamiePose = (name, over) => {
     const p = over ? Object.assign({}, POSES[name] || POSES.idle, over) : (POSES[name] || POSES.idle);
     const L = A.defs[p.l], T = A.defs[p.t], H = A.defs[p.h];
@@ -573,8 +413,10 @@
     const torsoY = legsY - T.h + 1 + (p.ty || 0);
     const neckY = torsoY;
     const headY = neckY - H.h + 1 + (p.hy || 0);
-    const lay = { p, L, T, H, legs: { x: -8, y: legsY }, torso: { x: tx, y: torsoY }, head: { x: tx + 1 + (p.hx || 0), y: headY }, neckY };
-    if (p.hand) lay.hand = { x: tx + p.hand[0], y: torsoY + p.hand[1] };
+    const lay = { p, L, T, H, legs: { x: -12, y: legsY }, torso: { x: tx, y: torsoY }, head: { x: tx + 1 + (p.hx || 0), y: headY }, neckY };
+    // hand: the grip point of the front-most arm (things held, thrown, hooked); a pose may name another arm
+    const ha = p.hand || (p.arms && p.arms.length && A.defs[p.arms[p.handArm === undefined ? p.arms.length - 1 : p.handArm]].hand);
+    if (ha) lay.hand = { x: tx + ha[0], y: torsoY + ha[1] };
     return lay;
   };
   // draw Jamie with feet-centre at (x,y). opts: {flip, variant, sx, sy, scale, alpha, sil, over, scarf, t}
@@ -599,6 +441,7 @@
     }
     const put = (nm, px0, py0) => {
       const d = A.defs[nm];
+      if (!d) return;
       const c = o.sil ? A.silhouette(nm, o.sil, flip) : A.get(nm, o.variant || '', flip);
       if (!c) return;
       // part's left edge in un-flipped space is px0; flipped mirrors around x
@@ -608,18 +451,21 @@
       else ctx.drawImage(c, dx, dy, d.w * sc, d.h * sc);
     };
     const arms = p.arms || [];
-    const putArm = (a) => { const sh = A.defs[a[0]].sh; put(a[0], lay.torso.x + a[1] - sh[0], lay.torso.y + a[2] - sh[1] + qT); };
-    for (const a of arms) if (a[3] === 'b') putArm(a);
+    const putArm = (nm) => { const d = A.defs[nm]; put(nm, lay.torso.x + d.ox, lay.torso.y + d.oy + qT); };
+    for (const a of arms) if (A.defs[a].layer === 'b') putArm(a);
     put(p.l, lay.legs.x, lay.legs.y);
     put(p.t, lay.torso.x, lay.torso.y + qT);
+    for (const a of arms) if (A.defs[a].layer === 'm') putArm(a);
     const hb = lay.H.bun;
     if (hb && A.defs[p.h + '_nb']) {
       const b = p.bun || [0, 0];
-      put(p.h + '_nb', lay.head.x, lay.head.y + q);
       // the bun trails the head: pose lag plus one more pixel while squashed / stretched
-      put(hb.s, lay.head.x + hb.x + b[0], lay.head.y + q + hb.y + b[1] + (q > 1 ? 1 : q < 0 ? -1 : 0));
+      const bx = lay.head.x + hb.x + b[0], by = lay.head.y + q + hb.y + b[1] + (q > 1 ? 1 : q < 0 ? -1 : 0);
+      if (hb.z === 'b') put(hb.s, bx, by);
+      put(p.h + '_nb', lay.head.x, lay.head.y + q);
+      if (hb.z !== 'b') put(hb.s, bx, by);
     } else put(p.h, lay.head.x, lay.head.y + q);
-    for (const a of arms) if (a[3] !== 'b') putArm(a);
+    for (const a of arms) if (A.defs[a].layer === 'f') putArm(a);
     lay.squash = q;
     if (o.scarf) J.drawScarfKnotAt(ctx, x, ny, f, sc);
     if (o.alpha !== undefined) ctx.globalAlpha = 1;
@@ -646,4 +492,65 @@
     ctx.fillStyle = SCARF[2]; ctx.fillRect(x0 + sc, ny, 4 * sc, sc);
     ctx.fillStyle = SCARF[0]; ctx.fillRect(x0 + (facing > 0 ? 0 : 6 * sc), ny, 2 * sc, 2 * sc);
   };
+
+  // =====================================================================================
+  // Tiny Jamie (10x12 frames, hand-drawn whole; anchored at the feet centre)
+  // =====================================================================================
+  def('j_tiny_idle', `
+    .ooo......
+    ozyhoooo..
+    oyhyzyyhoo
+    .oDHHhhhso
+    .odSsesseo
+    .oDdussmso
+    ..oRrrrqo.
+    ..oJjtTjo.
+    ..okjtTso.
+    ...oPoPo..
+    ..oBboBbo.
+    ..owwowwo.
+  `);
+  def('j_tiny_run1', `
+    .ooo......
+    ozyhoooo..
+    oyhyzyyhoo
+    .oDHHhhhso
+    .odSsesseo
+    .oDdussmso
+    ..oRrrrqoo
+    .osJjtTjso
+    ..okjtTjo.
+    ..oPoooPo.
+    .oBbo.oBbo
+    .owwo.owwo
+  `);
+  def('j_tiny_run2', `
+    ..........
+    ..ooo.....
+    .ozyoooo..
+    oohyzyyhoo
+    .oDHHhhhso
+    .odSsesseo
+    .oDdussmso
+    ..oRrrrqo.
+    ..oJjtTso.
+    ...oPPPo..
+    ...oBbbo..
+    ...owwwo..
+  `);
+  def('j_tiny_jump', `
+    .ooo......
+    ozyhoooo..
+    oyhyzyyhoo
+    .oDHHhhhso
+    .odSsesseo
+    .oDdussmso
+    .ooRrrrqoo
+    osJjjtTjso
+    .ookjtTjo.
+    ..oPo.oPo.
+    .oBbo.oBbo
+    .owwo..owo
+  `);
+  for (const n of ['idle', 'run1', 'run2', 'jump']) { A.defs['j_tiny_' + n].ax = 5; A.defs['j_tiny_' + n].ay = 12; }
 })();

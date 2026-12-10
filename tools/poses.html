@@ -30,7 +30,8 @@ V('umbrella', { J: '#5a3a8a', j: '#9a70d0', i: '#d0b0ff', k: '#3a2460', R: '#e0a
 V('lantern', { J: '#5a4a1a', j: '#8a7a3a', i: '#c8b870', k: '#3a2e10', R: '#a0302a', r: '#e85a3a', q: '#ffa070', t: '#e8dcc0' });
 const VARS = ['', 'flame', 'frost', 'yoyo', 'rocket', 'gecko', 'hardhat', 'pogo', 'jetpack', 'dash', 'umbrella', 'lantern', 'jstone'];
 
-const names = Object.keys(J.JAMIE_POSES).filter((n) => n.includes(filt));
+const plist = (q.get('p') || '').split(',').filter(Boolean);
+const names = plist.length ? plist : Object.keys(J.JAMIE_POSES).filter((n) => n.includes(filt));
 const CW = 30, CH = 42, per = Math.max(1, Math.min(names.length, Math.floor(1680 / (CW * SC))));
 const sheetRows = only ? 0 : Math.ceil(names.length / per);
 const VW = 24, VH = 34;
