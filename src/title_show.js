@@ -2392,33 +2392,4 @@
   TS.play = (i) => { D.start = i; D.hold = true; startVig(i); return TS.info(); };
   TS._internals = { S, D, W, LIST, stages, VIS, GEAR, seq, par, wait, call, jump, run, walk };
 
-  // ======================= SHIM =======================
-  // SHIM: remove once ui.title calls J.titleShow (the UI stream sets J.titleShow.hosted = true).
-  // Until then this wraps the current ui.title so the show runs today: our back pass, the logo,
-  // our front pass, then the old prompt and controls text.
-  (() => {
-    const T = ui.title;
-    if (!T || T.showShim) return;
-    T.showShim = true;
-    const oEnter = T.enter, oUpdate = T.update, oDraw = T.draw;
-    const ENV = { t: 0, vw: 426, vh: 240, menuOpen: false, menuBox: null, promptY: 0 };
-    const fake = (J.params || new URLSearchParams(location.search)).get('fakemenu') === '1';
-    const env = () => {
-      ENV.t = T.t || 0; ENV.vw = J.view.w; ENV.vh = J.view.h; ENV.promptY = Math.round(J.view.h * 0.62);
-      if (fake) { ENV.menuOpen = (T.t | 0) > 200; ENV.menuBox = ENV.menuBox || {}; const b = ENV.menuBox; b.w = 120; b.h = 70; b.x = Math.round(J.view.w / 2 - 60); b.y = Math.round(J.view.h * 0.56); }
-      return ENV;
-    };
-    T.enter = function (arg) { oEnter.call(this, arg); if (!TS.hosted) TS.enter(env()); };
-    T.update = function () { oUpdate.call(this); if (!TS.hosted && J.game.sceneName === 'title') TS.update(env()); };
-    T.draw = function (ctx) {
-      if (TS.hosted) { oDraw.call(this, ctx); return; }
-      const vw = J.view.w, vh = J.view.h, e = env();
-      TS.draw(ctx, 'back', e);
-      ui.logo(ctx, vw / 2, Math.round(vh * 0.12), this.t, vh > 260 ? 4 : 3);
-      TS.draw(ctx, 'front', e);
-      if (e.menuOpen && e.menuBox) { const b = e.menuBox; ui.panel(ctx, b.x, b.y, b.w, b.h); ui.text(ctx, 'MENU', vw / 2, b.y + b.h / 2 - 3, { align: 'center' }); }
-      else if (Math.floor(this.t / 30) % 2 === 0) ui.text(ctx, ui.prompt('PLAY'), vw / 2, e.promptY, { align: 'center', color: '#fff6d8' });
-      ui.text(ctx, J.input.lastDevice === 'touch' ? 'LEFT: MOVE   RIGHT: JUMP / ACTION' : ui.controlsLine(), vw / 2, vh - 12, { align: 'center', color: '#e8dcc8' });
-    };
-  })();
 })();

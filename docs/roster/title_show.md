@@ -14,7 +14,7 @@ and coin / block / stomp set pieces, each on its own backdrop + ground strip fro
 | `enter(env)` | (re)start the show; the first vignette on a fresh load is 0 (logo landing + dance) |
 | `update(env)` | one 60 Hz tick; keep calling while the menu is open |
 | `draw(ctx, 'back' \| 'front', env)` | `back` before `ui.logo`, `front` after it |
-| `hosted` | set `true` once ui.title calls the show itself; the shim then does nothing |
+| `hosted` | set `true` by ui.title when it hosts the show |
 
 `env = { t, vw, vh, menuOpen, menuBox: {x, y, w, h} | null, promptY }`. While `menuOpen`, a running
 non-calm vignette is wound up and only calm ones play, and the front pass is clipped out of `menuBox`
@@ -23,14 +23,13 @@ so nothing is ever drawn over the menu. Flashes are multiplied by `J.flashK()`.
 Logo hooks used (src/logo.js): `ui.logoPos -> {x, y, w, h, settled, surfaceY(viewX)}` and
 `ui.logoNudge(px)`. Logo vignettes only start once `settled`.
 
-**SHIM** (bottom of title_show.js, marked `// SHIM: remove once ui.title calls J.titleShow`): wraps
-`ui.title.enter/update/draw` so the show runs today: show back pass, `ui.logo`, show front pass, then the
-old prompt and controls line. The UI stream should call the three functions from ui.title, set
-`J.titleShow.hosted = true`, and delete the shim.
+`ui.title` (src/ui.js) hosts the show: `enter` on scene entry, `update` every tick, and the draw order
+show back pass, `ui.logo`, show front pass, then the prompt / menu / controls line. `ui.title.syncEnv()`
+fills `env` (the menu box is the real main menu or the options / new-game panel).
 
 ## Debug
 * `?scene=title&show=N` plays vignette N first, then continues in order; add `&hold=1` to loop just N.
-* `&fakemenu=1` (shim only) opens a dummy menu box after ~3 s to test the menu-open behaviour.
+* To test the menu-open behaviour, press a key on the title (the real menu opens).
 * Console: `J.titleShow.list()`, `J.titleShow.info()` (index, name, frame, mode, count, actors,
   particles), `J.titleShow.play(i)`, `J.titleShow.seek(frames)` (steps update + draw, for screenshots),
   `J.titleShow.stats.count` (vignettes started).

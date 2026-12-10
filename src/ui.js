@@ -1033,7 +1033,11 @@
           text(ctx, F.fit('NEXT: ' + nm + '   GEMS ' + gems + '/120', vw - 16), vw / 2, iy, { align: 'center', color: '#c8f0ff' });
         }
       }
-      text(ctx, ui.controlsLine(), vw / 2, vh - 11, { align: 'center', color: '#e8dcc8' });
+      // the controls line sits on a soft dark band so it stays readable over any ground strip
+      const cl = ui.controlsLine(), cw = F.width(cl) + 16;
+      ctx.fillStyle = 'rgba(14,8,28,0.55)'; ctx.fillRect(Math.round(vw / 2 - cw / 2), vh - 14, cw, 11);
+      ctx.fillRect(Math.round(vw / 2 - cw / 2) + 1, vh - 15, cw - 2, 13);
+      text(ctx, cl, vw / 2, vh - 11, { align: 'center', color: '#e8dcc8' });
     },
     // the built-in attract scene (used when src/title_show.js is not loaded)
     drawScene(ctx, Lo) {
