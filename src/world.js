@@ -9,6 +9,7 @@
     constructor(level, name, def) {
       this.level = level; this.name = name; this.def = def;
       this.theme = def.theme || level.def.theme;
+      if (!J.tiles.THEMES[this.theme]) { console.warn('unknown tile theme "' + this.theme + '", using meadow'); this.theme = J.tiles.THEMES[level.def.theme] ? level.def.theme : 'meadow'; }
       let rows = def.map;
       this.w = Math.max(...rows.map((r) => r.length));
       this.baseH = rows.length;

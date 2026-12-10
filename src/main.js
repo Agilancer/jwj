@@ -139,6 +139,12 @@
     const q = new URLSearchParams(location.search);
     // debug / screenshot hooks: ?level=N&x=tx&y=ty&power=flame
     if (q.get('unlock')) { J.save.unlocked = Math.min(J.STAGES.length, +q.get('unlock') || J.STAGES.length); } // ?unlock=45 opens the whole map (not saved until a clear)
+    // ?arena=<boss kind> fights that boss in its J.BOSS_ARENAS room (as level 40 unless &level= says otherwise)
+    if (q.get('arena') && J.BOSS_ARENAS && J.BOSS_ARENAS[q.get('arena')]) {
+      const n = +(q.get('level') || 40), room = J.BOSS_ARENAS[q.get('arena')]();
+      J.addLevel(n, { name: 'ARENA: ' + q.get('arena').toUpperCase(), short: n + ' ARENA', theme: room.theme || 'castle', music: room.music || 'boss', boss: true, rooms: { main: room } });
+      if (!q.get('level')) q.set('level', String(n));
+    }
     if (q.get('level')) {
       const i = +q.get('level');
       game.levelIndex = i;
