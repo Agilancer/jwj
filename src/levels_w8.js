@@ -123,7 +123,16 @@
         think() {
           if (this.mode === 1 && this.mt === 1) J.audio.play('tick');
           if (this.mode === 1 && this.mt < 28 - this.delay) this.mt = 28 - this.delay;
-          super.think();
+          if (this.mode !== 2) return super.think();
+          // falling: as the icicle, but it shatters into bone chips
+          const L = this.level;
+          this.vy = Math.min(this.vy + 0.4, 7); this.y += this.vy;
+          for (const e of L.entities) if (e !== this && e.enemy && !e.dying && !e.dead && J.overlap(this, e)) e.hit('shell', this);
+          const t = L.room.tileAt(Math.floor(this.cx / TS), Math.floor((this.y + this.h) / TS));
+          if (J.tiles.SOLID.has(t) || t === J.tiles.T.ONEWAY || this.y > L.room.pxH) {
+            this.dead = true; J.audio.play('break');
+            L.particles.burst(this.cx, this.y + this.h, 10, { color: ['#f4ecd8', '#d8ccb0', '#a89a84'], speed: 2.5, angle: -Math.PI / 2, spread: 2, g: 0.2, life: 24, size: 2 });
+          }
         }
         draw(ctx, cx, cy) {
           if (this.dying) return super.draw(ctx, cx, cy);
@@ -161,8 +170,9 @@
   const wind = (m, x, y, w, h, dx, dy = 0, kind = 'ashwind') => m.e(x, y, `${kind}:${w}:${h}:${dx}:${dy}`);
   // a coin arc from (x, y) with n coins, peaking `lift` rows higher in the middle
   const arc = (m, x, y, n, lift) => m.coins(x, y, n, -lift);
-  // solid lava pool between columns (the theme's liquid is lava)
-  const lava = (m, x0, x1, top = 15) => { m.pit(x0, x1); m.liquid(x0, x1, top); };
+  // a lava pool between columns (the theme's liquid is lava): clears the ground below the surface
+  // only, so ceilings and spans built over it stay
+  const lava = (m, x0, x1, top = 15) => { m.fill(x0, Math.min(top, 14), x1, m.h - 1, '.'); m.liquid(x0, x1, top); };
 
   // ============================================================
   // LEVEL 36 - ASHEN WASTES
@@ -272,6 +282,137 @@
     J.addLevel(36, {
       name: 'Ashen Wastes', short: '36 ASHEN WASTES', theme: 'ashen', music: 'dominion', tagline: 'LEAN INTO THE STORM!', secrets: 4, par: 240,
       rooms: { main, shaft: b.room({ reachHints: [[13, 30, 8, 5], [13, 30, 18, 5], [13, 30, 8, 25], [13, 30, 18, 20], [13, 30, 8, 15], [13, 30, 18, 10]] }) },
+    });
+  })();
+
+  // ============================================================
+  // LEVEL 37 - BONEFIELD BRIDGE
+  // Idea: the bridge of bones gives way under Jamie, so speed is safety: crumbling ribs, sinking
+  // donut rafts and boost pads that fling him over the broken spans. Two routes between the bells:
+  // the giant's spine (Cloud Shoes) above, the lava river under its ribs (Surf Board) below.
+  // ============================================================
+  (() => {
+    const m = new R(284);
+    m.ground(0, 283);
+    m.set(3, 13, '@');
+    arc(m, 7, 11, 4, 1);
+    m.str(13, 10, 'b?b?');
+    m.e(23, 13, 'rattle');
+    // -- INTRO: a rib bridge over a dry ditch. It crumbles behind Jamie; stop and he only drops into
+    //    the ditch (the coins down there say so), from where he hops out.
+    m.pit(31, 37); m.fill(31, 14, 37, 14, '='); m.fill(31, 16, 37, 16, '#');
+    m.coins(31, 12, 7); m.coins(32, 15, 5);
+    // a fallen rib hangs over the path with two shards loose under it: they rattle as Jamie passes
+    // and drop behind him. A lone coin floats where a hidden block waits: the step up onto the rib,
+    // where gem 1 lies.
+    m.fill(43, 8, 54, 8, 'X');
+    m.e(46, 9, 'fallbone'); m.e(51, 9, 'fallbone');
+    m.coins(45, 12, 3); m.coins(50, 12, 3);
+    m.set(40, 10, 'o'); m.hidden(40, 11, 'coin');
+    m.set(49, 7, '1'); m.coins(45, 7, 3); m.coins(51, 7, 3);
+    // the first real crossing: a crumbling rib bridge over lava (just keep running)
+    lava(m, 59, 68); m.fill(59, 14, 68, 14, '=');
+    m.coins(59, 12, 10);
+    // -- DEVELOP: boost pads. The first flings Jamie over another dry ditch (a miss is a hop out),
+    //    the second over lava. The coin arcs draw the flight.
+    m.e(74, 13, 'boostpad:r');
+    m.pit(81, 89); m.fill(81, 16, 89, 16, '#');
+    arc(m, 78, 11, 14, 3);
+    m.coins(83, 15, 5);
+    m.e(95, 13, 'boostpad:r');
+    lava(m, 100, 108);
+    arc(m, 98, 11, 13, 3);
+    // -- Cinderdrip debut, alone, under a low slab of ribs (bonk the slab beside it to drop it)
+    m.fill(110, 9, 117, 9, 'X');
+    m.e(113, 10, 'drip');
+    m.coins(110, 13, 2); m.coins(116, 13, 2);
+    m.set(119, 13, 'k');
+    // the Cloud Shoes perch (secret): a rib shelf far out from the spine's tip, too far without them
+    m.fill(119, 6, 121, 7, 'X'); m.set(119, 5, '+'); m.e(120, 5, 'chest:coins25');
+    // Soulbound debut, alone, on flat ground: walk under the skulls while they are shut
+    m.e(124, 10, 'soul');
+    // -- THE FORK. Up the bone steps to the spine (Cloud Shoes in reach up there) or down under it
+    //    to the river (Surf Board in the first rib's shade).
+    m.ground(127, 128, 12); m.ground(129, 131, 10);
+    m.coins(127, 11, 2); m.coins(129, 9, 3);
+    m.fill(133, 6, 197, 7, 'X');
+    for (const [x0, x1] of [[146, 152], [161, 168], [179, 189]]) m.fill(x0, 6, x1, 7, '.');
+    m.lucky(136, 3, 'cloud');
+    m.lucky(135, 10, 'surf');
+    lava(m, 139, 197);
+    // UPPER: the spine. A soul gate, a donut over the first break, a boost leap, a donut chain,
+    // and at its tail a doorway hidden in the bone (the bonus room).
+    m.e(141, 3, 'soul:2');
+    m.e(148, 6, 'donut:2'); m.coins(148, 5, 2);
+    m.e(159, 5, 'boostpad:r');
+    arc(m, 161, 4, 8, 1);
+    m.coins(170, 5, 6);
+    m.e(181, 6, 'donut:2'); m.e(185, 6, 'donut:2'); m.coins(181, 5, 2); m.coins(185, 5, 2);
+    m.door(194, 5, { to: 'ossuary', door: 0, secret: true, hidden: true });
+    m.coins(191, 5, 2);
+    // LOWER: the river under the ribs. Islands, a crumbling raft, sinking donuts, a boost leap
+    // with gem 2 at the top of its arc, and at the end a lava tunnel only a surfer can enter.
+    m.fill(142, 14, 146, 16, 'X');
+    m.e(144, 8, 'fallbone');
+    m.fill(147, 14, 152, 14, '=');
+    m.fill(153, 14, 156, 16, 'X');
+    m.e(155, 8, 'drip');
+    m.e(159, 14, 'donut:2'); m.e(163, 14, 'donut:2');
+    m.coins(159, 13, 2); m.coins(163, 13, 2);
+    m.fill(168, 14, 173, 16, 'X');
+    m.e(171, 13, 'boostpad:r');
+    arc(m, 174, 11, 4, 2); m.set(180, 8, '2'); m.coins(182, 10, 1);
+    m.fill(183, 14, 187, 16, 'X');
+    m.fill(188, 14, 191, 14, '=');
+    m.fill(192, 14, 195, 16, 'X');
+    // -- the routes meet on a bone plateau; bell 2. Under it, the surfer's tunnel to a treasure nook.
+    m.fill(198, 11, 215, 12, 'X'); m.fill(214, 13, 215, 16, 'X');
+    lava(m, 196, 209); m.fill(198, 13, 213, 14, '.'); m.fill(210, 15, 213, 16, 'X');
+    m.set(211, 14, '+'); m.e(212, 14, 'chest:coins30'); m.coins(201, 13, 6);
+    m.coins(196, 11, 2);
+    m.set(203, 10, 'k');
+    m.door(207, 10, { hidden: true });
+    // -- SET PIECE, the collapse: one long crumbling deck under a roof of ribs. Shards drop as Jamie
+    //    passes, the deck falls away behind him (hop the hole in the second deck), and two broken spans need
+    //    the boost pads' full fling. Gem 3 hangs at the top of the second fling.
+    m.e(218, 13, 'boostpad:r');
+    lava(m, 220, 262);
+    m.fill(221, 5, 261, 6, 'X');
+    m.fill(220, 14, 227, 14, '='); m.fill(228, 14, 229, 16, 'X'); m.e(229, 13, 'boostpad:r');
+    for (const x of [222, 225]) m.e(x, 7, 'fallbone:20');
+    m.coins(220, 12, 8);
+    arc(m, 230, 11, 9, 3);
+    m.fill(239, 14, 243, 16, 'X');
+    m.coins(240, 12, 3);
+    m.fill(244, 14, 246, 14, '='); m.fill(249, 14, 251, 14, '='); m.fill(252, 14, 253, 16, 'X'); m.e(253, 13, 'boostpad:r');
+    for (const x of [245, 248, 251]) m.e(x, 7, 'fallbone:20');
+    m.coins(244, 12, 3); arc(m, 246, 11, 4, 1); m.coins(249, 12, 3);
+    arc(m, 254, 11, 4, 2); m.set(259, 9, '3'); arc(m, 261, 10, 3, 1);
+    // -- CONCLUDE: the far bank and the last of the bone guard: a soul gate, then a skeleton
+    m.e(273, 10, 'soul');
+    m.e(278, 13, 'rattle');
+    m.coins(265, 12, 3);
+    m.set(281, 13, 'E');
+    const main = m.room({
+      reachHints: [[95, 13, 109, 13], [159, 5, 170, 5], [178, 5, 190, 5], [156, 13, 168, 13], [171, 13, 183, 13], [171, 13, 180, 8],
+        [229, 13, 239, 13], [253, 13, 264, 13], [253, 13, 259, 9], [40, 13, 43, 7]],
+    });
+
+    // bonus: the ossuary, a red-coin ring. Through the ring, eight red coins on the rib ledges and the
+    // floor; a boost pad starts the run. Fifteen seconds.
+    const b = new R(34, 17, { theme: 'bone', indoor: true, bgwall: 'all', ambient: 'dust', music: 'dominion' });
+    b.ground(0, 33); b.fill(0, 0, 33, 1, 'X'); b.fill(0, 0, 1, 16, 'X'); b.fill(32, 0, 33, 16, 'X');
+    b.door(3, 13, { to: 'main', door: 1 });
+    b.e(6, 12, 'redring:1up:15');
+    for (const x of [4, 15, 24, 29]) b.set(x, 11, 'T');
+    b.e(9, 13, 'boostpad:r');
+    for (const [x0, x1, y] of [[12, 15, 10], [20, 23, 10], [8, 11, 6], [16, 19, 7], [24, 27, 6]]) b.fill(x0, y, x1, y, '-');
+    for (const [x, y] of [[13, 9], [22, 9], [9, 5], [18, 6], [26, 5], [29, 13], [17, 13], [30, 9]]) b.e(x, y, 'redcoin');
+    b.fill(29, 11, 31, 11, '-');
+    b.coins(12, 13, 4); b.coins(21, 13, 4);
+    J.addLevel(37, {
+      name: 'Bonefield Bridge', short: '37 BONEFIELD BRIDGE', theme: 'bone', music: 'dominion', tagline: 'KEEP RUNNING - IT WON\'T HOLD!', secrets: 4, par: 260,
+      rooms: { main, ossuary: b.room() },
     });
   })();
 })();

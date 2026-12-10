@@ -1,0 +1,13 @@
+# Level 36 reachHint [120,13 -> 126,4]: the thermal over the lava crack lifts Jamie onto the mesa.
+# node tools/drive.js "level=36&x=120&y=13" /tmp/l36t @tools/replays/L36_thermal.txt
+wait:500
+down:ArrowRight
+wait:250
+up:ArrowRight
+wait:1500
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:300
+shot
+eval:(() => { const p = J.game.level.player; return { room: J.game.level.room.name, tx: +(p.cx / 16).toFixed(1), ty: +(p.bottom / 16 - 1).toFixed(1), state: p.state }; })()
