@@ -337,8 +337,10 @@
   // Types: (none)=square · sprite · ring · text · debris · spark · smoke · star · leaf · petal · shard ·
   //        bubble · confetti · ember · glow · ghost · shock · pow · ripple · fly · glint
   const PMAX = 600;
-  const PKEYS = ['type', 'x', 'y', 'vx', 'vy', 'g', 'life', 't', 'size', 'drag', 'color', 'color2', 'fade', 'shrink', 'glow', 'wob', 'sprite', 'text', 'r0', 'r1', 'ph', 'len', 'flip', 'tx', 'ty', 'lay', 'scale', 'variant', 'wind', 'alpha', 'rot', 'delay', 'onDone'];
-  const PDEF = { type: undefined, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 30, t: 0, size: 1, drag: 1, color: '#ffffff', color2: null, fade: false, shrink: false, glow: false, wob: false, sprite: null, text: null, r0: 0, r1: 0, ph: 0, len: 0, flip: false, tx: 0, ty: 0, lay: null, scale: 1, variant: '', wind: 0, alpha: 1, rot: 0, delay: 0, onDone: null };
+  const PKEYS = ['type', 'x', 'y', 'vx', 'vy', 'g', 'life', 't', 'size', 'drag', 'color', 'color2', 'fade', 'shrink', 'glow', 'wob', 'sprite', 'text', 'r0', 'r1', 'ph', 'len', 'flip', 'tx', 'ty', 'lay', 'scale', 'variant', 'wind', 'alpha', 'rot', 'delay', 'onDone', 'stack'];
+  const PDEF = { type: undefined, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 30, t: 0, size: 1, drag: 1, color: '#ffffff', color2: null, fade: false, shrink: false, glow: false, wob: false, sprite: null, text: null, r0: 0, r1: 0, ph: 0, len: 0, flip: false, tx: 0, ty: 0, lay: null, scale: 1, variant: '', wind: 0, alpha: 1, rot: 0, delay: 0, onDone: null, stack: false };
+  // how far a pop-up word has risen at frame t of its life (an ease-out: quick, then it hangs)
+  const popRise = (life, t) => { const u = Math.min(1, Math.max(0, t) / life); return Math.round(life * 0.4 * (1 - (1 - u) * (1 - u) * (1 - u))); };
   const FLUTTER = { leaf: 1, petal: 1, confetti: 1 };
   const EMBER = ['#7a1e10', '#d0380e', '#ff8a2a', '#ffd060', '#fff6c0'];
   const shadeCache = {};
@@ -462,7 +464,7 @@
           }
           case 'text': { // dark backing strip keeps pop-up words legible on any background
             if (p.life - p.t < 8 && (p.t & 1)) break; // blink out
-            const u = p.t / p.life, ty = y - Math.round(p.life * 0.4 * (1 - (1 - u) * (1 - u) * (1 - u))), tw = J.font.width(p.text);
+            const ty = y - popRise(p.life, p.t), tw = J.font.width(p.text);
             if (p.text.length > 4) { ctx.fillStyle = 'rgba(20,10,30,0.55)'; ctx.fillRect(x - Math.ceil(tw / 2) - 3, ty - 2, tw + 6, 10); }
             J.font.draw(ctx, p.text, x, ty, { color: p.t < 3 ? '#ffffff' : p.color, outline: '#2a1631', align: 'center' }); break;
           }
@@ -760,7 +762,7 @@
           }
         }
       }
-      if (!back && this.fog) this.drawFog(ctx, cx);
+      if (back && this.fog) this.drawFog(ctx, cx); // behind the terrain: mist hangs in the scenery, never over the ground Jamie stands on
       if (!back && this.bolt > 12) { // sky lightning lights the whole screen (honours the FLASHES option)
         ctx.globalAlpha = (this.bolt > 14 ? 0.55 : 0.25) * J.flashK(); ctx.fillStyle = this.bolt > 14 ? '#ffffff' : '#dce6ff';
         ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1;
@@ -1092,6 +1094,11 @@
   // darkness: ambient tops out at 80 %, in three steps (ABGR words for the image buffer)
   const DARK_B4 = J.BAYER4 || (J.BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16));
   const DARK_A = [0, Math.round(0.8 * 255 / 3), Math.round(0.8 * 255 * 2 / 3), Math.round(0.8 * 255)].map((al) => ((al << 24) | (16 << 16) | (3 << 8) | 6) >>> 0);
+  // terrain whose top edge keeps a rim of light in the dark (fake walls look like ground, so they
+  // get one too; hidden blocks never do), and what covers a top edge (no rim under it)
+  const RIM_T = new Set([...SOLID, T.ONEWAY, T.FAKE, T.SAND].filter((t) => t !== T.SPIKES && t !== T.SPIKES_DOWN));
+  const RIM_COVER = new Set([...RIM_T, T.SPIKES, T.SPIKES_DOWN]);
+  const RIM_LIGHT = 0.667; // light on a rim cell: darkness band 1 of 3, steady (no dither)
   let causticCanvas = null;
   function causticTile() { // 64 x 64 tileable net of wavering light lines
     if (causticCanvas) return causticCanvas;
@@ -1204,14 +1211,40 @@
     // ----- effects -----
     shake(a, f) { this.cam.kick(a, f); }
     hitstop(n) { this.freeze = Math.max(this.freeze, n); }
-    popScore(x, y, amount, color = '#fff6d0') { if (!amount) return; this.score += amount; J.session.score += amount; this.particles.add({ type: 'text', text: String(amount), x, y, life: 40, color }); }
+    popScore(x, y, amount, color = '#fff6d0') { if (!amount) return; this.score += amount; J.session.score += amount; this.popWord(x, y, String(amount), 40, color); }
+    // A pop-up word that would touch a live one stacks above it, 8 px a line (10 for words with a
+    // backing strip), so a multi-kill reads 200 / 200 / 200 instead of "20(20(200". Pops rise on an
+    // ease-out, so a newer one placed under an older one would catch it up: each height is tested
+    // against every live pop over the new pop's whole rise (an older pop's blink-out is ignored).
+    popWord(x, y, text, life, color) {
+      const list = this.particles.list, w = J.font.width(text) + 2, strip = text.length > 4;
+      const near = this.popNear || (this.popNear = []); // live pops that share columns with this one
+      near.length = 0;
+      for (let i = 0; i < list.length; i++) {
+        const q = list[i];
+        if (q.stack && q.t >= 0 && q.t < q.life - 8 && Math.abs(q.x - x) * 2 < w + J.font.width(q.text) + 4) near.push(q);
+      }
+      let dy = 0;
+      for (let k = 0; k < 40 && near.length; k++, dy -= 2) {
+        let clash = false;
+        for (let i = 0; i < near.length && !clash; i++) {
+          const q = near[i], gap = strip || q.text.length > 4 ? 10 : 8, n = Math.min(life, q.life - q.t - 8);
+          for (let f = 0; f <= n; f += 2) if (Math.abs(y + dy - popRise(life, f) - (q.y - popRise(q.life, q.t + f))) < gap) { clash = true; break; }
+        }
+        if (!clash) break;
+      }
+      near.length = 0;
+      const o = this.particles.add({ type: 'text', text, x, y: y + dy, life, color });
+      if (o) o.stack = true;
+      return o;
+    }
     // full-screen impact flash: colour, frames, peak alpha (steps down, never a smooth fade).
     // Every flash through here (J.fx.flash, explosions, gems, bell, death...) honours the
     // FLASHES option: alpha x J.flashK() (0.3 when reduced). Callers pass the full-strength alpha.
     flash(color = '#ffffff', frames = 6, alpha = 0.6) { alpha *= J.flashK ? J.flashK() : 1; if (!this.flashFx || this.flashFx.t >= this.flashFx.dur || alpha >= this.flashFx.a) this.flashFx = { color, t: 0, dur: frames, a: alpha }; }
     // brief global slow motion (half speed) for big moments
     slowMotion(frames) { this.slowT = Math.max(this.slowT, frames); }
-    popText(x, y, text, color = '#ffe27a') { this.particles.add({ type: 'text', text, x, y, life: 60, color }); }
+    popText(x, y, text, color = '#ffe27a') { this.popWord(x, y, text, 60, color); }
     dust(x, y, n = 4, dir = 0) { this.particles.burst(x, y, n, { type: 'smoke', color: DUST, speed: 1.2, angle: dir ? (dir > 0 ? 0 : Math.PI) : -Math.PI / 2, spread: dir ? 1.2 : Math.PI, life: 20, size: 2, drag: 0.9, g: -0.02 }); }
     sparkle(x, y, n = 6, color = SPARKLE) {
       const stars = (n + 1) >> 1;
@@ -1493,12 +1526,17 @@
       if (bgInfo.heat) this.shimmer(ctx, Math.round(J.view.h * 0.42), Math.round(J.view.h * 0.86), 2); // hot air over the far scenery
       if (bgInfo.shafts) this.drawShafts(ctx);
       this.amb.draw(ctx, cx, cy, true);
-      // terrain back + front (prerendered)
+      // terrain back + front (prerendered). On touch screens the frame may run past the left edge of
+      // a wide room (Jamie stays clear of the d-pad): the parallax fills that margin and the room's
+      // edge column carries on out to the screen edge, so it reads as more of the world, not a void.
+      const margin = cx < 0 && room.pxW > J.view.w;
       ctx.drawImage(room.backCanvas, cx, cy, J.view.w, J.view.h, 0, 0, J.view.w, J.view.h);
+      if (margin) this.edgeColumn(ctx, room.backCanvas, cx, cy);
       // entities behind terrain (vines, doors, decor)
       for (const e of room.entities) if (e.layer === 'back' && !e.dead) e.draw(ctx, cx, cy);
       this.drawPitShade(ctx, room, cx, cy);
       ctx.drawImage(room.terrainCanvas, cx, cy, J.view.w, J.view.h, 0, 0, J.view.w, J.view.h);
+      if (margin) this.edgeColumn(ctx, room.terrainCanvas, cx, cy);
       // dynamic tiles
       const x0 = Math.max(0, Math.floor(cx / TS)), x1 = Math.min(room.w - 1, Math.floor((cx + J.view.w) / TS));
       const y0 = Math.max(0, Math.floor(cy / TS)), y1 = Math.min(room.h - 1, Math.floor((cy + J.view.h) / TS));
@@ -1573,9 +1611,9 @@
       if (surfY !== null && J.liquidOf(room) === 'lava') this.shimmer(ctx, Math.max(0, surfY - 44), Math.min(J.view.h, surfY + 2), 1, J.drawLiquid.x0 - 24, J.drawLiquid.x1 + 24);
       if (this.rise) this.rise.drawOver(ctx, cx, cy);
       else if (room.def.swim) this.drawUnderwater(ctx, cx, cy);
-      if (room.dark) { this.drawDarkness(ctx, cx, cy); this.drawGlows(ctx, cx, cy, 0.7); }
-      // frame areas outside a room narrower than the screen
-      if (cx < 0) { ctx.fillStyle = '#140c1c'; ctx.fillRect(0, 0, -cx, J.view.h); ctx.fillStyle = '#2a1631'; ctx.fillRect(-cx - 2, 0, 2, J.view.h); }
+      if (room.dark) { this.drawDarkness(ctx, cx, cy); this.drawPickupsLit(ctx, cx, cy); this.drawGlows(ctx, cx, cy, 0.7); }
+      // frame areas outside a room narrower than the screen (a wide room's touch margin is drawn above)
+      if (cx < 0 && !margin) { ctx.fillStyle = '#140c1c'; ctx.fillRect(0, 0, -cx, J.view.h); ctx.fillStyle = '#2a1631'; ctx.fillRect(-cx - 2, 0, 2, J.view.h); }
       if (cx + J.view.w > room.pxW) { const x = room.pxW - cx; ctx.fillStyle = '#140c1c'; ctx.fillRect(x, 0, J.view.w - x, J.view.h); ctx.fillStyle = '#2a1631'; ctx.fillRect(x, 0, 2, J.view.h); }
       if (this.slowmo > 0) { ctx.fillStyle = 'rgba(80,120,255,0.12)'; ctx.fillRect(0, 0, J.view.w, J.view.h); }
       const fl = this.flashFx;
@@ -1585,6 +1623,32 @@
         ctx.fillStyle = fl.color; ctx.fillRect(0, 0, J.view.w, J.view.h); ctx.globalAlpha = 1;
       }
       if (this.zoom > 1 && this.cam.zx !== undefined) this.drawZoom(ctx);
+    }
+    // A prerendered layer's edge column, repeated leftward over the margin left of x = 0. Column 0 is
+    // drawn with an edge against the room's outside, so each tile row copies the first of columns 1-4
+    // whose 3 x 3 neighbourhood matches column 0's (an inner tile, no seam), else column 0 itself.
+    edgeColumn(ctx, layer, cx, cy) {
+      const room = this.room, h = room.h, vh = J.view.h;
+      let src = room.edgeSrc;
+      if (!src) {
+        const w = room.w, T0 = room.tiles, B = room.bg;
+        src = room.edgeSrc = new Uint8Array(h);
+        const same = (c, y) => y < 0 || y >= h || (T0[y * w + c] === T0[y * w] && B[y * w + c] === B[y * w]);
+        for (let y = 0; y < h; y++) for (let c = 1; c <= 4 && c + 1 < w; c++) {
+          let ok = true;
+          for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1 && ok; dx++) ok = same(c + dx, y + dy);
+          if (ok) { src[y] = c; break; }
+        }
+      }
+      const y0 = Math.max(0, Math.floor(cy / TS)), y1 = Math.min(h - 1, Math.floor((cy + vh) / TS));
+      for (let a = y0; a <= y1;) { // runs of rows that copy the same column
+        let b = a;
+        while (b < y1 && src[b + 1] === src[a]) b++;
+        const sy = a * TS, sh = (b - a + 1) * TS;
+        // (from column 0 itself when an inner column matched: that hides its outside edge too)
+        for (let x = src[a] ? -cx : -cx - TS; x > -TS; x -= TS) ctx.drawImage(layer, src[a] * TS, sy, TS, sh, x, sy - cy, TS, sh);
+        a = b + 1;
+      }
     }
     // Heat shimmer: rows y0..y1 of what is on screen so far are re-drawn a pixel left or right in a
     // rolling wave. One copy of the band to a scratch canvas, then cheap row blits from it.
@@ -1657,6 +1721,18 @@
       const p = this.player;
       if (p.lantern) { const g = J.art.glow(60 + fl, '#ffcf6a', 0.5); ctx.drawImage(g, Math.round(p.x + 6 - cx) - (g.width >> 1), Math.round(p.y + 10 - cy) - (g.height >> 1)); }
       ctx.globalCompositeOperation = op;
+    }
+    // Dark rooms: pickups (e.pickup: coins, power-up items) are drawn again over the darkness at
+    // 75 %, so a trail of coins still reads outside the light. They are not lights: nothing around
+    // them is lit. An entity may give drawLit(ctx, cx, cy) for a plainer redraw than draw().
+    drawPickupsLit(ctx, cx, cy) {
+      const vw = J.view.w, vh = J.view.h;
+      for (const e of this.room.entities) {
+        if (!e.pickup || e.dead || e.x + e.w < cx - 8 || e.x > cx + vw + 8 || e.y + e.h < cy - 8 || e.y > cy + vh + 8) continue;
+        ctx.globalAlpha = 0.75;
+        if (e.drawLit) e.drawLit(ctx, cx, cy); else e.draw(ctx, cx, cy);
+      }
+      ctx.globalAlpha = 1;
     }
     // Swim rooms: a cool tint over everything and a band of rippling caustic light near the top
     // (fixed to the room's top, or the screen's when deeper) that thins out in 12-px steps.
@@ -1733,6 +1809,24 @@
         else if (e.enemy) light(ex, ey, 18, 0.45); // foes are never fully invisible
       }
       for (const pt of this.particles.list) if (pt.glow) light(pt.x - cx, pt.y - cy, 14, 0.6);
+      // a rim of light along every terrain top (the tile's own top 2 px: its edge and highlight), so
+      // floors and ledges outside the light still read; the rest of the tile stays dark
+      const room = this.room, rw = room.w, gone = (tx, ty) => { const c = room.crumbles.get(ty * rw + tx); return !!(c && c.gone); };
+      const tx0 = Math.max(0, Math.floor(cx / TS)), tx1 = Math.min(rw - 1, Math.floor((cx + vw) / TS));
+      const ty0 = Math.max(0, Math.floor(cy / TS)), ty1 = Math.min(room.h - 1, Math.floor((cy + vh) / TS));
+      for (let ty = ty0; ty <= ty1; ty++) {
+        const r = (ty * TS - cy + oy) >> 1;
+        if (r < 0 || r >= gh) continue;
+        const row = r * gw;
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const t = room.tiles[ty * rw + tx];
+          if (!RIM_T.has(t) || (t === T.CRUMBLE && gone(tx, ty))) continue;
+          const up = room.tileAt(tx, ty - 1);
+          if (RIM_COVER.has(up) && !(up === T.CRUMBLE && gone(tx, ty - 1))) continue;
+          const c0 = (tx * TS - cx + ox) >> 1, c1 = Math.min(gw, c0 + TS / 2);
+          for (let c = tx === 0 ? 0 : Math.max(0, c0); c < c1; c++) if (buf[row + c] < RIM_LIGHT) buf[row + c] = RIM_LIGHT; // (column 0 carries on into a touch margin)
+        }
+      }
       // quantise: 0..3 bands of darkness, ordered dither between bands
       const B4 = DARK_B4, A = DARK_A;
       const pix = this.darkPix, bx0 = (cx - ox) / 2, by0 = (cy - oy) / 2;
