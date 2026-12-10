@@ -19,6 +19,7 @@
     .oo...oo.
   `, 4, 5);
   A.variant('mg_off', { Y: '#6a5a80', y: '#4a3a5e', G: '#3a2a4a' });
+  A.variant('mg_dim', { Y: '#c8b878', y: '#9a8a50', G: '#6a5a3a' });
   D('mg_spark', `
     ..W..
     ..W..
@@ -259,6 +260,25 @@
     oSssssssssssssssssso
     .oooooooooooooooooo.
   `, 10, 21);
+  // 22x26 playing cards, built row by row: a lattice back and a cream face
+  {
+    const W = 22, H = 26, back = [], face = [];
+    for (let y = 0; y < H; y++) {
+      let rb = '', rf = '';
+      for (let x = 0; x < W; x++) {
+        const edge = (y === 0 || y === H - 1) ? (x === 0 || x === W - 1 ? '.' : 'o') : (x === 0 || x === W - 1) ? 'o' : null;
+        if (edge) { rb += edge; rf += edge; continue; }
+        if (y === 1 || x === 1) { rb += 'W'; rf += 'W'; continue; }
+        if (y === H - 2) { rb += 's'; rf += 's'; continue; }
+        if (y === H - 3 || x === W - 2) { rb += 'S'; rf += 'S'; continue; }
+        const lx = x - 2, ly = y - 2;
+        rb += (lx + ly) % 6 === 0 || (lx - ly + 60) % 6 === 0 ? 'N' : (lx === 0 || ly === 0) ? 'B' : 'b';
+        rf += x === W - 3 || y === H - 4 ? '7' : '6';
+      }
+      back.push(rb); face.push(rf);
+    }
+    A.def('mg_cardB', Q, back, { ax: 11, ay: 26 }); A.def('mg_cardF', Q, face, { ax: 11, ay: 26 });
+  }
   D('mg_cursor', `
     ooooo..............ooooo
     oYYYo..............oYYYo
@@ -432,6 +452,198 @@
     .....oooooooooooooooo.....
   `, 13, 2);
 
+  // ================= 5 WHACK-A-GRUMBLE (big front-facing pop-ups, mounds, fence) =================
+  D('mg_gb', `
+    ......oooooooooo......
+    ....ooJJJIIIIEEEoo....
+    ...oJJJIIIIIEEEEEEo...
+    ..oJJIIIIIEEEEEEEEAo..
+    .oIJIoooIEEEEoooEEAAo.
+    .oIIEEEooEEEEooEEEEAo.
+    oIIEWWWWWoEEoWWWWWEAAo
+    oIEEWWWeeoEEoeeWWWEAAo
+    oEEEWWWeeoEEoeeWWWEAAo
+    oEEEoWWWWoEEoWWWWoEAAo
+    oEEEEoooooEEoooooEEAAo
+    oAEEEEEEEEEEEEEEEEEAAo
+    oAEEEoooooooooooEEEAAo
+    oAAEoWWoWWoWWoWWoEAAAo
+    oAAEEoerrrrrreoEEAAAAo
+    .oAAEEooooooooEEEAAAo.
+    ..ooAAAAAAAAAAAAAAoo..
+    ....oooooooooooooo....
+  `, 11, 18);
+  D('mg_gb_blink', `
+    ......oooooooooo......
+    ....ooJJJIIIIEEEoo....
+    ...oJJJIIIIIEEEEEEo...
+    ..oJJIIIIIEEEEEEEEAo..
+    .oIJIoooIEEEEoooEEAAo.
+    .oIIEEEooEEEEooEEEEAo.
+    oIIEEEEEEEEEEEEEEEEAAo
+    oIEEEEEEEEEEEEEEEEEAAo
+    oEEEoooooEEEEoooooEAAo
+    oEEEEEEEEEEEEEEEEEEAAo
+    oEEEEEEEEEEEEEEEEEEAAo
+    oAEEEEEEEEEEEEEEEEEAAo
+    oAEEEoooooooooooEEEAAo
+    oAAEoWWoWWoWWoWWoEAAAo
+    oAAEEoerrrrrreoEEAAAAo
+    .oAAEEooooooooEEEAAAo.
+    ..ooAAAAAAAAAAAAAAoo..
+    ....oooooooooooooo....
+  `, 11, 18);
+  D('mg_gb_hit', `
+    ......................
+    ......oooooooooo......
+    ....ooJJJIIIIEEEoo....
+    ..ooJJIIIIIEEEEEEEoo..
+    .oIJIIIIIEEEEEEEEEAAo.
+    oIIEEEEEEEEEEEEEEEEAAo
+    oIIEoEEoEEEEEEoEEoEAAo
+    oIEEEooEEEEEEEEooEEAAo
+    oEEEoEEoEEEEEEoEEoEAAo
+    oEEEEEEEEEEEEEEEEEEAAo
+    oAEEEEEEEooooEEEEEEAAo
+    oAAEEEEEoeeeeoEEEEAAAo
+    oAAEEEEEoerreoEEEEAAAo
+    .oAAEEEEEooooEEEEAAAo.
+    ..ooAAAAAAAAAAAAAAoo..
+    ....oooooooooooooo....
+    ......................
+    ......................
+  `, 11, 18);
+  A.variant('mg_gold', { J: '#ffffff', I: '#fff0a0', E: '#ffc93a', A: '#c0701c' });
+  D('mg_fb', `
+    ..ooooo........ooooo..
+    .oWWWWWo......oWWWWWo.
+    .oWWeeWo......oWeeWWo.
+    .oWWeeWooooooooWeeWWo.
+    oLoWWWoLLLLLLLLoWWWolo
+    oLLoooLLLLLLLLLLooollo
+    oLLLLLLLLLLLLLLLLLLllo
+    oLlPPlllllllllllllPPlo
+    oLllollllllllllllollFo
+    oLlllooollllllooolllFo
+    oLlllllooooooolllllFFo
+    oFlllllllllllllllllFFo
+    .oFllTTTTTTTTTTTTllFo.
+    .oFFlTTTTTTTTTTTTlFFo.
+    ..oFFllllllllllllFFo..
+    .ooFFFooooooooooFFFoo.
+    oLLLLlo........olLLLLo
+    oooooo..........oooooo
+  `, 11, 18);
+  D('mg_fb_blink', `
+    ......................
+    ..ooooo........ooooo..
+    .oLLLLLo......oLLLLLo.
+    .oooooooooooooooooooo.
+    oLLLLLLLLLLLLLLLLLLllo
+    oLLLLLLLLLLLLLLLLLLllo
+    oLLLLLLLLLLLLLLLLLLllo
+    oLlPPlllllllllllllPPlo
+    oLllollllllllllllollFo
+    oLlllooollllllooolllFo
+    oLlllllooooooolllllFFo
+    oFlllllllllllllllllFFo
+    .oFllTTTTTTTTTTTTllFo.
+    .oFFlTTTTTTTTTTTTlFFo.
+    ..oFFllllllllllllFFo..
+    .ooFFFooooooooooFFFoo.
+    oLLLLlo........olLLLLo
+    oooooo..........oooooo
+  `, 11, 18);
+  D('mg_fb_sad', `
+    ..ooooo........ooooo..
+    .oWWWWWo......oWWWWWo.
+    .oWWWWWo......oWWWWWo.
+    .oeeeeeooooooooeeeeeo.
+    oLoWWWoLLLLLLLLoWWWolo
+    oLLoBoLLLLLLLLLLoBollo
+    oLLLBLLLLLLLLLLLLBLllo
+    oLlPPlllllllllllllPPlo
+    oLllllllllllllllllllFo
+    oLllllllooooooolllllFo
+    oLllllloerrrrreolllFFo
+    oFlllllolllllllollllFo
+    .oFllTTTTTTTTTTTTllFo.
+    .oFFlTTTTTTTTTTTTlFFo.
+    ..oFFllllllllllllFFo..
+    .ooFFFooooooooooFFFoo.
+    oLLLLlo........olLLLLo
+    oooooo..........oooooo
+  `, 11, 18);
+  // burrow: the dark mouth + back rim (drawn behind the critter) and the front lip of dirt (in front)
+  D('mg_mb', `
+    ........oooooooooooooooooooo........
+    .....oooKKkkkkkkkkkkkkkkkkkkKKooo...
+    ...ooKKkkeeeeeeeeeeeeeeeeeeeekkKKoo.
+    ..oKKkeeeeeeeeeeeeeeeeeeeeeeeeekKKo.
+    .oKkkeeeeeeeeeeeeeeeeeeeeeeeeeeekKo.
+    .oKkeeeeeeeeeeeeeeeeeeeeeeeeeeeekKo.
+  `, 18, 5);
+  D('mg_mf', `
+    .oKkeeeeeeeeeeeeeeeeeeeeeeeeeeeekKo.
+    oKKkkeeeeeeeeeeeeeeeeeeeeeeeeeekkKKo
+    oKkkkkkeeeeeeeeeeeeeeeeeeeeeekkkkkKo
+    oLKtkkkkkkkkkkkkkkkkkkkkkkkkkkkktKlo
+    olLLttttkkkkkkkkkkkkkkkkkkkkkttttlLl
+    .olLlLttttttttttttttttttttttttLlLlo.
+    ..oollLlLLlLLllLLlLLllLlLLlLllLLoo..
+    ....oooooooooooooooooooooooooooo....
+  `, 18, 1);
+  D('mg_fence', `
+    ..oo............
+    .oTTo...........
+    oTTT7o..........
+    oTTT7o..........
+    oTTT7oooooooooo.
+    oTTT7o666666667o
+    oTTT7o77777777oo
+    oTTT7oooooooooo.
+    oTTT7o..........
+    oTTT7o..........
+    oTTT7oooooooooo.
+    oTTT7o666666667o
+    oTTT7o77777777oo
+    oTTT7oooooooooo.
+    o7778o..........
+    oooooo..........
+  `, 0, 16);
+  D('mg_post', `
+    ..oooooooo..
+    .o66666667o.
+    o6666666677o
+    o6666666677o
+    o6666666677o
+    o6666666677o
+    o6666666677o
+    o7777777788o
+    .o88888888o.
+    ..ooo99ooo..
+    ....o98o....
+    ....o98o....
+    ....o98o....
+    ....oooo....
+  `, 6, 14);
+  D('mg_tuft', `
+    .o..o..o.
+    oLooLooLo
+    oLLoLLoLo
+  `, 4, 3);
+  D('mg_flower', `
+    ..ooo..
+    .oPPPo.
+    oPPYPPo
+    oPYyYpo
+    oPPYppo
+    .opppo.
+    ..olo..
+    .oLlo..
+    ..olo..
+  `, 3, 9);
+  A.variant('mg_fl2', { P: '#ffffff', p: '#c8c0e0' });
   // ================= 6 ECHO DRUMS =================
   D('mg_drum', `
     ....oooooooooooooo....
@@ -467,6 +679,42 @@
     ...oKo..........oKo...
     ...ooo..........ooo...
   `, 11, 15);
+  // 30x24 stage drum, built from ellipses: gold rim, cream skin, coloured shell with zig-zag cords
+  {
+    const W = 30, H = 24, mk = (hit) => {
+      const fill = (x, y) => {
+        const fx = x + 0.5, fy = y + 0.5, dx = (fx - 15) / 15;
+        const top = dx * dx + ((fy - 6) / 6) ** 2 <= 1, bot = dx * dx + ((fy - 18) / 5) ** 2 <= 1;
+        return top || bot || (fy >= 6 && fy <= 18 && Math.abs(fx - 15) <= 15);
+      };
+      const rows = [];
+      for (let y = 0; y < H; y++) {
+        let r = '';
+        for (let x = 0; x < W; x++) {
+          const leg = (y >= 21) && (x === 5 || x === 6 || x === 23 || x === 24);
+          if (!fill(x, y)) { r += leg ? (y === 23 ? 'o' : x === 5 || x === 23 ? 'o' : 'K') : '.'; continue; }
+          if (!fill(x - 1, y) || !fill(x + 1, y) || !fill(x, y - 1) || !fill(x, y + 1)) { r += 'o'; continue; }
+          const fx = x + 0.5, fy = y + 0.5, dx = (fx - 15) / 12.6, mem = dx * dx + ((fy - 6 - (hit ? 0.6 : 0)) / 4.3) ** 2;
+          const rimOut = ((fx - 15) / 15) ** 2 + ((fy - 6) / 6) ** 2;
+          if (mem <= 1) {
+            if (hit) r += mem < 0.18 ? '7' : mem < 0.45 ? '6' : mem > 0.8 ? 'W' : '6';
+            else r += fy > 7.5 && mem > 0.55 ? '7' : (fx < 11 && fy < 5) ? 'W' : '6';
+            continue;
+          }
+          if (rimOut <= 1 && fy < 9) { r += fx < 6 ? 'Y' : fx > 25 ? 'G' : 'y'; continue; }
+          const by = fy - 6;                 // shell
+          const band = ((fx - 15) / 15) ** 2 + ((fy - 16.5) / 5) ** 2;
+          if (band > 0.82 && fy > 15) { r += fx < 6 ? 'Y' : fx > 25 ? 'G' : 'y'; continue; }
+          const tri = Math.abs(((x + 3) % 8) - 4);  // zig-zag cord
+          if (Math.abs(by - 2.6 - tri * 1.8) < 0.8 && by > 1.5 && by < 11) { r += fx > 25 ? 'S' : 'W'; continue; }
+          r += fx < 5 ? 'R' : fx > 24 ? 'D' : 'r';
+        }
+        rows.push(r);
+      }
+      return rows;
+    };
+    A.def('mg_drumB', Q, mk(false), { ax: 15, ay: 24 }); A.def('mg_drumB_hit', Q, mk(true), { ax: 15, ay: 24 });
+  }
   A.variant('mg_d_blue', { R: '#8ee0ff', r: '#3a8ee8', D: '#24479c' });
   A.variant('mg_d_green', { R: '#b8f06a', r: '#4cb43a', D: '#1d6a3a' });
   A.variant('mg_d_purple', { R: '#d6a8ff', r: '#9550dc', D: '#53288e' });
