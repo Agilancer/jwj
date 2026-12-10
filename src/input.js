@@ -223,17 +223,18 @@
       const btn = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
       const d = { left: false, right: false, up: false, down: false };
       const st = stickDirs(p.axes[0] || 0, p.axes[1] || 0, k.stick); k.stick = st;
-      if (p.mapping === 'standard') {
-        d.up = btn(12); d.down = btn(13); d.left = btn(14); d.right = btn(15);
-      } else {
-        // d-pad as two axes that rest at zero (Firefox/Linux style)
-        if (p.axes.length >= 8 && Math.abs(k.rest[6] || 0) < 0.1 && Math.abs(k.rest[7] || 0) < 0.1) {
-          d.left = p.axes[6] < -0.5; d.right = p.axes[6] > 0.5; d.up = p.axes[7] < -0.5; d.down = p.axes[7] > 0.5;
-        }
-        // hat switch axis (Chrome/macOS style)
-        if (k.hat < 0) for (let i = 2; i < p.axes.length; i++) if (p.axes[i] > 1.05 && p.axes[i] < 1.6) { k.hat = i; break; }
-        if (k.hat >= 0) { const h = hatDirs(p.axes[k.hat]); d.left ||= h.left; d.right ||= h.right; d.up ||= h.up; d.down ||= h.down; }
+      // d-pad: standard layout puts it on buttons 12-15
+      if (p.mapping === 'standard') { d.up = btn(12); d.down = btn(13); d.left = btn(14); d.right = btn(15); }
+      // ...but Bluetooth pads (8BitDo and friends) often report it on axes instead, even
+      // under the standard layout, so the axis forms are always checked as well.
+      // Two axes that rest at zero (Firefox/Linux style, axes 6/7)
+      if (p.axes.length >= 8 && Math.abs(k.rest[6] || 0) < 0.1 && Math.abs(k.rest[7] || 0) < 0.1) {
+        d.left ||= p.axes[6] < -0.5; d.right ||= p.axes[6] > 0.5; d.up ||= p.axes[7] < -0.5; d.down ||= p.axes[7] > 0.5;
       }
+      // Hat-switch axis: 8 steps from -1 to 1, neutral above 1 (1.29 on macOS, 3.29 on Windows).
+      // Found the first time any axis past the left stick reads that neutral value.
+      if (k.hat < 0) for (let i = 2; i < p.axes.length; i++) if (p.axes[i] > 1.05 && p.axes[i] < 4) { k.hat = i; break; }
+      if (k.hat >= 0) { const h = hatDirs(p.axes[k.hat]); d.left ||= h.left; d.right ||= h.right; d.up ||= h.up; d.down ||= h.down; }
       const ps = {
         left: d.left || st.left, right: d.right || st.right, up: d.up || st.up, down: d.down || st.down,
         jump: btn(0) || btn(1),
