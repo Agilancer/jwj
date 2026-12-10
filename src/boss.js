@@ -397,5 +397,9 @@
     }
   }
 
-  J.makeBoss = (level, kind, x, y) => (kind === 'baron' ? new BaronGloomhorn(level, x, y) : new KingGrumble(level, x, y));
+  // registry: other files add bosses with J.registerBoss('kind', Class) -> new Class(level, xPx, yPx)
+  J.Boss = Boss;
+  J.BOSSES = { king: KingGrumble, baron: BaronGloomhorn };
+  J.registerBoss = (kind, cls) => { J.BOSSES[kind] = cls; };
+  J.makeBoss = (level, kind, x, y) => new (J.BOSSES[kind] || KingGrumble)(level, x, y);
 })();

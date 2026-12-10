@@ -535,11 +535,8 @@
       J.session.score += this.bonus;
       this.shown = 0;
       const S = J.save;
-      S.cleared = S.cleared || {}; S.cleared[L.index] = 1;
-      S.unlocked = Math.max(S.unlocked || 1, Math.min(10, L.index + 1));
       S.best = S.best || {}; S.best[L.index] = Math.max(S.best[L.index] || 0, J.session.score);
-      J.writeSave();
-      J.game.lastLevel = Math.min(10, L.index + 1);
+      J.stageCleared('level', L.index); // marks it cleared, unlocks the next stage, saves
     },
     update() {
       this.t++;
@@ -547,7 +544,10 @@
       if (this.t > 40 && (J.input.pressed.jump || J.input.pressed.action || J.input.consumeTaps().length)) {
         if (this.shown < this.rows.length) { this.shown = this.rows.length; return; }
         J.audio.play('select');
-        if (this.L.index === 10) J.game.go('ending'); else J.game.go('map');
+        // after the last level: the ending. After a boss: straight to the map. Otherwise a bonus game for extra lives.
+        if (this.L.index === J.FINAL_LEVEL) J.game.go('ending');
+        else if (this.L.def.boss || !J.ui.minigame) J.game.go('map');
+        else J.game.go('minigame', { next: 'map' });
       }
     },
     draw(ctx) {

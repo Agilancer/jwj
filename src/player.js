@@ -65,6 +65,7 @@
     }
     get cx() { return this.x + this.w / 2; }
     get bottom() { return this.y + this.h; }
+    has(kind) { return this.power === kind; }
     canBreakBricks() { return this.power === 'hardhat' || this.mega > 0; }
     // ---------- power-ups ----------
     setPower(kind, silent) {

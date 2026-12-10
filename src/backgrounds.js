@@ -380,6 +380,8 @@
 
   const cache = {};
   J.bg = {
+    STYLES, // other files add styles: J.bg.STYLES.name = () => ({ sky, layers, particles })
+    kit: { BW, BH, mk, put, putWrap, BAYER, dith, toCanvas, gradient, ridge, mountains, headland, ruins, circle, cloud, tree, castleSil, gear, stalactites, stars, sun },
     get(style) {
       if (cache[style]) return cache[style];
       const def = (STYLES[style] || STYLES.meadow)();

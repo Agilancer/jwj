@@ -11,10 +11,18 @@
     },
     setScene(name, arg) {
       this.sceneName = name;
-      document.body.classList.toggle('menu', name !== 'play');
       this.scene = name === 'play' ? playScene : ui[name];
+      // scenes that are played with the d-pad and buttons set `touch: true` to keep them on screen
+      document.body.classList.toggle('menu', name !== 'play' && !this.scene.touch);
       if (this.scene.enter) this.scene.enter(arg);
       J.input.clear();
+    },
+    // start stage i of J.STAGES (a platform level or a shooter stage)
+    startStage(i) {
+      const st = J.STAGES[i - 1]; if (!st) return;
+      this.lastStage = i;
+      if (st.kind === 'level') this.startLevel(st.n);
+      else { J.session.hearts = 3; this.go('shmup', { n: st.n }); }
     },
     startLevel(i) {
       this.levelIndex = i; this.lastLevel = i;
@@ -130,14 +138,16 @@
     const bootEl = document.getElementById('boot'); if (bootEl) bootEl.remove();
     const q = new URLSearchParams(location.search);
     // debug / screenshot hooks: ?level=N&x=tx&y=ty&power=flame
+    if (q.get('unlock')) { J.save.unlocked = Math.min(J.STAGES.length, +q.get('unlock') || J.STAGES.length); } // ?unlock=45 opens the whole map (not saved until a clear)
     if (q.get('level')) {
       const i = +q.get('level');
       game.levelIndex = i;
       if (q.get('x')) game.checkpoint = { room: q.get('room') || 'main', x: +q.get('x') * 16 + 8, y: (+q.get('y') + 1) * 16 };
       if (q.get('power')) J.session.power = q.get('power');
+      if (q.get('power2')) J.session.power2 = q.get('power2');
       game.beginPlay();
       if (q.get('room') && !q.get('x')) game.level.enterRoom(q.get('room'));
-    } else if (q.get('scene')) game.setScene(q.get('scene'), { index: +(q.get('i') || 1), level: null });
+    } else if (q.get('scene')) game.setScene(q.get('scene'), { index: +(q.get('i') || 1), n: +(q.get('i') || 1), id: q.get('i') !== null ? +q.get('i') : undefined, level: null });
     else game.setScene('title');
     requestAnimationFrame(frame);
   }

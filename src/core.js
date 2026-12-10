@@ -166,7 +166,7 @@ J.loadSave = () => {
   if (!s || typeof s !== 'object') s = {};
   s.unlocked = s.unlocked || 1;
   s.gems = s.gems || {};
-  for (let i = 1; i <= 10; i++) s.gems[i] = s.gems[i] || [0, 0, 0];
+  for (let i = 1; i <= 40; i++) s.gems[i] = s.gems[i] || [0, 0, 0];
   s.cleared = s.cleared || {};
   s.best = s.best || {};
   s.secrets = s.secrets || {};

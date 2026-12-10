@@ -662,8 +662,8 @@
       const falling = p.vy > 0 || p.poundT > 0;
       const above = p.prevBottom <= this.y + Math.max(6, this.h * 0.45) + Math.max(0, p.vy - 3);
       if (falling && above) {
-        if (this.stompable && (!this.spiky || p.power === 'hardhat' || p.power === 'pogo')) { const pound = p.poundT > 0; stompBounce(p, L, this.cx, this.y); if (pound) p.vy = -3; this.hit(pound ? 'pound' : 'stomp', p); return; }
-        if (this.spiky && (p.power === 'hardhat' || p.power === 'pogo')) { stompBounce(p, L, this.cx, this.y); J.audio.play('bump'); return; }
+        if (this.stompable && (!this.spiky || p.has('hardhat') || p.has('pogo'))) { const pound = p.poundT > 0; stompBounce(p, L, this.cx, this.y); if (pound) p.vy = -3; this.hit(pound ? 'pound' : 'stomp', p); return; }
+        if (this.spiky && (p.has('hardhat') || p.has('pogo'))) { stompBounce(p, L, this.cx, this.y); J.audio.play('bump'); return; }
       }
       if (this.harmful) p.hurt(this);
     }
@@ -1242,6 +1242,15 @@
     wisp: Wisp, zap: Zap, magma: Magma, puffer: Puffer, icicle: Icicle, snap: Snap, mole: Mole, snake: Snake, thud: Thud, cannon: Cannon, saw: Saw, devil: Devil,
   };
   J.ENEMY_TYPES = Object.keys(ENEMIES);
+  // ---- registries: other files add enemies and props without editing this one ----
+  J.ENEMIES = ENEMIES;
+  const SPAWNERS = {};
+  J.SPAWNERS = SPAWNERS;
+  // J.registerEnemy('kind', Class)  -> Class is constructed as new Class(level, xPx, yPx, { args, edge })
+  J.registerEnemy = (kind, cls) => { ENEMIES[kind] = cls; if (!J.ENEMY_TYPES.includes(kind)) J.ENEMY_TYPES.push(kind); };
+  // J.registerSpawn('kind', (level, xPx, yPx, args, room) => entity)  for props / gadgets
+  J.registerSpawn = (kind, fn) => { SPAWNERS[kind] = fn; };
+  J.ent = { Ent, Coin, CoinPop, Gem, Item, Checkpoint, Goal, Spring, Bouncer, Fan, Geyser, Door, SecretZone, Platform, VineGrow, Light, Proj, Fireball, IceShard, Yoyo, EShot, Bolt, Shockwave, IceCube, Enemy, Walker, Swooper, stompBounce, playerAlive, has, fr };
 
   J.spawnEntity = (level, room, s) => {
     const parts = s.spec.split(':');
@@ -1249,6 +1258,7 @@
     const x = s.x * TS, y = s.y * TS;
     const opts = { args, edge: args.includes('edge') };
     if (ENEMIES[kind]) { const e = new ENEMIES[kind](level, x, y, opts); if (args.includes('r')) e.dir = 1; return e; }
+    if (SPAWNERS[kind]) return SPAWNERS[kind](level, x, y, args, room);
     switch (kind) {
       case 'coin': return new Coin(level, x, y);
       case 'gem': return new Gem(level, x, y, +args[0] || 0);

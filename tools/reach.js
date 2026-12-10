@@ -10,6 +10,7 @@
 global.J = {};
 require('../src/levels.js');
 try { require('../src/levels2.js'); } catch (e) { if (!/Cannot find module/.test(e.message)) throw e; }
+for (const w of [3, 4, 5, 6, 7, 8]) require('../src/levels_w' + w + '.js');
 
 const TS = 16;
 const SOLID = new Set('#Xbc?!U=x[]I<>^'.split(''));

@@ -42,6 +42,8 @@
   J.RoomBuilder = R;
   J.LEVELS = [];
   const add = (def) => { J.LEVELS.push(def); };
+  // levels 11+ live in their own files and register by number, so load order never matters
+  J.addLevel = (n, def) => { J.LEVELS[n - 1] = def; };
 
   // Bonus rooms: a shared shell (ceiling, floor, side walls, exit door at the left) with a
   // per-world layout. Each layout parks the gem where only that world's mechanic reaches it.
