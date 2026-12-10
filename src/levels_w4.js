@@ -449,11 +449,11 @@
     const main = m.room();
     // -- bonus: the Gear Loft. Ride the great gear ring round the loft; gem 2 at its crown.
     const g = new R(30, 15, { theme: 'clocktower', indoor: true, bgwall: 'all', ambient: 'dust', music: 'spooky' });
-    g.fill(0, 0, 29, 1, '#'); g.ground(0, 29, 13); g.fill(0, 0, 0, 14, '#'); g.fill(29, 0, 29, 14, '#');
+    g.fill(0, 0, 29, 2, '#'); g.ground(0, 29, 13); g.fill(0, 0, 0, 14, '#'); g.fill(29, 0, 29, 14, '#');
     g.door(2, 12, { to: 'main', door: 0 });
-    g.e(8, 12, 'tplat:u8r12d8l12:3:1.1');
-    g.coinCol(7, 4, 7); g.coinCol(21, 4, 7); g.coins(9, 3, 11);
-    g.set(14, 2, '2');
+    g.e(8, 12, 'tplat:u7r12d7l12:3:1.1');
+    g.coinCol(7, 5, 6); g.coinCol(21, 5, 6); g.coins(9, 4, 11);
+    g.set(14, 3, '2');
     g.e(24, 12, 'chest:coins10');
     g.set(5, 9, 'T'); g.set(25, 9, 'T');
     const loft = g.room();
