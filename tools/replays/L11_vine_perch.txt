@@ -1,41 +1,10 @@
 # L11 reachHint [206,6,243,5]: climb down the last Great River vine and release late onto the bamboo perch (secret door).
 # run: node tools/drive.js "level=11&x=203&y=6" /tmp/replay @tools/replays/L11_vine_perch.txt
-# The eval puts Jamie on the take-off spot and syncs every vine's swing so key timing is repeatable.
+# Recorded input: the first eval puts Jamie back on his start spot, restores every prop's clock (matched by kind), then
+# feeds the recorded keys to the game's input tick by tick (so the run does not depend on real-time jitter).
 wait:1500
-eval:(()=>{const L=J.game.level,p=L.player;p.x=3304;p.vx=0;for(const r of L.room.entities)if(r.kind==='rope')r.t=91;})()
-down:ArrowRight
-down:z
-wait:300
-up:z
-up:ArrowRight
-wait:1517
-down:ArrowRight
-down:z
-wait:300
-up:z
-up:ArrowRight
-wait:1266
-down:ArrowRight
-down:z
-wait:300
-up:z
-up:ArrowRight
-wait:1267
-down:ArrowRight
-down:z
-wait:300
-up:z
-up:ArrowRight
-wait:167
-down:ArrowDown
-wait:500
-up:ArrowDown
-wait:716
-down:ArrowRight
-down:z
-wait:300
-up:z
-up:ArrowRight
-wait:1200
+eval:(()=>{const L=J.game.level,p=L.player;p.x=3251;p.y=90;p.vx=0;p.vy=0;p.facing=1;const T=[["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["waterfall",0],["rope",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["bee",0],["coin",16],["coin",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],[null,0],["coin",0],["coin",0],["coin",0],["coin",0],["bee",16],["coin",16],["coin",16],["coin",16],["coin",16],["coin",16],["coin",16],["coin",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["gem",0],[null,0],["gem",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",16],["coin",16],["checkpoint",16],["coin",16],["coin",16],["coin",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["cocomonk",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",16],["coin",0],["cocomonk",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["seerblock",0],["coin",0],["coin",0],["coin",0],["coin",0],["fuzzpede",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["heartblock",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],[null,0],["coin",0],["coin",0],["frog",0],["snap",0],["checkpoint",0],["coin",0],["coin",0],["frog",16],["goal",0],["puffer",16],["puffer",0],["puffer",0],["item",0],["door",0],["door",0]],Q={};for(const [k,v] of T)(Q[k]=Q[k]||[]).push(v);for(const e of L.room.entities)if(typeof e.t==='number'&&!e.dead&&Q[e.kind]&&Q[e.kind].length)e.t=Q[e.kind].shift();const ev=[[1,"right",1],[26,"right",0],[34,"left",1],[40,"left",0],[76,"right",1],[76,"jump",1],[100,"right",0],[100,"jump",0],[184,"right",1],[184,"jump",1],[209,"jump",0],[214,"right",0],[279,"right",1],[279,"jump",1],[304,"jump",0],[305,"right",0],[373,"right",1],[373,"jump",1],[398,"jump",0],[400,"right",0],[401,"down",1],[431,"down",0],[474,"right",1],[474,"jump",1],[499,"jump",0],[507,"right",0]];let k=0,t=0;const held={};const I=J.input,orig=I.update;I.update=()=>{orig();t++;window.__rpT=t;while(k<ev.length&&ev[k][0]<=t){held[ev[k][1]]=ev[k][2];k++;}for(const b in held){if(held[b]){if(!I.prev['rp_'+b])I.pressed[b]=true;I.held[b]=true;I.prev['rp_'+b]=true;}else I.prev['rp_'+b]=false;}};})()
+# waits (in game ticks, so a slow machine only makes it take longer) until the recorded run plus 72 ticks has played
+eval:new Promise(r=>{const T0=Date.now(),f=()=>((window.__rpT||0)>=580||Date.now()-T0>120000)?r():setTimeout(f,40);f()})
 shot
-eval:(()=>{const p=J.game.level.player;const x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),room:J.game.level.room.name,state:p.state,ok:x>241&&f<6.5&&p.state!=='dead'}})()
+eval:(()=>{const L=J.game.level,p=L.player,x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),room:L.room.name,state:p.state,gems:L.gemsThisRun,ok:!!(x>241&&f<6.5&&p.state!=='dead')}})()

@@ -1,19 +1,10 @@
 # L11 reachHint [75,13,87,13]: swing over the first river on one vine.
-# run: node tools/drive.js "level=11&x=74&y=13" /tmp/l11 @tools/replays/L11_first_river.txt
-# The eval puts Jamie on the near bank and syncs the vine's swing so key timing is repeatable.
+# run: node tools/drive.js "level=11&x=74&y=13" /tmp/replay @tools/replays/L11_first_river.txt
+# Recorded input: the first eval puts Jamie back on his start spot, restores every prop's clock (matched by kind), then
+# feeds the recorded keys to the game's input tick by tick (so the run does not depend on real-time jitter).
 wait:1500
-eval:(()=>{const L=J.game.level,p=L.player;p.x=1205;p.vx=0;const r=L.room.entities.find(e=>e.kind==='rope'&&e.ax>78*16&&e.ax<82*16);r.t=194;})()
-down:ArrowRight
-down:z
-wait:300
-up:z
-up:ArrowRight
-wait:1380
-down:ArrowRight
-down:z
-wait:400
-up:z
-wait:900
-up:ArrowRight
+eval:(()=>{const L=J.game.level,p=L.player;p.x=1187;p.y=202;p.vx=0;p.vy=0;p.facing=1;const T=[["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["rope",16],["waterfall",0],["rope",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["bee",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],[null,0],["coin",0],["coin",0],["coin",0],["coin",0],["bee",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",16],["coin",16],["gem",16],[null,0],["gem",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["checkpoint",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["cocomonk",0],["coin",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["cocomonk",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",16],["coin",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",16],["coin",0],["coin",0],["coin",0],["seerblock",0],["coin",0],["coin",0],["coin",0],["coin",16],["fuzzpede",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["heartblock",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",16],["coin",16],["coin",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",16],["coin",16],["coin",16],["coin",16],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],[null,0],["coin",0],["coin",0],["frog",0],["snap",0],["checkpoint",0],["coin",0],["coin",0],["frog",0],["goal",0],["puffer",0],["puffer",0],["puffer",0],["item",0],["door",0],["door",0]],Q={};for(const [k,v] of T)(Q[k]=Q[k]||[]).push(v);for(const e of L.room.entities)if(typeof e.t==='number'&&!e.dead&&Q[e.kind]&&Q[e.kind].length)e.t=Q[e.kind].shift();const ev=[[1,"right",1],[12,"right",0],[179,"right",1],[179,"jump",1],[193,"right",0],[193,"jump",0],[279,"right",1],[279,"jump",1],[304,"jump",0],[326,"right",0]];let k=0,t=0;const held={};const I=J.input,orig=I.update;I.update=()=>{orig();t++;window.__rpT=t;while(k<ev.length&&ev[k][0]<=t){held[ev[k][1]]=ev[k][2];k++;}for(const b in held){if(held[b]){if(!I.prev['rp_'+b])I.pressed[b]=true;I.held[b]=true;I.prev['rp_'+b]=true;}else I.prev['rp_'+b]=false;}};})()
+# waits (in game ticks, so a slow machine only makes it take longer) until the recorded run plus 72 ticks has played
+eval:new Promise(r=>{const T0=Date.now(),f=()=>((window.__rpT||0)>=399||Date.now()-T0>120000)?r():setTimeout(f,40);f()})
 shot
-eval:(()=>{const p=J.game.level.player;return {x:+(p.cx/16).toFixed(1),feet:+(p.bottom/16).toFixed(1),state:p.state,ok:p.cx/16>86&&p.state!=='dead'}})()
+eval:(()=>{const L=J.game.level,p=L.player,x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),room:L.room.name,state:p.state,gems:L.gemsThisRun,ok:!!(x>86&&p.state!=='dead')}})()

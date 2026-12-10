@@ -1,19 +1,10 @@
-# L11 reachHint [139,13,141,4]: secret only the Grapple Hook opens - fire it straight UP from under the canopy nest (star gem 2).
-# run: node tools/drive.js "level=11&x=139&y=13&power=grapple" /tmp/replay @tools/replays/L11_grapple_cliff.txt
+# L11 reachHint [139,13,145,6]: the secret only the Grapple Hook opens - hook the ring over the bell meadow, pump the swing and let go up onto the nest (star gem 2).
+# run: node tools/drive.js "level=11&x=137&y=13&power=grapple" /tmp/replay @tools/replays/L11_gem2_hook.txt
+# Recorded input: the first eval puts Jamie back on his start spot, restores every prop's clock (matched by kind), then
+# feeds the recorded keys to the game's input tick by tick (so the run does not depend on real-time jitter).
 wait:1500
-eval:(()=>{const p=J.game.level.player;p.x=141*16-2;p.vx=0;p.facing=1;})()
-wait:100
-down:ArrowUp
-wait:60
-tap:x
-wait:120
-up:ArrowUp
-wait:900
-tap:z
-wait:200
-down:ArrowRight
-wait:500
-up:ArrowRight
-wait:600
+eval:(()=>{const L=J.game.level,p=L.player;p.x=2195;p.y=202;p.vx=0;p.vy=0;p.facing=1;const T=[["rope",15],["rope",15],["rope",15],["rope",15],["rope",15],["rope",15],["rope",15],["rope",15],["rope",15],["rope",15],["waterfall",0],["rope",15],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["bee",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],[null,15],["coin",0],["coin",0],["coin",0],["coin",0],["bee",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["gem",0],[null,0],["gem",15],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["checkpoint",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["cocomonk",0],["coin",0],["coin",15],["coin",15],["coin",15],["coin",15],["coin",0],["coin",0],["cocomonk",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",15],["coin",15],["coin",15],["coin",15],["coin",15],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",15],["coin",0],["seerblock",0],["coin",0],["coin",0],["coin",0],["coin",0],["fuzzpede",0],["coin",15],["coin",15],["coin",15],["coin",15],["coin",0],["coin",0],["coin",0],["heartblock",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",15],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],["coin",0],[null,0],["coin",0],["coin",0],["frog",0],["snap",0],["checkpoint",15],["coin",0],["coin",0],["frog",0],["goal",0],["puffer",0],["puffer",0],["puffer",0],["item",0],["door",0],["door",0]],Q={};for(const [k,v] of T)(Q[k]=Q[k]||[]).push(v);for(const e of L.room.entities)if(typeof e.t==='number'&&!e.dead&&Q[e.kind]&&Q[e.kind].length)e.t=Q[e.kind].shift();const ev=[[1,"right",1],[13,"right",0],[34,"action",1],[36,"action",0],[45,"right",1],[79,"left",1],[79,"right",0],[116,"right",1],[116,"left",0],[149,"jump",1],[149,"right",0],[150,"right",1],[151,"jump",0],[166,"right",0]];let k=0,t=0;const held={};const I=J.input,orig=I.update;I.update=()=>{orig();t++;window.__rpT=t;while(k<ev.length&&ev[k][0]<=t){held[ev[k][1]]=ev[k][2];k++;}for(const b in held){if(held[b]){if(!I.prev['rp_'+b])I.pressed[b]=true;I.held[b]=true;I.prev['rp_'+b]=true;}else I.prev['rp_'+b]=false;}};})()
+# waits (in game ticks, so a slow machine only makes it take longer) until the recorded run plus 72 ticks has played
+eval:new Promise(r=>{const T0=Date.now(),f=()=>((window.__rpT||0)>=240||Date.now()-T0>120000)?r():setTimeout(f,40);f()})
 shot
-eval:(()=>{const p=J.game.level.player;const x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),state:p.state,ok:J.game.level.gemsThisRun[1]===1}})()
+eval:(()=>{const L=J.game.level,p=L.player,x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),room:L.room.name,state:p.state,gems:L.gemsThisRun,ok:!!(L.gemsThisRun[1]===1)}})()

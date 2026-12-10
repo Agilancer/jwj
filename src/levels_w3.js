@@ -94,10 +94,11 @@
       [129, 8], [130, 7], [131, 7], [132, 7], [133, 7], [134, 8]]) m.set(x, y, 'o');
 
     // ---- [K] CP1, the Grapple Hook debut ----
-    m.set(135, 13, 'k');
-    m.lucky(138, 10, 'grapple');
-    // secret only the hook opens: a canopy nest straight above the bell meadow (hook-ring spot)
-    m.str(140, 5, '--'); m.set(141, 4, '2'); m.set(140, 4, '+');
+    m.set(134, 13, 'k');
+    m.lucky(137, 10, 'grapple');
+    // secret only the hook opens: a hook ring over the bell meadow; swing from it up to the gem-2 nest
+    m.e(140, 5, 'hookring');
+    m.str(144, 7, '--'); m.set(145, 6, '2'); m.set(144, 6, '+');
     // safe first use: a perch with coins over flat ground
     m.str(148, 9, '---'); m.coins(148, 8, 3);
     // forced use: the cliff. Its overhanging bamboo is the only way up (hook it, straight UP)
@@ -152,7 +153,7 @@
       reachHints: [
         [75, 13, 87, 13],   // first river
         [75, 13, 90, 6],    // ...or a late release onto the gem-1 perch
-        [139, 13, 141, 4],  // gem 2: Grapple Hook straight up into the canopy nest (block at 138)
+        [139, 13, 145, 6],  // gem 2: Grapple Hook onto the hook ring, swing up to the nest (block at 138)
         [112, 13, 133, 13], // rope pair
         [153, 13, 156, 6],  // grapple the cliff overhang (block right before it)
         [206, 6, 242, 13],  // the Great River
@@ -166,14 +167,15 @@
     b.fill(0, 0, 31, 1, '#'); b.ground(0, 31, 13); b.fill(0, 0, 0, 14, '#'); b.fill(31, 0, 31, 14, '#');
     b.door(2, 12, { to: 'main', door: 0 });
     b.e(5, 12, 'redring:heart:12');
-    b.fill(8, 13, 23, 13, '^');
+    b.fill(8, 13, 20, 13, '^');
     b.fill(2, 2, 30, 2, '#');
     b.e(11, 3, 'rope:5:50:0'); b.e(17, 3, 'rope:5:50:180'); b.e(23, 3, 'rope:5:50:0');
     // red coins on the swing paths; two sit low (climb down the vine), one high (release late)
     for (const [x, y] of [[9, 8], [11, 9], [13, 7], [15, 7], [17, 9], [19, 5], [22, 6], [25, 4]]) b.e(x, y, 'redcoin');
     b.fill(26, 6, 30, 6, '#'); b.set(28, 5, '3'); b.coins(26, 5, 2);
-    b.coins(25, 12, 4);
-    b.door(29, 12, { to: 'main', door: 1 });
+    b.door(30, 5, { to: 'main', door: 1 });         // the way out is on the gem shelf...
+    b.coins(23, 12, 5);
+    b.door(29, 12, { to: 'main', door: 1 });        // ...and a second one below for a missed swing
     const hollow = b.room({ reachHints: [[7, 12, 25, 12], [7, 12, 27, 5]] });
 
     J.addLevel(11, {
@@ -225,8 +227,7 @@
     m.fill(65, 6, 69, 6, '#'); m.set(67, 5, '1'); m.set(69, 5, '+');
 
     // ---- [F] rest, then CP1 ----
-    m.e(73, 13, 'frog');
-    m.e(78, 13, 'snap');
+    m.e(72, 13, 'bogglob'); m.e(79, 13, 'bogglob'); // two bogglobs now
     m.set(84, 13, 'k');
 
     // ---- [G] DEVELOP: lifts that sink while you stand on them (too long and the bog takes you) ----
@@ -259,8 +260,8 @@
     m.str(171, 6, '--'); m.e(172, 5, 'owl');
     m.str(182, 6, '--'); m.e(183, 5, 'owl');
 
-    // ---- [L] the far bank: two bogglobs now, then the Surf Board block ----
-    m.e(195, 13, 'bogglob'); m.e(200, 13, 'bogglob');
+    // ---- [L] the far bank: a snapvine, then the Surf Board block ----
+    m.e(194, 13, 'snap');
     m.str(204, 10, '?'); m.lucky(205, 10, 'surf'); m.str(206, 10, '?');
 
     // ---- [M] safe first surf: a small pool you could also jump ----
@@ -274,6 +275,7 @@
     m.fill(247, 8, 263, 10, '#');
     m.set(258, 7, 'E');
     // ---- [O] gem 3: the board also slips into the low tunnel under the slab (current-river spot) ----
+    m.e(248, 14, 'current:13:l:2');               // surf lock: a fast current pours out of the tunnel
     m.coins(249, 13, 9);
     m.fill(261, 11, 263, 16, '#'); m.set(260, 13, '3'); m.set(259, 13, '+');
 
