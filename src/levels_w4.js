@@ -436,7 +436,7 @@
     // -- the belfry: the bell lift rides up and over the goal wall, under the swinging bell
     m.fill(7, 10, 7, 20, '#'); // the goal wall
     m.e(10, 19, 'tplat:u10l4:3:0.9');
-    m.e(13, 3, 'pendulum:6:50:0.9:0'); // the bell
+    m.e(13, 3, 'pendulum:4:50:0.9:0'); // the clapper: it clears the ride, but not a jump off it for the coins
     m.set(3, 20, 'E');
     m.coins(7, 7, 4); m.coins(2, 17, 4);
     // gem 3 (pinwheel lock): stand on the lift and blow the pinwheel; the lift climbs into the
