@@ -262,7 +262,7 @@
     m.set(190, 13, 'E');
     add({
       name: 'Gear Works', short: '9 GEAR WORKS', theme: 'factory', music: 'factory', tagline: 'MIND THE MACHINERY!', secrets: 4, par: 250,
-      rooms: { main: m.room({ bgwall: 'windows' }), vault: bonusRoom('factory', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: 'heart' }) },
+      rooms: { main: m.room({ bg: 'foundry' }), vault: bonusRoom('factory', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: 'heart' }) },
     });
   })();
 
@@ -323,7 +323,7 @@
     m.fill(166, 2, 175, 13, '#'); m.fill(166, 11, 167, 13, 'f');
     m.fill(168, 11, 174, 13, '.'); m.set(173, 13, '3'); m.set(170, 13, '+'); m.coins(168, 12, 2);
     // the Baron's arena
-    const t = new R(34, 16, { theme: 'lava', music: 'boss', bossGoal: [29, 13], bgwall: 'windows' });
+    const t = new R(34, 16, { theme: 'lava', music: 'boss', bossGoal: [29, 13], bg: 'citadel' });
     t.fill(0, 0, 33, 1, '#'); t.ground(0, 33, 14); t.fill(0, 0, 0, 15, '#'); t.fill(33, 0, 33, 15, '#');
     t.door(2, 13, {});
     t.set(5, 9, 'T'); t.set(12, 7, 'T'); t.set(21, 7, 'T'); t.set(28, 9, 'T');
