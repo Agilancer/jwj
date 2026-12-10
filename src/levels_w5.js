@@ -190,15 +190,15 @@
     //      fall costs nothing, and the hands only snatch when Jamie comes close); then a staggered
     //      donut climb over a second pit. Bell 1.
     pool(m, 30, 35);
-    m.e(31, 13, 'donut:2'); m.e(34, 13, 'donut:1');
-    m.coins(31, 12, 2); m.set(34, 12, 'o');
-    m.fill(39, 14, 42, 15, '.'); m.coins(39, 15, 4); m.e(40, 13, 'taffy');
+    m.e(31, 13, 'donut:2'); m.e(34, 13, 'donut:2');
+    m.coins(31, 12, 2); m.coins(34, 12, 2);
+    m.fill(39, 14, 41, 15, '.'); m.coins(39, 15, 3); m.e(40, 13, 'taffy');
     pool(m, 45, 50);
-    m.e(46, 12, 'donut:2'); m.e(49, 11, 'donut:1');
-    m.coins(46, 11, 2); m.set(49, 10, 'o');
+    m.e(46, 12, 'donut:2'); m.e(49, 11, 'donut:2');
+    m.coins(46, 11, 2); m.coins(49, 10, 2);
     m.set(52, 13, 'k');
     // ---- C. THE FORK: two power blocks and a sign. Up the wafer steps = the HIGH road (donut
-    //      bridges, hook blocks for the grapple); straight on under the wafer = the LOW road
+    //      bridges, hook rings for the grapple); straight on under the wafer = the LOW road
     //      (ducky ferries along the river; the surf board skims it).
     m.lucky(55, 10, 'surf'); m.lucky(59, 10, 'grapple');
     m.e(57, 13, 'signpost:SURF_THE_RIVER|OR_HOOK_THE_WAFERS!');
@@ -216,25 +216,24 @@
     m.door(116, 13, { to: 'chimney', door: 0, secret: true, hidden: true });
     pool(m, 119, 137); m.e(120, 14, 'ducky'); m.fill(117, 13, 118, 13, 's');
     m.coins(123, 12, 10);
-    // ---- D-HIGH: the wafer road (stand on row 7), gaps over the river bridged by donuts; a hook
-    //      block over each gap for the grapple; the middle gap is a taffy bridge (its develop beat:
+    // ---- D-HIGH: the wafer road (stand on row 7), gaps over the river bridged by donuts; a hook ring
+    //      over each gap for the grapple; the middle gap is a taffy bridge (its develop beat:
     //      this time a fall is into the river). Gem 2 rides a lone donut in the last gap.
     m.fill(65, 8, 79, 9, '#');
-    m.e(81, 8, 'donut:2'); m.e(84, 8, 'donut:1'); m.set(83, 4, 'X');
-    m.coins(81, 7, 2); m.set(84, 7, 'o');
+    m.e(81, 8, 'donut:2'); m.e(84, 8, 'donut:2'); m.e(83, 4, 'hookring');
+    m.coins(81, 7, 2); m.coins(84, 7, 2);
     m.fill(86, 8, 101, 9, '#');
-    m.e(93, 7, 'gummy:grn:edge'); // a living spring that keeps to the wafer
     m.coins(88, 7, 3);
-    m.e(105, 7, 'taffy'); m.set(105, 3, 'X');          // the taffy bridge over the river
+    m.e(105, 7, 'taffy'); m.e(105, 3, 'hookring');          // the taffy bridge over the river
     m.coins(104, 6, 3);
     m.fill(110, 8, 124, 9, '#');
     m.e(117, 4, 'bee:h:3');
-    m.e(127, 8, 'donut:1'); m.e(130, 8, 'donut:1'); m.set(128, 4, 'X');
-    m.set(127, 7, '2'); m.set(130, 7, 'o');
+    m.e(127, 8, 'donut:2'); m.e(130, 8, 'donut:2'); m.e(128, 4, 'hookring');
+    m.set(127, 7, '2'); m.coins(130, 7, 2);
     m.fill(133, 8, 148, 9, '#');
     m.coins(136, 7, 4);
-    //      grapple-only secret: hook the block past the wafer's end, swing to the floating island
-    m.set(153, 3, 'X');
+    //      grapple-only secret (its lock, a hook ring): swing from the ring past the wafer end to the island
+    m.e(153, 3, 'hookring');
     m.fill(156, 5, 158, 5, '#'); m.set(157, 4, '+'); m.coins(156, 3, 3);
     // ---- E. THE ROADS MEET (the chimney lets out here). Bell 2.
     m.door(150, 13, { hidden: true });
@@ -268,18 +267,14 @@
       liquid: 'choco',
       reachHints: [
         [22, 13, 24, 7],      // hidden block step up to the gem-1 ledge        (L22_gem1)
-        [9, 13, 17, 13],      // ducky across the pond                          (L22_pond)
-        [29, 13, 36, 13],     // donut bridge                                   (L22_donuts)
-        [44, 13, 51, 13],     // staggered donuts                               (L22_donuts)
-        [79, 7, 86, 7],       // high road: donuts over gap 1                   (L22_high)
-        [101, 7, 110, 7],     // high road: donuts over gap 2                   (L22_high)
-        [124, 7, 127, 7],     // high road: the gem-2 donut...                  (L22_high)
-        [127, 7, 133, 7],     // ...and on                                      (L22_high)
+        [9, 13, 17, 13],      // ducky across the pond (the fudge strip slows Jamie too much to
+                              //   jump it; reach models sand as a plain ledge) (L22_pond)
+        [101, 7, 110, 7],     // high road: the taffy bridge                    (L22_high)
+        [124, 7, 127, 7],     // high road: onto the gem-2 donut                (L22_high)
         [71, 13, 90, 13],     // low road: ducky ferry 1                        (L22_low)
-        [93, 13, 114, 13],    // low road: ducky ferry 2                        (L22_low)
-        [118, 13, 138, 13],   // low road: ducky ferry 3                        (L22_low)
+        [93, 13, 114, 13],    // low road: ducky ferry 2 (to the chimney door)  (L22_low)
         [182, 13, 187, 5],    // Fondue Geysers: geyser 2 up onto the donut bridge (L22_geysers)
-        [213, 13, 221, 13],   // last ducky pond                                (L22_pond)
+        [213, 13, 221, 13],   // last ducky pond (fudge strip again)            (L22_pond)
       ],
     });
 
