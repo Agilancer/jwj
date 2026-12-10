@@ -6,6 +6,7 @@
      * every pattern named in order/intro exists; every instrument exists
      * bar-length errors reported by the songs3.js notation helpers
      * every SFX the expansion code calls is in the SFX table
+     * every song (playSong('x'), music: 'x') and sound (audio.play('x')) named in src/ exists
    Usage: node tools/songcheck.js [-v]     (-v prints range and note counts per channel) */
 global.J = {};
 require('../src/audio.js');
@@ -59,5 +60,14 @@ for (const n of NEED_SONGS) if (!A.SONGS[n]) fail(`missing song "${n}"`);
 const NEED_SFX = ('zap boom swish splash warp charge laser bubble clank whoosh growl laugh tick buzz chomp squeak gust thunder shatter magic roar2 ' +
   'drum1 drum2 drum3 drum4 note1 note2 note3 note4 note5 note6 note7 note8 reel win lose cheer clap').split(' ');
 for (const n of NEED_SFX) if (typeof A.SFX[n] !== 'function') fail(`missing sfx "${n}"`);
+
+// every song / sound the game code asks for by name must exist (a typo is silence, not an error)
+const fs = require('fs'), path = require('path');
+const srcDir = path.join(__dirname, '..', 'src');
+for (const f of fs.readdirSync(srcDir).filter((f) => f.endsWith('.js'))) {
+  const txt = fs.readFileSync(path.join(srcDir, f), 'utf8');
+  for (const m of txt.matchAll(/(?:playSong\(|\bmusic:\s*)'([A-Za-z0-9_]+)'/g)) if (!A.SONGS[m[1]]) fail(`${f}: song "${m[1]}" does not exist`);
+  for (const m of txt.matchAll(/audio\.play\('([A-Za-z0-9_]+)'/g)) if (!A.SFX[m[1]]) fail(`${f}: sfx "${m[1]}" does not exist`);
+}
 console.log(bad ? `${bad} problem(s)` : `all ${Object.keys(A.SONGS).length} songs and ${Object.keys(A.SFX).length} sfx ok`);
 process.exit(bad ? 1 : 0);

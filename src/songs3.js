@@ -34,7 +34,12 @@
   }).join(' ');
   const s = mk(16, 1), e = mk(16, 2), w = mk(6, 1), d = mkD(16), d6 = mkD(6);
   const x = (bar, n) => Array(n).fill(bar);          // the same bar n times
-  const sil = (barLen, n) => Array(barLen * n).fill('.').join(' ');
+  // transpose every note of an expanded pattern by n semitones (drum patterns pass through)
+  const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const tr = (str, n) => str.replace(/([A-G])([#b]?)(-?\d)/g, (m, l, acc, o) => {
+    const v = SEMI[l] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12 * (+o + 1) + n;
+    return NAMES[((v % 12) + 12) % 12] + (Math.floor(v / 12) - 1);
+  });
 
   // =====================================================================
   // wilds — Whispering Wilds (W3). G major pentatonic marimba over a tresillo (3+3+2).
@@ -61,7 +66,7 @@
           A: s(stab('B3+D4'), stab('C4+E4'), stab('B3+E4'), stab('A3+D4')),
           B: s(stab('C4+E4'), stab('A3+D4'), stab('B3+D4'), '.:2 B3+E4 . .:2 B3+E4 . .:2 A3+D4 . A3+D4 . A3+D4 .'),
           C: s(stab('C4+E4'), stab('B3+D4'), stab('C4+E4'), stab('C4+F#4')) } },
-        { inst: 'bass', p: {
+        { inst: 'bass', vol: 0.85, p: {
           A: s('G2:3 G2:3 D3:2 G2:3 D3:3 B2:2', 'C3:3 C3:3 G2:2 C3:3 G2:3 D3:2', 'E2:3 E2:3 B2:2 E2:3 B2:3 E3:2', 'D3:3 D3:3 A2:2 D3:3 A2:3 F#2:2'),
           B: s('A2:3 A2:3 E2:2 A2:3 E2:3 C3:2', 'D3:3 D3:3 A2:2 D3:3 A2:3 C3:2', 'B2:3 B2:3 F#2:2 B2:3 F#2:3 D3:2', 'E2:3 E2:3 B2:2 D3:3 A2:3 D3:2'),
           C: s('C3:3 C3:3 G2:2 C3:3 E3:3 G2:2', 'G2:3 G2:3 D3:2 G2:3 B2:3 D3:2', 'A2:3 A2:3 E2:2 A2:3 C3:3 E3:2', 'D3:3 D3:3 A2:2 D2:2 F#2:2 A2:2 C3:2') } },
@@ -132,10 +137,10 @@
           B: s('.:8 G5:4 F#5:4', '.:8 C#6:4 A5:4', 'B5:2 G5:2 D5:2 G5:2 A5:2 E5:2 C#5:2 E5:2', 'F#5:6 F#5:2 F#5:2 .:6'),
           C: s('D5:8 B4:8', 'D5:8 A4:8', 'B4:8 G4:8', 'C#5:8 E5:8'),
           D: s('D5:8 B4:8', 'D5:8 Bb4:8', 'A4:8 B4:8', 'B4:8 C#5:8') } },
-        { inst: 'chip', vol: 0.75, pan: 0.3, p: {
+        { inst: 'chip', vol: 0.9, pan: 0.3, p: {
           A: [D, Bm, G, Aa].join(' '), B: [D, Fsm, half(G, Aa), D].join(' '),
           C: [G, D, Em, Aa].join(' '), D: [G, Gm, half(D, Bm), half(Em, Aa)].join(' ') } },
-        { inst: 'bass', p: {
+        { inst: 'bass', vol: 0.8, p: {
           A: e('D2 D3 D2 D3 D2 D3 F#2 A2', 'B1 B2 B1 B2 B1 B2 D2 F#2', 'G2 G3 G2 G3 G2 G3 B2 D3', 'A2 A3 A2 A3 A2 E2 A2 C#3'),
           B: e('D2 D3 D2 D3 D2 D3 F#2 A2', 'F#2 F#3 F#2 F#3 F#2 F#3 A2 C#3', 'G2 G3 G2 G3 A2 A3 A2 C#3', 'D3 A2 F#2 A2 D2:4 A2 C#3'),
           C: e('G2 G3 G2 G3 G2 G3 A2 B2', 'F#2 F#3 F#2 F#3 F#2 F#3 D2 F#2', 'E2 E3 E2 E3 E2 E3 G2 B2', 'A2 .:2 A2 .:2 A2 B2 C#3 E3'),
@@ -143,7 +148,7 @@
         { inst: 'drums', vol: 0.85, p: {
           A: d(...x('k.h.x.h.k.k.x.h.', 4)), B: d(...x('k.h.x.h.k.k.x.h.', 3), 'k.h.x.h.k.s.xsss'),
           C: d(...x('k.h.s.hkk.h.s.h.', 3), 'k.h.k.h.s.s.s.ss'), D: d('c.h.s.hkk.h.s.h.', ...x('k.h.s.hkk.h.s.h.', 2), 'k.h.s.t.t.T.xsss') } },
-        { inst: 'drums', vol: 0.6, pan: -0.4, p: { A: d(...x('..g...g...g...g.', 4)), B: d(...x('..g...g...g...g.', 4)), C: d(...x('m.g.m.g.m.g.m.g.', 4)), D: d(...x('m.g.m.g.m.g.m.g.', 4)) } },
+        { inst: 'drums', vol: 0.8, pan: -0.4, p: { A: d(...x('..g...g...g...g.', 4)), B: d(...x('..g...g...g...g.', 4)), C: d(...x('m.g.m.g.m.g.m.g.', 4)), D: d(...x('m.g.m.g.m.g.m.g.', 4)) } },
       ],
     };
   }
@@ -165,7 +170,7 @@
           B: s('C6:8 B5:4 A5:4', 'G5:8 E5:4 G5:4', 'B5:8 B5>E6:8', 'E6:8 D#6:8'),
           C: s('E6:6 D6:2 C6:4 G5:4', 'F#6:6 E6:2 D6:4 A5:4', 'G6:8 F#6:4 E6:4', 'B5:12 .:4') } },
         { inst: 'glass', send: 0.7, pan: 0.45, p: { A: [Em9, Cmaj, G, D].join(' '), B: [Am7, Cmaj, Em, Bsus].join(' '), C: [C, D, Em, EmUp].join(' ') } },
-        { inst: 'pad', vol: 0.75, pan: -0.45, p: {
+        { inst: 'pad', vol: 0.55, pan: -0.45, p: {
           A: s('E4+G4:16', 'E4+G4:16', 'D4+G4:16', 'D4+F#4:16'),
           B: s('C4+E4:16', 'E4+G4:16', 'E4+B4:16', 'E4+F#4:8 D#4+F#4:8'),
           C: s('E4+G4:16', 'F#4+A4:16', 'G4+B4:16', 'G4+B4:12 .:4') } },
@@ -201,7 +206,7 @@
         { inst: 'whistle', vol: 0.6, pan: 0.3, p: {
           A: w(...x('.:6', 8), 'Bb4:2 C5 D5:2 C5', 'Bb4:2 D5 G5:3', 'D6:3 Bb5:2 F5', 'A5:3 F5:2 C5', 'Eb5:2 G5 Bb5:2 Bb5', 'A5:2 F#5 D5:3', 'Bb4:2 C5 D5 C5 Bb4', 'Bb4:5 .'),
           B: w('G5:6', 'A5:6', 'Bb5:6', 'Bb5:6', 'G5:6', 'A5:6', 'A5:6', '.:6', 'G5:6', 'G5:6', 'Bb5:6', 'G5:6', 'Eb5:6', 'D5:6', 'D5:6', 'D5:6') } },
-        { inst: 'harp', vol: 0.6, pan: -0.3, p: { A: w(...cA.map((k) => roll[k])), B: w(...cB.map((k) => roll[k])) } },
+        { inst: 'harp', vol: 0.85, pan: -0.3, p: { A: w(...cA.map((k) => roll[k])), B: w(...cB.map((k) => roll[k])) } },
         { inst: 'bass', p: { A: walk(cA), B: walk(cB) } },
         { inst: 'drums', vol: 0.8, p: {
           A: d6('K.hs.h', ...x('k.hs.h', 6), 'k.hs.s', ...x('k.hs.k', 7), 'k.sssS'),
@@ -227,13 +232,16 @@
       { inst: 'strings', pan: -0.3, p: {
         C: s('Ab4+C5:16', 'Ab4+Db5:16', 'Bb4+Db5:16', 'G4+C5:8 G4+Bb4:8'),
         D: s('Ab4+C5:16', 'Ab4+Eb5:16', 'Ab4+Db5:8 Bb4+Db5:8', 'G4+C5:8 E4+G4+Bb4:8') } },
-      { inst: 'organ', vol: 0.9, p: (() => { const o = s('F3:4 .:4 Ab3:2 G3:2 F3:4', 'Db3:4 .:4 F3:2 Eb3:2 Db3:4', 'Bb2:4 .:4 Db3:2 C3:2 Bb2:4', 'C3:4 .:4 E3:2 G3:2 C4:4'); return { A: o, B: o, C: o, D: o }; })() },
+      { inst: 'organ', vol: 0.9, p: (() => {
+        const o = s('F3:4 .:4 Ab3:2 G3:2 F3:4', 'Db3:4 .:4 F3:2 Eb3:2 Db3:4', 'Bb2:4 .:4 Db3:2 C3:2 Bb2:4', 'C3:4 .:4 E3:2 G3:2 C4:4');
+        return { A: o, B: o, C: o, D: s('F3:4 .:4 Ab3:2 G3:2 F3:4', 'Ab3:4 .:4 C4:2 Bb3:2 Ab3:4', 'Db3:4 .:4 F3:2 Db3:2 Bb2:4', 'C3:4 .:4 E3:2 G3:2 C4:4') };
+      })() },
       { inst: 'fuzz', p: (() => {
         const o = s('F2:3 F2 F2:2 C2:2 F2:3 F2 Ab2:2 C3:2', 'Db2:3 Db2 Db2:2 Ab1:2 Db2:3 Db2 F2:2 Ab2:2', 'Bb1:3 Bb1 Bb1:2 F2:2 Bb1:3 Bb1 Db2:2 F2:2', 'C2:3 C2 C2:2 G1:2 C2:3 C2 E2:2 G2:2');
         return { A: o, B: o, C: o, D: s('F2:3 F2 F2:2 C2:2 F2:3 F2 Ab2:2 C3:2', 'Ab1:3 Ab1 Ab1:2 Eb2:2 Ab1:3 Ab1 C2:2 Eb2:2', 'Db2:3 Db2 Db2:2 Ab1:2 Bb1:3 Bb1 Db2:2 F2:2', 'C2:3 C2 C2:2 G1:2 C2 C2 C2 C2 E2:2 G2:2') };
       })() },
       { inst: 'drums', vol: 0.9, p: {
-        A: d(...x('K.....s?K...s.ss', 3), 'K.....s?K.s.ssss'),
+        A: d(...x('K.....s?.K...s.ss', 3), 'K.....s?.K.s.ssss'),
         B: d(...x('k..ks.ssk.k.s.ss', 3), 'k..ks.ssk.sssSSS'),
         C: d(...x('k..ks.ssk.k.s.ss', 3), 'k..ks.ssktttTTSS'),
         D: d(...x('k.sks.ssk.sks.ss', 3), 'k.sks.ssSSSSSSSS') } },
@@ -262,8 +270,8 @@
         { inst: 'glass', send: 0.6, pan: 0.4, vol: 0.9, p: {
           A: w(...x('.:6', 7), '.:2 G5 C6 E6 G6', ...x('.:6', 7), '. C6 F6 A6 C7:2'),
           B: w(...x('.:6', 3), '. D6 G6 Bb6:3', ...x('.:6', 7), '. F5 Bb5 D6:3', ...x('.:6', 4)) } },
-        { inst: 'harp', vol: 0.75, pan: -0.3, send: 0.25, p: { A: w(...cA.map((k) => roll[k])), B: w(...cB.map((k) => roll[k])) } },
-        { inst: 'pad', vol: 0.45, p: { A: w(...cA.map((k) => two[k])), B: w(...cB.map((k) => two[k])) } },
+        { inst: 'harp', vol: 0.9, pan: -0.3, send: 0.25, p: { A: w(...cA.map((k) => roll[k])), B: w(...cB.map((k) => roll[k])) } },
+        { inst: 'pad', vol: 0.35, p: { A: w(...cA.map((k) => two[k])), B: w(...cB.map((k) => two[k])) } },
         { inst: 'bass', vol: 0.8, p: { A: w(...cA.map((k, i) => (i % 2 && cA[i - 1] === k ? { F: 'C3:6', Am: 'E2:6', Bb: 'F2:6', C: 'G2:4 E2:2', Dm: 'A2:6' }[k] : low[k]))), B: w(...cB.map((k, i) => (i % 2 && cB[i - 1] === k ? { Dm: 'A2:6', Gm: 'D3:6', C: 'G2:6', Bb: 'F2:6' }[k] : low[k]))) } },
         { inst: 'drums', vol: 0.4, p: { A: d6(...x('k.m.m.', 15), 'k.m.mm'), B: d6(...x('k.m.m.', 7), 'k.mmm.', ...x('k.m.m.', 7), 'k.h.h.') } },
       ],
@@ -396,7 +404,8 @@
         { inst: 'brass', pan: -0.3, p: {
           C: s('.:16', '.:8 C4:2 G4:2 F#4:2 E4:2', '.:16', 'Bb3:2 F4:2 E4:2 D4:2 C4:2 G4:2 E4:2 C4:2'),
           D: s('A4:8 C5:8', 'C#5:8 E5:8', 'D5:8 F5:8', 'D5:8 E5:8'),
-          E: s('D4:4 A4:4 G#4:2 F4:2 E4:2 D4:2', 'Bb3:4 F4:4 E4:2 D4:2 C4:2 Bb3:2', 'G3:4 D4:4 C#4:2 Bb3:2 A3:2 G3:2', 'A3:4 E4:4 C#4:2 E4:2 G4:2 A4:2') } },
+          // E: an octave under the strings so the two themes sit in separate registers
+          E: s('D3:4 A3:4 G#3:2 F3:2 E3:2 D3:2', 'Bb2:4 F3:4 E3:2 D3:2 C3:2 Bb2:2', 'G2:4 D3:4 C#3:2 Bb2:2 A2:2 G2:2', 'A2:4 E3:4 C#3:2 E3:2 G3:2 A3:2') } },
         { inst: 'organ', vol: 0.85, pan: 0.25, send: 0.2, p: {
           I: s('D4 A4 D5 A4 F4 A4 D5 A4 D4 A4 D5 A4 F4 A4 D5 A4', 'D4 Bb4 D5 Bb4 F4 Bb4 D5 Bb4 D4 Bb4 D5 Bb4 F4 Bb4 D5 Bb4', 'D4 B4 D5 B4 G#4 B4 D5 B4 D4 B4 D5 B4 G#4 B4 D5 B4', 'C#4 A4 C#5 A4 E4 A4 C#5 A4 C#4 A4 E5 A4 G4 A4 E4 C#4'),
           A: e('D4 A4 F4 A4 D4 A4 F4 A4', 'D4 A4 F4 A4 E4 A4 C#4 A4', 'D4 Bb4 F4 Bb4 D4 Bb4 F4 Bb4', 'C#4 A4 E4 A4 C#4 A4 E4 G4'),
@@ -406,10 +415,10 @@
         { inst: 'strings', pan: 0.1, p: {
           I: s('.:16', '.:16', 'D5+F5:16', 'C#5+E5:12 .:4'),
           B: s('D5+G5:16', 'D5+F5:16', 'D5+G5:8 E5+G5:8', 'E5+A5:8 E5+G5:8'),
-          E: s('F4+A4:16', 'F4+Bb4:16', 'G4+Bb4:16', 'E4+A4:8 E4+G4:8') } },
+          E: s('D4+F4:16', 'D4+F4:16', 'Bb3+G4:16', 'C#4+E4:8 C#4+G4:8') } },
         { inst: 'fuzz', p: {
           I: s('D2:2 .:2 D2:2 .:2 D2:2 .:2 D2 D2 D2:2', 'D2:2 .:2 D2:2 .:2 D2:2 .:2 D2 D2 D2:2', 'D2:2 .:2 D2:2 .:2 D2:2 .:2 D2 D2 D2:2', 'A1:2 .:2 A1:2 .:2 A1 A1 A1 A1 C#2:2 E2:2'),
-          A: e('D2 D2 D3 D2 D2 D2 D3 D2', 'D2 D2 D3 D2 F2 E2 D2 C#2', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'A1 A1 A2 A1 A1 C#2 E2 A2'),
+          A: e('D2 D2 D3 D2 D2 D2 D3 D2', 'D2 D2 D3 D2 A1 E2 D2 C#2', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'A1 A1 A2 A1 A1 C#2 E2 A2'),
           B: e('G1 G1 G2 G1 G1 G1 G2 G1', 'D2 D2 D3 D2 D2 C2 Bb1 A1', 'Bb1 Bb1 Bb2 Bb1 E2 E2 E3 E2', 'A1 A1 A2 A1 A1 A1 C#2 E2'),
           C: e('F2 F2 F3 F2 F2 F2 F3 A2', 'C2 C2 C3 C2 C2 C2 C3 E2', 'D2 D2 D3 D2 D2 D2 D3 F2', 'Bb1 Bb1 Bb2 Bb1 C2 C2 C3 C2'),
           D: e('F2 F2 F3 F2 F2 F2 F3 A2', 'A1 A1 A2 A1 A1 A1 A2 C#2', 'D2 D2 D3 D2 D2 D2 D3 F2', 'G1 G1 G2 G1 A1 A1 A2 A1'),
@@ -484,34 +493,35 @@
   }
 
   // =====================================================================
-  // ending2 — credits. C major; opens on Jamie's motif and keeps climbing.
+  // ending2 — credits. C major; opens on Jamie's motif and keeps climbing:
+  // the bridge (C, D) turns through Bb-A7 and the tune comes back a step higher in D (E, F).
   // =====================================================================
   cur = 'ending2';
   S.ending2 = {
-    bpm: 126, order: 'ABABCDAB',
+    bpm: 126, order: 'ABABCDEF',
     ch: [
       { inst: 'lead', p: {
         A: s('C5:2 E5:2 G5:4 A5:2 G5:2 E5:2 C5:2', 'E5:4 A5:4 C6:6 B5:2', 'A5:2 C6:2 F6:4 E6:2 D6:2 C6:2 A5:2', 'B5:4 D6:4 G5:4 B5:2 D6:2'),
         B: s('E6:6 D6:2 C6:4 G5:4', 'A5:6 C6:2 F6:4 A5:4', 'D6:4 F6:2 E6:2 D6:4 B5:2 G5:2', 'C6:8 G5:2 E5:2 C5:4'),
         C: s('A5:6 C6:2 E6:8', 'G5:6 B5:2 D6:4 B5:4', 'F5:6 A5:2 C6:4 A5:4', 'G5:4 B5:4 D6:4 F6:4'),
-        D: s('F6:4 E6:2 D6:2 C6:4 A5:4', 'G6:4 F6:2 E6:2 D6:4 B5:4', 'E6:4 B5:4 C6:4 E6:4', 'F6:4 D6:4 G6:2 F6:2 E6:2 D6:2') } },
+        D: s('F6:4 E6:2 D6:2 C6:4 A5:4', 'G6:4 F6:2 E6:2 D6:4 B5:4', 'E6:4 B5:4 C6:4 E6:4', 'F6:4 D6:4 E6:2 G6:2 C#6:2 A5:2') } },
       { inst: 'lead2', vol: 0.65, pan: 0.3, p: {
         A: s('G4:2 C5:2 E5:4 F5:2 E5:2 C5:2 G4:2', 'C5:4 E5:4 A5:6 G5:2', 'F5:2 A5:2 C6:4 C6:2 A5:2 A5:2 F5:2', 'G5:4 B5:4 D5:4 G5:2 B5:2'),
         B: s('C6:6 B5:2 G5:4 E5:4', 'F5:6 A5:2 C6:4 F5:4', 'A5:4 D6:2 C6:2 B5:4 G5:2 D5:2', 'E5:8 E5:2 C5:2 G4:4'),
         C: s('E5:8 C5:8', 'E5:8 G5:8', 'C5:8 F5:8', 'D5:8 B4:4 D5:4'),
-        D: s('A5:4 C6:2 A5:2 A5:4 F5:4', 'B5:4 D6:2 B5:2 B5:4 G5:4', 'B5:4 G5:4 A5:4 C6:4', 'A5:4 A5:4 B5:2 B5:2 B5:2 B5:2') } },
+        D: s('A5:4 C6:2 A5:2 A5:4 F5:4', 'B5:4 D6:2 B5:2 B5:4 G5:4', 'B5:4 G5:4 A5:4 C6:4', 'D6:4 Bb5:4 C#6:2 E6:2 A5:2 E5:2') } },
       { inst: 'strings', pan: -0.3, p: {
-        A: s('E4+G4:16', 'C4+E4:16', 'F4+A4:16', 'D4+G4:16'),
+        A: s('E4+G4:8 F4+A4:4 E4+G4:4', 'C4+E4:16', 'F4+A4:16', 'D4+G4:16'),
         B: s('E4+G4:16', 'F4+A4:16', 'F4+A4:8 D4+G4:8', 'E4+G4:12 .:4'),
         C: s('C4+E4:16', 'B3+E4:16', 'C4+F4:16', 'B3+D4:8 D4+F4:8'),
-        D: s('F4+A4:16', 'G4+B4:16', 'G4+B4:8 E4+A4:8', 'F4+A4:8 D4+G4:8') } },
+        D: s('F4+A4:16', 'G4+B4:16', 'G4+B4:8 E4+A4:8', 'D4+F4+Bb4:8 C#4+E4+G4:8') } },
       { inst: 'harp', vol: 0.6, pan: 0.15, p: {
         C: s('A3 E4 A4 C5 E5 C5 A4 E4 A3 E4 A4 C5 E5 C5 A4 E4', 'E3 B3 E4 G4 B4 G4 E4 B3 E3 B3 E4 G4 B4 G4 E4 B3', 'F3 C4 F4 A4 C5 A4 F4 C4 F3 C4 F4 A4 C5 A4 F4 C4', 'G3 D4 G4 B4 D5 B4 G4 D4 G3 D4 F4 B4 D5 F5 G5 B5') } },
       { inst: 'bass', p: {
-        A: e('C2 G2 C3 G2 E2 G2 C3 G2', 'A1 E2 A2 E2 C2 E2 A2 E2', 'F2 C3 F3 C3 A2 C3 F3 C3', 'G2 D3 G3 D3 B2 D3 G2 B2'),
+        A: e('C2 G2 C3 G2 C2 G2 E3 G2', 'A1 E2 A2 E2 C2 E2 A2 E2', 'F2 C3 F3 C3 A2 C3 F3 C3', 'G2 D3 G3 D3 B2 D3 G2 B2'),
         B: e('E2 G2 C3 G2 E2 G2 C3 G2', 'F2 C3 F3 C3 A2 C3 F3 C3', 'D2 A2 D3 A2 G2 D3 G2 B2', 'C3 G2 E2 G2 C2:4 G2 B2'),
         C: s('A2:6 E2:2 A2:4 E2:4', 'E2:6 B2:2 E2:4 B1:4', 'F2:6 C3:2 F2:4 C2:4', 'G2:6 D3:2 G2:2 A2:2 B2:2 D3:2'),
-        D: e('F2 C3 F3 C3 A2 C3 F3 C3', 'G2 D3 G3 D3 B2 D3 G3 D3', 'E2 B2 E3 B2 A2 E3 A2 C3', 'D2 A2 D3 A2 G2 G2 A2 B2') } },
+        D: e('F2 C3 F3 C3 A2 C3 F3 C3', 'G2 D3 G3 D3 B2 D3 G3 D3', 'E2 B2 E3 B2 A2 E3 A2 C3', 'Bb1 F2 Bb2 F2 A1 E2 A2 C#3') } },
       { inst: 'drums', vol: 0.75, p: {
         A: d('c.h.s.h.k.hks.h.', ...x('k.h.s.h.k.hks.h.', 2), 'k.h.s.h.k.hks.o.'),
         B: d(...x('k.h.s.hkk.hks.h.', 3), 'k.h.s.h.s.sstTSS'),
@@ -520,5 +530,12 @@
       { inst: 'drums', vol: 0.55, pan: -0.35, p: { A: d(...x('..g...g...g...g.', 4)), B: d(...x('g.g.g.g.g.g.g.g.', 4)), D: d(...x('g.g.g.g.g.g.g.g.', 4)) } },
     ],
   };
-  void sil;
+  for (const c of S.ending2.ch) {
+    const dr = c.inst === 'drums';
+    if (c.p.A) c.p.E = dr ? c.p.A : tr(c.p.A, 2);
+    if (c.p.B) c.p.F = dr ? c.p.B : tr(c.p.B, 2);
+  }
+  // names the bonus-game hub code also looks for
+  S.bonus = S.bonus || S.minigame;
+  S.mgfair = S.mgfair || S.minigame;
 })();
