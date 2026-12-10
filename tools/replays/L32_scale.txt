@@ -1,29 +1,9 @@
 # L32 reachHint [150,9 -> 163,9]: cross the sea on the two pans of the scale; each pan sinks under Jamie and lifts the other.
+# Walk onto pan A (level with the deck), jump on to pan B while it rises, then up onto the Big Wreck's deck as B sinks.
+# The eval below holds RIGHT and presses JUMP at each take-off, as a player would.
 # run: node tools/drive.js "level=32&x=149&y=9" .scratch/r32s @tools/replays/L32_scale.txt
 wait:400
-down:ArrowRight
-wait:300
-down:z
-wait:200
-up:z
-wait:500
-up:ArrowRight
-eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,on:p.ground&&p.ground.kind}})()
+eval:(()=>{const L=J.game.level,p=L.player,s=L.room.entities.find(e=>e.kind==='scale');const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));let st=0;window.__st=()=>st;const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};key('ArrowRight',1);const iv=setInterval(()=>{if(st===0&&p.onGround&&s.a&&p.ground===s.a&&p.cx>s.a.x+8){hop(260);st=1}else if(st===1&&!p.onGround&&s.b&&p.cx>s.b.x+2){key('ArrowRight',0);st=2}else if(st===2&&p.onGround&&p.ground===s.b){key('ArrowRight',1);hop(260);st=3}else if(st===3&&p.onGround&&p.x>162*16){key('ArrowRight',0);st=4;clearInterval(iv)}},16)})()
+wait:4000
 shot
-down:ArrowRight
-down:z
-wait:250
-up:z
-wait:450
-up:ArrowRight
-eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,on:p.ground&&p.ground.kind}})()
-shot
-down:ArrowRight
-down:z
-wait:250
-up:z
-wait:500
-up:ArrowRight
-wait:300
-shot
-eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state}})()
+eval:(()=>{const p=J.game.level.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state}})()

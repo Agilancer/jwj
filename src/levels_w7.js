@@ -84,7 +84,7 @@
     m.lucky(106, 4, 'stone'); m.lucky(108, 4, 'stone'); // the debut block and its refill
     m.fill(110, 14, 111, 14, '#'); current(m, 110, 10, 2, 4, 0, -10); m.fill(110, 12, 111, 13, 'o'); // safe first use
     m.fill(112, 8, 115, 14, '#');
-    wet(m, 116, 15, 118, 19); current(m, 116, 10, 3, 10, 0, -12); // the forced use: sink through
+    wet(m, 116, 15, 118, 19); current(m, 116, 10, 3, 5, 0, -14); // the forced use: sink through (a statue clears it in ~40 frames)
     m.coinCol(117, 10, 3);
     m.fill(119, 8, 121, 14, '#');
     wet(m, 122, 15, 124, 31); current(m, 122, 11, 3, 21, 0, -16); // the elevator (return trip)
@@ -129,16 +129,19 @@
 
     // ---------- the shore (after the lock) ----------
     m.fill(129, 8, 140, 14, '#');
-    m.e(132, 7, 'chest:stone'); // a refill for the vent pocket below
+    m.e(132, 7, 'chest:stone'); // a refill for the clam's plate further on
     m.coins(134, 6, 5);
     current(m, 141, 9, 36, 3, -7); // a head-current on the surface lane
     m.e(156, 13, 'eel:5');
     m.fill(152, 7, 153, 11, '#'); kelp(151, 6, 8); // a rock to rest on
-    // gem 3: in a vent pocket under the sea floor; only a statue sinks into it
-    wet(m, 162, 15, 164, 18); current(m, 162, 11, 3, 8, 0, -12);
-    m.set(163, 18, '3'); m.set(163, 17, '+');
-    m.e(171, 12, 'angler:2');
-    m.coins(165, 12, 8);
+    // gem 3 (STONE LOCK): a clam rock on the sea floor. Only a statue is heavy enough to press the
+    // plate beside it, and the plate opens the clam's door for good.
+    m.fill(163, 12, 168, 14, '#'); wet(m, 163, 13, 167, 14);
+    m.e(163, 14, 'gate:g:2');
+    m.e(160, 14, 'plate:g');
+    m.set(166, 14, '3'); m.set(165, 14, '+'); m.coins(164, 11, 4);
+    m.e(172, 12, 'angler:2');
+    m.coins(169, 11, 6);
     m.fill(177, 8, W - 1, 14, '#'); kelp(176, 6, 8);
     m.set(184, 7, '#'); m.e(190, 7, 'crab:edge'); // the bell's guard, penned in by a rock
     current(m, 187, 2, 2, 6, 3, -16); // a last updraft: strike the bell high
@@ -242,10 +245,10 @@
     m.lucky(167, 6, 'drill'); m.lucky(169, 6, 'drill'); // the debut block and its refill
     // safe first use: a cargo pile with coins inside
     m.fill(172, 7, 174, 9, 'b'); m.set(173, 8, 'o'); m.set(174, 8, 'o');
-    // secret only the drill opens: a brick hatch (2 thick) into the forward hold (gem 2)
-    m.fill(163, 11, 169, 12, '.'); m.fill(166, 10, 167, 11, 'b');
-    m.set(164, 12, '2'); m.set(165, 12, '+'); m.coins(168, 12, 2);
-    m.fill(170, 11, 170, 12, 'b'); // drill east out of the hold into the corridor
+    // DRILL LOCK: the forward hold (gem 2), sealed from the hull corridor by 3 tiles of volcanic rock
+    m.fill(163, 11, 167, 13, '.');
+    m.set(164, 13, '2'); m.set(165, 13, '+'); m.coins(166, 12, 2);
+    m.fill(168, 11, 170, 13, '.'); m.e(168, 13, 'bigrock:3:3');
     m.coins(165, 8, 4);
     // the hatch: a rope ladder down into the hull corridor (rows 11-13)
     m.fill(171, 11, 198, 13, '.');
@@ -281,7 +284,7 @@
 
     const main = m.room({
       bgRects: [[171, 11, 198, 13], [163, 11, 169, 12]],
-      reachHints: [[24, 12, 36, 10], [57, 10, 78, 12], [104, 9, 127, 9], [104, 9, 127, 3], [150, 9, 163, 9], [185, 13, 189, 13], [166, 9, 165, 12], [233, 12, 258, 12]],
+      reachHints: [[24, 12, 36, 10], [57, 10, 78, 12], [104, 9, 127, 9], [104, 9, 127, 3], [150, 9, 163, 9], [185, 13, 189, 13], [233, 12, 258, 12]],
     });
 
     // ---------- the ghost ship's interior: a two-switch airlock ----------
@@ -455,11 +458,11 @@
   // Idea: swing across a fallen titan's broken spine on ropes over the void.
   // Intro: one rope over a pit with a rib to catch a fall. Develop: a rope pair (gem 1 islet off the
   // second rope's high swing), crumbling vertebrae and donuts. BUDDY BIRD debut on CP1's ledge, the
-  // Slingstar's trench, then the set piece: two track rides between pendulums (gem 2 over the
-  // second track). Conclude: CP2, three ropes over the great drop to the tail.
+  // neck wall's bird gate, the Slingstar's trench, gem 2 behind a second bird gate, then the set piece:
+  // two track rides between pendulums. Conclude: CP2, three ropes over the great drop to the tail.
   // ============================================================
   (() => {
-    const W = 244, H = 22;
+    const W = 250, H = 22;
     const m = new R(W, H);
     const rock = (x0, top, x1) => m.fill(x0, top, x1, H - 1, '#'); // a vertebra standing out of the void
 
@@ -488,8 +491,8 @@
     m.coins(42, 13, 3);
 
     // ---------- the rope pair (opposite phases); gem 1 on an islet off the second rope ----------
-    m.fill(54, 4, 56, 4, '#'); m.e(55, 5, 'rope:6:50:0');
-    m.fill(62, 4, 64, 4, '#'); m.e(63, 5, 'rope:6:50:180');
+    m.fill(54, 5, 56, 5, '#'); m.e(55, 6, 'rope:6:50:0');
+    m.fill(62, 5, 64, 5, '#'); m.e(63, 6, 'rope:6:50:180');
     m.set(55, 12, 'o'); m.set(59, 10, 'o'); m.set(63, 12, 'o');
     m.fill(70, 7, 73, 7, '#'); m.set(72, 6, '1'); m.set(71, 6, '+');
     m.set(66, 5, 'o'); m.set(68, 4, 'o'); // the high release
@@ -507,59 +510,65 @@
     rock(105, 12, 118);
     m.set(107, 11, 'k');
     m.lucky(110, 8, 'buddy'); m.lucky(112, 8, 'buddy'); // the debut block and its refill
-    // safe first use: coins hang in the void, out of reach; the bird fetches them
+    m.coins(113, 11, 4); // purse money: a birdhouse takes a coin
+    // safe first use: coins hang in the void past the ledge; the bird carries them back
     for (const [cx, cy] of [[119, 14], [120, 13], [120, 15], [121, 14]]) m.set(cx, cy, 'o');
-    // secret only the bird opens: a 1UP sealed in a pocket of the vertebra
-    m.e(116, 14, 'item:1up');
+    // forced use: the titan's neck wall reaches the sky; its gate opens only when the bird posts a
+    // coin in the birdhouse high on the wall (Jamie can't reach it)
+    rock(122, 13, 125);
+    m.fill(123, 0, 125, 9, '#');
+    m.e(123, 12, 'gate:a:3'); m.e(122, 6, 'birdslot:a');
 
     // ---------- the Slingstar's trench (Slingstar alone) ----------
-    // bird-slot lock spot: the trench mouth (x 124-126, rows 13-15), slot on the bank at (122, 9)
-    rock(122, 13, 123);
-    rock(124, 16, 137);
+    rock(126, 16, 137);
     m.e(137, 15, 'star:16'); // clings to the east wall; drop in and it flings across: jump it
-    m.coins(127, 13, 3);
+    m.coins(129, 13, 3);
     rock(138, 13, 150);
-    m.pillar(144, 10, 12); m.e(144, 9, 'owl');
-    m.coins(139, 12, 3);
-    m.e(148, 9, 'clockblock:10'); // slows the pendulums (and the rides) for a while
+    // BUDDY LOCK (optional): gem 2 in a shrine behind a bird gate (the bird can't carry a gem)
+    m.fill(140, 10, 143, 12, '#'); m.fill(140, 11, 142, 12, '.');
+    m.e(140, 12, 'gate:b:2'); m.e(142, 9, 'birdslot:b');
+    m.set(142, 12, '2'); m.set(141, 12, '+');
+    m.pillar(146, 10, 12); m.e(146, 9, 'owl');
+    m.coins(144, 12, 2);
+    m.e(149, 9, 'clockblock:10'); // slows the pendulums (and the rides) for a while
 
     // ---------- the set piece: track rides between pendulums ----------
     m.e(152, 13, 'tplat:r16:3:1:wait');
     m.coins(156, 11, 10);
-    rock(171, 13, 178);
-    m.fill(172, 5, 177, 5, '#'); m.e(174, 6, 'pendulum:6:60'); // go when it swings away
-    m.e(180, 13, 'tplat:r14u4:3:1:wait');
-    m.fill(186, 10, 188, 10, '#'); m.set(187, 9, '2'); m.coins(182, 11, 3); // gem 2: hop off the ride
-    rock(197, 9, 210);
-    m.fill(200, 3, 204, 3, '#'); m.e(202, 4, 'pendulum:4:60');
-    m.set(207, 8, 'k');
+    rock(171, 13, 184);
+    m.fill(175, 5, 181, 5, '#'); m.e(178, 6, 'pendulum:5.4:70'); // stand by it; go as it passes the bottom heading away
+    m.e(186, 13, 'tplat:r14u4:3:1:wait');
+    m.fill(192, 10, 194, 10, '#'); m.coins(192, 9, 3); m.coins(188, 11, 3); // a coin ledge: hop off the ride, wait for it to come back
+    rock(203, 9, 216);
+    m.fill(207, 1, 211, 1, '#'); m.e(209, 2, 'pendulum:5.4:70');
+    m.set(214, 8, 'k');
 
     // ---------- the great drop: three ropes to the tail ----------
-    for (const [rx, ph] of [[214, 0], [222, 180], [230, 0]]) { m.fill(rx - 1, 2, rx + 1, 2, '#'); m.e(rx, 3, `rope:6:50:${ph}`); m.set(rx, 10, 'o'); }
-    m.set(218, 7, 'o'); m.set(226, 7, 'o');
-    rock(236, 11, W - 1);
-    m.coins(237, 10, 2);
-    m.set(240, 10, 'E');
+    for (const [rx, ph] of [[220, 0], [228, 180], [236, 0]]) { m.fill(rx - 1, 2, rx + 1, 2, '#'); m.e(rx, 3, `rope:6:50:${ph}`); m.set(rx, 10, 'o'); }
+    m.set(224, 7, 'o'); m.set(232, 7, 'o');
+    rock(242, 11, W - 1);
+    m.coins(243, 10, 2);
+    m.set(246, 10, 'E');
 
     const main = m.room({
-      reachHints: [[16, 13, 27, 13], [50, 13, 67, 13], [50, 13, 72, 6], [90, 13, 105, 11], [150, 12, 171, 12], [178, 12, 197, 8], [178, 12, 187, 9], [210, 8, 236, 10]],
+      reachHints: [[16, 13, 27, 13], [50, 13, 67, 13], [50, 13, 72, 6], [90, 13, 105, 11], [150, 12, 171, 12], [184, 12, 203, 8], [216, 8, 242, 10]],
     });
 
-    // ---------- bonus: the Sentinel's Vault (lure the sentinel into a step; dominoes up to gem 3) ----------
-    const v = new R(34, 16);
-    v.fill(0, 0, 33, 1, '#'); v.fill(0, 0, 0, 15, '#'); v.fill(33, 0, 33, 15, '#');
-    v.fill(0, 13, 8, 15, '#'); v.door(3, 12, { to: 'main', door: 0 });
-    v.fill(20, 13, 32, 15, '#');
-    v.e(15, 7, 'sentinel'); // too high to reach: turn your back and it comes down to you
-    v.coins(10, 11, 9);
-    for (const [dx, dy] of [[21, 10], [23, 9], [25, 8], [27, 7]]) v.e(dx, dy, 'domino:a');
-    v.e(29, 6, 'domino:a:8');
-    v.fill(30, 6, 32, 6, '#'); v.set(31, 5, '3');
-    v.coins(22, 12, 8);
-    const vault = v.room({ theme: 'ruins', indoor: true, bgwall: 'all', reachHints: [[8, 12, 21, 12], [21, 12, 31, 5]] });
+    // ---------- bonus: the Sentinel's Vault (a sentinel is the only step up to gem 3; a domino row pays out) ----------
+    const v = new R(30, 16);
+    v.fill(0, 0, 29, 1, '#'); v.fill(0, 0, 0, 15, '#'); v.fill(29, 0, 29, 15, '#'); v.fill(0, 13, 29, 15, '#');
+    v.door(2, 12, { to: 'main', door: 0 });
+    // bonk any domino: the whole row topples, a coin from each, a 1UP from the last
+    for (let x = 5; x <= 10; x++) v.e(x, 9, x === 10 ? 'domino:a:1up' : 'domino:a');
+    // the shelf is 7 tiles up. The sentinel floats above it: turn your back and it sinks toward you;
+    // face it when it hangs a few tiles over your head, step out from under it, face it again, hop on, hop up.
+    v.fill(21, 6, 28, 6, '#'); v.set(27, 5, '3'); v.coins(22, 5, 4);
+    v.e(23, 2, 'sentinel');
+    v.coins(17, 12, 3);
+    const vault = v.room({ theme: 'ruins', indoor: true, bgwall: 'all', reachHints: [[18, 12, 22, 5]] });
 
     J.addLevel(34, {
-      name: "Titan's Spine", short: "34 TITAN'S SPINE", theme: 'ruins', music: 'abyss', tagline: "DON'T LOOK DOWN!", secrets: 3, par: 300,
+      name: "Titan's Spine", short: "34 TITAN'S SPINE", theme: 'ruins', music: 'abyss', tagline: "DON'T LOOK DOWN!", secrets: 4, par: 300,
       rooms: { main, vault },
     });
   })();

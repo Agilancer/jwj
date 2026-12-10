@@ -1,0 +1,25 @@
+# L34 buddy debut: the gates are entities, so reach.js walks through them; this replay is the proof that the
+# bird opens them. From CP1 with the Buddy Bird: walk to the ledge's east end (the bird carries the void coins
+# back and posts a coin in the neck wall's birdhouse: gate a opens), hop to the bank, go through the neck,
+# drop into the Slingstar's trench, jump the star as it flings, climb out; the bird posts again at the
+# shrine (gate b) and Jamie walks in for gem 2.
+# run: node tools/drive.js "level=34&x=107&y=11&power=buddy" .scratch/r34b @tools/replays/L34_buddy_gates.txt
+wait:300
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:2500
+eval:(()=>{const L=J.game.level,p=L.player;return {x:p.x/16|0,coins:J.session.coins,locks:L.room.entities.filter(e=>e.isLock).map(e=>[e.need,e.gateId||e.id,e.done?1:0])}})()
+shot
+eval:(()=>{const L=J.game.level,p=L.player,star=L.room.entities.find(e=>e.kind==='star');const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));let st=0;window.__st=()=>st;const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};key('ArrowRight',1);const iv=setInterval(()=>{if(st===0&&p.onGround&&p.x+p.w>118*16+8){hop(200);st=1}else if(st===1&&p.onGround&&p.x>126*16){st=2}else if(st===2&&p.onGround&&star&&star.mode==='fling'&&Math.abs(star.cx-p.cx)<70){hop(260);st=3}else if(st>=3&&p.onGround&&p.y+p.h<=13*16+1){st=5;clearInterval(iv);key('ArrowRight',0)}else if(st===3&&p.onGround&&p.x>135*16){hop(260);st=4}},16)})()
+wait:5000
+eval:(()=>{const L=J.game.level,p=L.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,state:p.state,locks:L.room.entities.filter(e=>e.isLock).map(e=>[e.need,e.gateId||e.id,e.done?1:0])}})()
+shot
+eval:(()=>{const p=J.game.level.player;window.__lg=[];const iv=setInterval(()=>{window.__lg.push([Math.round(p.x),Math.round(p.y)]);if(window.__lg.length>60)clearInterval(iv)},16)})()
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:300
+eval:window.__lg.filter((e,i)=>i%4===0)
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {x:p.x/16|0,y:p.y/16|0,gems:L.gems}})()

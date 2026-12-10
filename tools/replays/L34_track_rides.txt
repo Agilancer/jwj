@@ -1,0 +1,11 @@
+# L34 reachHints [150,12 -> 171,12] and [184,12 -> 203,8]: the set piece. Step onto the first track platform (it waits
+# for you), ride it over the void and step off onto the pendulum station; wait for the axe to swing away (just after
+# it passes the bottom heading right; stand right next to its arc), run under it onto the second track, ride it right and up, step off onto the
+# last station, pass the second pendulum the same way and touch CP2.
+# The eval below plays it like a player: it rides, watches the pendulums and runs at the safe moment.
+# run: node tools/drive.js "level=34&x=148&y=12" .scratch/r34t @tools/replays/L34_track_rides.txt
+wait:300
+eval:(()=>{const L=J.game.level,p=L.player,tp=L.room.entities.filter(e=>e.kind==='tplat').sort((a,b)=>a.x-b.x),pe=L.room.entities.filter(e=>e.kind==='pendulum').sort((a,b)=>a.ax-b.ax);const key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));const hop=(ms)=>{key('KeyZ',1);setTimeout(()=>key('KeyZ',0),ms)};let st=0,k=0,lastS=[0,0];window.__st=()=>[st,k,p.hp];key('ArrowRight',1);const iv=setInterval(()=>{const t=tp[k],q=pe[k],side=q?q.bx-q.ax:0;if(st===0){if(p.onGround&&p.ground===t&&p.cx>t.x+t.w/2){key('ArrowRight',0);st=1}}else if(st===1){if(t.s>=t.total-2){key('ArrowRight',1);hop(150);st=2}}else if(st===2){if(p.onGround&&p.ground!==t&&p.x+p.w>=q.ax-62){key('ArrowRight',0);st=3;lastS[k]=side}}else if(st===3){if(lastS[k]<0&&side>=0){key('ArrowRight',1);st=4}lastS[k]=side}else if(st===4){if(k===0&&p.onGround&&p.ground===tp[1]){k=1;st=0}else if(k===1&&p.x>214*16){key('ArrowRight',0);st=5;clearInterval(iv)}}},16)})()
+wait:16000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return {st:window.__st(),x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,state:p.state,cp:L.checkpoint}})()
