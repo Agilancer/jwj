@@ -1,9 +1,10 @@
 'use strict';
 /* Final boss: The Demon Lord Velscour (level 40, the Obsidian Throne).
-   Three stages in one room, 24 hit points in all (a stomp deals 2, an ability hit deals 1):
-     1  THE LORD        24..17  teleport slashes, dark-flame pillars, shadow-orb fans, imps
-     2  THE WINGS       16..9   the floor falls into lava; dives, meteors, a sweeping beam, light-orb tennis
-     3  THE TRUE DEMON   8..0   a colossus: two hands (slam, sweep), mouth laser, doom rain, the crown gem
+   Three stages in one room, 18 hit points in all (a stomp deals 2, an ability hit 1, a returned light orb 2):
+     1  THE LORD        18..13  teleport slashes, hellfire pillars, shadow-orb fans, imps; punish: blade stuck
+     2  THE WINGS       12..7   the floor falls into lava; dives, meteors, a sweeping beam; punish: light-orb tennis
+     3  THE TRUE DEMON   6..0   a colossus: two hands (slam, sweep), mouth laser, doom rain; punish: the crown gem
+   Every stage change is a checkpoint (level.checkpoint.velStage): a retry skips the intro and resumes there.
    The body is a puppet: sprites from art_bosses4.js for head/torso/sword, while the cape,
    wings and arms are drawn live (verlet chain + scanline polygons) so they move smoothly. */
 (() => {
@@ -11,8 +12,10 @@
   const alive = (p) => p.state !== 'dead' && p.state !== 'win' && p.state !== 'door';
   const snd = (n) => J.audio.play(n);
   const TAU = Math.PI * 2;
-  const C = { o: '#1a0d24', capeD: '#4e0c22', cape: '#981832', capeL: '#de3048', armD: '#241a3a', arm: '#3d2f5e', armL: '#5f4f8c', armH: '#9488c4', gold: '#d8962a',
-    wing: '#5a1650', wingL: '#8e2a6c', wingD: '#33103a', bone: '#c9a0e8', dark: '#12081c', sh1: '#2a0f3e', sh2: '#6a1ea8', sh3: '#c05aff', sh4: '#f4d0ff' };
+  // black / crimson / gold: blackened steel, crimson cape and hellfire, gold trim (matches J.VEL_PAL)
+  const C = { o: '#140a0e', capeD: '#4e0c22', cape: '#981832', capeL: '#de3048', armD: '#121012', arm: '#2a2427', armL: '#463e42', armH: '#7a6e70', gold: '#d8962a',
+    wing: '#3e0c18', wingL: '#701a28', wingD: '#22080e', bone: '#e0cdb4', dark: '#0e0508', sh1: '#2a060c', sh2: '#8a1222', sh3: '#e8382a', sh4: '#ffc890', acc: '#ffb040' };
+  const HP = 18, FLOOR = { 1: 12, 2: 6, 3: 0 }; // hit points; each stage ends at its floor
 
   // ---------------- pixel-clean drawing helpers ----------------
   const XS = new Float32Array(32);
@@ -262,9 +265,10 @@
     }
   }
 
-  // the light orb: bounce on it (or strike it with an ability) to send it back at him
+  // the light orb (stage 2's punish): bounce on it (or strike it with an ability) to send it back
+  // at him; it hits him for 2. Enraged, he bats the first return back once (a rally): send it again.
   class LightOrb extends J.Ent {
-    constructor(L, boss, x, y, dir, floorY) { super(L, x - 8, y - 8, 16, 16); this.boss = boss; this.dir = dir; this.floorY = floorY; this.alwaysAwake = true; this.velFx = true; this.enemy = true; this.light = 46; this.back = false; this.projectile = true; }
+    constructor(L, boss, x, y, dir, floorY) { super(L, x - 8, y - 8, 16, 16); this.boss = boss; this.dir = dir; this.floorY = floorY; this.alwaysAwake = true; this.velFx = true; this.enemy = true; this.light = 46; this.back = false; this.projectile = true; this.rallied = false; this.cruise = 1.15; }
     reflect() {
       if (this.back) return;
       this.back = true; this.t = 0; snd('kick'); snd('magic');
@@ -282,14 +286,17 @@
         const dx = b.cx - this.cx, dy = b.cy - this.cy, d = Math.hypot(dx, dy) || 1, sp = Math.min(6.5, 2 + this.t * 0.3);
         this.x += (dx / d) * sp; this.y += (dy / d) * sp;
         if (this.t % 2 === 0) L.particles.add({ x: this.cx, y: this.cy, life: 18, color: J.pick(['#ffffff', '#ffe27a']), size: 3, fade: true, shrink: true, glow: true });
-        if (d < 16) { this.dead = true; b.knockDown(); }
+        if (d < 16) {
+          if (b.rally(this)) { this.back = false; this.rallied = true; this.t = 0; this.dir = p.cx < this.cx ? -1 : 1; this.cruise = 1.6; return; }
+          this.dead = true; b.orbHit(this);
+        }
         return;
       }
       // sink to stomping height, then cruise along the floor
       const ty = this.floorY - 26 + Math.sin(this.t * 0.07) * 3;
       this.y += J.clamp(ty - this.cy, -1.3, 1.3);
-      this.x += this.dir * (this.cy > this.floorY - 60 ? 1.15 : 0.5);
-      if (this.x < -30 || this.x > L.room.pxW + 30) { this.dead = true; return; }
+      this.x += this.dir * (this.cy > this.floorY - 60 ? this.cruise : 0.5);
+      if (this.x < -30 || this.x > L.room.pxW + 30) { this.dead = true; b.closeWindow('orb'); return; }
       if (alive(p) && J.overlap(this, p)) {
         if (p.vy > 0 && p.y + p.h - p.vy <= this.y + 9) { J.stompBounce(p, L, this.cx, this.y); this.reflect(); return; }
         hurtIf(this);
@@ -317,7 +324,7 @@
       this.t++;
       const L = this.level;
       if (this.t === 1 && !this.quiet) snd('tick');
-      if (this.t < this.warn) { if (this.t % 6 === 0) L.particles.add({ x: this.cx + J.rr(-this.w / 2, this.w / 2), y: this.fy - 1, vy: -J.rr(0.4, 1.2), life: 20, color: J.pick([C.sh3, C.sh4, '#ff5ad8']), size: 1, fade: true, glow: true }); return; }
+      if (this.t < this.warn) { if (this.t % 6 === 0) L.particles.add({ x: this.cx + J.rr(-this.w / 2, this.w / 2), y: this.fy - 1, vy: -J.rr(0.4, 1.2), life: 20, color: J.pick([C.sh3, C.sh4, C.acc]), size: 1, fade: true, glow: true }); return; }
       if (this.t === this.warn) { if (!this.quiet) { snd('fire'); snd('whoosh'); L.shake(3, 10); } this.light = 60; }
       const k = this.t - this.warn;
       if (k > 2 && k < this.live - 6) hurtIf(this, { x: this.x + 3, y: this.y, w: this.w - 6, h: this.h });
@@ -330,14 +337,14 @@
         const k = this.t / this.warn, fast = k > 0.7, on = this.t % (fast ? 4 : 8) < (fast ? 2 : 5);
         // a faint column of violet light shows the whole volume that will burn
         const gh = Math.round(this.h * Math.min(1, 0.25 + k));
-        glowCol(ctx, X, Y - gh, Y, this.w - 2, '#8a2ad0', (0.1 + 0.16 * k) * (on ? 1 : 0.65));
-        glowCol(ctx, X, Y - gh, Y, 2, '#ff5ad8', 0.22 * k);
-        ctx.fillStyle = fast && on ? '#ff5ad8' : C.sh3;
+        glowCol(ctx, X, Y - gh, Y, this.w - 2, '#c8301e', (0.1 + 0.16 * k) * (on ? 1 : 0.65));
+        glowCol(ctx, X, Y - gh, Y, 2, C.acc, 0.22 * k);
+        ctx.fillStyle = fast && on ? C.acc : C.sh3;
         for (let y = 10 - (this.t % 10); y < gh; y += 10) { ctx.fillRect(X - hw, Y - y - 2, 1, 3); ctx.fillRect(X + hw - 1, Y - y - 2, 1, 3); }
         // the sigil: a ring on the floor with a horned rune rising out of it
         const rx = hw + 3 + (fast ? 0 : Math.round((1 - k) * 4));
         ctx.fillStyle = C.o; pxEllipse(ctx, X, Y - 3, rx + 1, 3);
-        ctx.fillStyle = on ? '#ff5ad8' : C.sh2; pxEllipse(ctx, X, Y - 3, rx, 2);
+        ctx.fillStyle = on ? C.acc : C.sh2; pxEllipse(ctx, X, Y - 3, rx, 2);
         ctx.fillStyle = on ? '#ffffff' : C.sh3; ctx.fillRect(X - rx + 2, Y - 3, 2, 1); ctx.fillRect(X + rx - 3, Y - 3, 2, 1);
         const ry = Y - 10 - Math.round(k * 5);
         ctx.fillStyle = C.o; ctx.fillRect(X - 4, ry - 1, 9, 6);
@@ -412,6 +419,19 @@
   }
 
   // lava that fills the collapsed floor in stage 2: a touch costs a heart and throws Jamie back up
+  // the heat over a pit: an ordered-dither falloff, rendered once per pit width (drawn additively)
+  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const heatCache = {};
+  function heatGlow(w) {
+    if (heatCache[w]) return heatCache[w];
+    const H = 30, c = J.makeCanvas(w + 16, H), x = c.ctx, cols = ['#ff7a1e', '#e04a14', '#a02a10'];
+    for (let y = 0; y < H; y++) for (let px = 0; px < w + 16; px++) {
+      const edge = Math.min(1, Math.min(px, w + 15 - px) / 8), k = Math.pow(1 - y / H, 1.7) * (0.35 + 0.65 * edge);
+      if (k * 16 <= BAYER4[(y & 3) * 4 + (px & 3)] + 0.5) continue;
+      x.fillStyle = cols[y < 6 ? 0 : y < 16 ? 1 : 2]; x.fillRect(px, H - 1 - y, 1, 1);
+    }
+    return (heatCache[w] = c);
+  }
   class LavaPits extends J.Ent {
     constructor(L, pits, floorY) { super(L, 0, floorY, L.room.pxW, 16); this.pits = pits; this.alwaysAwake = true; this.light = 0; this.layer = 'front'; }
     update() {
@@ -438,9 +458,48 @@
           ctx.fillStyle = '#ff7a1e'; ctx.fillRect(x0 + px, top + 1 + h, 1, 2);
           ctx.fillStyle = '#ffd860'; ctx.fillRect(x0 + px, top + h, 1, 1);
         }
-        ctx.fillStyle = 'rgba(255,122,30,0.18)'; ctx.fillRect(x0, top - 10, w, 10);
-        ctx.fillStyle = 'rgba(255,122,30,0.1)'; ctx.fillRect(x0, top - 22, w, 12);
+        const g = heatGlow(w);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.34 + 0.06 * Math.sin(t * 0.09 + a) * rise;
+        ctx.drawImage(g, x0 - 8, top + 1 - g.height); ctx.restore();
       }
+    }
+  }
+
+  // the colossus' arms: shoulder -> elbow -> wrist, two tapered segments kept dark so the hands stay the hazard
+  const ARM_Q = [[0, 0], [0, 0], [0, 0], [0, 0]], EMB = ['#ffd860', '#ff7a1e', '#8a2410'];
+  function armQuad(ax, ay, bx, by, wa, wb, oa, ob, ext) { // quad around a->b, widths wa/wb, shifted oa/ob along the up-normal
+    let dx = bx - ax, dy = by - ay; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    let nx = -dy, ny = dx; if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+    const a0 = ax - dx * ext, a1 = ay - dy * ext, b0 = bx + dx * ext, b1 = by + dy * ext, Q = ARM_Q;
+    Q[0][0] = a0 + nx * (oa + wa / 2); Q[0][1] = a1 + ny * (oa + wa / 2); Q[1][0] = b0 + nx * (ob + wb / 2); Q[1][1] = b1 + ny * (ob + wb / 2);
+    Q[2][0] = b0 + nx * (ob - wb / 2); Q[2][1] = b1 + ny * (ob - wb / 2); Q[3][0] = a0 + nx * (oa - wa / 2); Q[3][1] = a1 + ny * (oa - wa / 2);
+    return Q;
+  }
+  function armSeg(ctx, ax, ay, bx, by, wa, wb, sil) {
+    ctx.fillStyle = sil || '#2a1631'; fillPoly(ctx, armQuad(ax, ay, bx, by, wa + 2, wb + 2, 0, 0, 1));
+    ctx.fillStyle = sil || '#44121a'; fillPoly(ctx, armQuad(ax, ay, bx, by, wa, wb, 0, 0, 0));
+    if (sil) return;
+    ctx.fillStyle = '#26090f'; fillPoly(ctx, armQuad(ax, ay, bx, by, wa * 0.45, wb * 0.45, -wa * 0.28, -wb * 0.28, 0)); // underside
+    ctx.fillStyle = '#6e2024'; fillPoly(ctx, armQuad(ax, ay, bx, by, wa * 0.3, wb * 0.3, wa * 0.22, wb * 0.22, 0)); // lit top
+    ctx.fillStyle = '#a84432'; fillPoly(ctx, armQuad(ax, ay, bx, by, 1.2, 1.2, wa / 2 - 1, wb / 2 - 1, 0));
+    ctx.fillStyle = '#8a2410'; fillPoly(ctx, armQuad(ax, ay, bx, by, 1.2, 1.2, 1 - wa / 2, 1 - wb / 2, 0)); // ember backlight
+  }
+  function demonArm(ctx, sx, sy, wx, wy, side, sil, t) {
+    const dx = wx - sx, dy = wy - sy, d = Math.hypot(dx, dy) || 1, L = Math.max(62, d / 2 + 12), m = Math.sqrt(Math.max(0, L * L - (d * d) / 4));
+    let px = -dy / d, py = dx / d;
+    const lowHand = wy > sy - 30, pref = (x, y) => x * side + y * (lowHand ? -1.6 : 0.5); // elbow out and down, or up and over when the hand is low
+    if (pref(px, py) < pref(-px, -py)) { px = -px; py = -py; }
+    const ex = sx + dx / 2 + px * m, ey = sy + dy / 2 + py * m;
+    armSeg(ctx, sx, sy, ex, ey, 30, 23, sil);
+    ctx.fillStyle = sil || '#2a1631'; J.pxDisc(ctx, ex, ey, 13);
+    ctx.fillStyle = sil || '#44121a'; J.pxDisc(ctx, ex, ey, 12);
+    armSeg(ctx, ex, ey, wx, wy, 23, 17, sil);
+    if (sil) return;
+    ctx.fillStyle = '#6e2024'; J.pxDisc(ctx, ex - 1, ey - 5, 5);
+    for (let k = 1; k < 4; k++) { // ember cracks pulsing down the forearm
+      ctx.fillStyle = EMB[(k + 3 - ((t >> 3) % 3)) % 3];
+      const qx = Math.round(ex + ((wx - ex) * k) / 4.5), qy = Math.round(ey + ((wy - ey) * k) / 4.5);
+      ctx.fillRect(qx - 1, qy, 3, 1); ctx.fillRect(qx + (k & 1 ? 1 : -2), qy + 1, 2, 1);
     }
   }
 
@@ -460,8 +519,14 @@
         const r = b.demonUp(), mx = Math.round(b.headX - cx + (b.headX - b.mid) * -0.5);
         if (r < 150) {
           ctx.save(); ctx.beginPath(); ctx.rect(0, 0, J.view.w, fy); ctx.clip();
-          const breathe = Math.round(Math.sin(b.t * 0.04) * 2);
-          A.draw(ctx, 'dem_torso', mx, fy + 26 + r + breathe + (b.drop || 0) * 0.5, b.flash > 0 && b.flash % 6 < 3 ? { sil: '#ffffff' } : {});
+          const breathe = Math.round(Math.sin(b.t * 0.04) * 2), by = Math.round(fy + 26 + r + breathe + (b.drop || 0) * 0.5);
+          const white = b.impactF > 0 || (b.flash > 0 && b.flash % 6 < 3), emb = (this.t >> 3) % 3;
+          // arms first, so the deltoids cover their roots; each runs from a shoulder to its hand's wrist cuff
+          if (b.hands) for (const h of b.hands) if (!h.dead) {
+            const w = h.wrist(cx, cy), sh = J.DEM_SHOULDER;
+            demonArm(ctx, mx + h.side * sh.x, by - 96 + sh.y, w[0], w[1], h.side, white ? '#ffffff' : null, this.t + h.side * 7);
+          }
+          A.draw(ctx, 'dem_torso', mx, by, white ? { sil: '#ffffff' } : { variant: 'velEmb' + emb });
           ctx.restore();
         }
       }
@@ -475,16 +540,16 @@
   }
   // stage title, shown high on the screen so it never hides the transformation itself
   class Caption extends J.Ent {
-    constructor(L, name, sub) { super(L, 0, 0, 1, 1); this.layer = 'front'; this.alwaysAwake = true; this.name = name; this.sub = sub; this.img = null; }
-    update() { this.t++; if (this.t > 180) this.dead = true; }
+    constructor(L, name, sub, life = 180) { super(L, 0, 0, 1, 1); this.layer = 'front'; this.alwaysAwake = true; this.name = name; this.sub = sub; this.img = null; this.life = life; }
+    update() { this.t++; if (this.t > this.life) this.dead = true; }
     draw(ctx) {
-      const F = J.font, t = this.t, vw = J.view.w, y = 30;
-      if (!this.img) { const w = F.width(this.name, 2); this.img = J.makeCanvas(w + 8, 2 * F.GH + 10); F.gradient(this.img.ctx, this.name, 4, 4, 2, ['#ffffff', '#ffb0f0', '#c05aff'], '#2a1631', 2); }
-      const a = Math.max(0, Math.min(1, t / 10, (180 - t) / 24)); if (!a) return;
+      const F = J.font, t = this.t, vw = J.view.w, y = 50, life = this.life; // under the boss bar
+      if (!this.img) { const w = F.width(this.name, 2); this.img = J.makeCanvas(w + 8, 2 * F.GH + 10); F.gradient(this.img.ctx, this.name, 4, 4, 2, ['#ffffff', '#ffe27a', '#e8382a'], '#2a1631', 2); }
+      const a = Math.max(0, Math.min(1, t / 10, (life - t) / 24)); if (!a) return;
       const bw = Math.round(vw * Math.min(1, t / 16)), bx = Math.round((vw - bw) / 2);
       ctx.globalAlpha = a;
-      ctx.fillStyle = 'rgba(18,6,26,0.78)'; ctx.fillRect(bx, y - 5, bw, 33);
-      ctx.fillStyle = '#c05aff'; ctx.fillRect(bx, y - 5, bw, 1); ctx.fillRect(bx, y + 27, bw, 1);
+      ctx.fillStyle = 'rgba(20,6,10,0.8)'; ctx.fillRect(bx, y - 5, bw, 33);
+      ctx.fillStyle = '#d8962a'; ctx.fillRect(bx, y - 5, bw, 1); ctx.fillRect(bx, y + 27, bw, 1);
       if (t > 8) { ctx.drawImage(this.img, Math.round(vw / 2 - this.img.width / 2), y - 4); F.draw(ctx, this.sub, vw / 2, y + 18, { align: 'center', color: '#ffd27a', outline: '#2a1631' }); }
       ctx.globalAlpha = 1;
     }
@@ -515,6 +580,15 @@
     setPlat(on) { if (!!this.platform !== on) { this.platform = on; this.level.refreshSolids(); } }
     glide(tx, tb, k) { this.x += (tx - this.cx) * k; this.y += (tb - (this.y + this.h)) * k; }
     start(kind) { if (this.state !== 'hover') return false; this.set(kind === 'slam' ? 'track' : 'sweepGo'); return true; }
+    // screen point where the arm meets the gold cuff, for the sprite currently shown (one array, reused)
+    wrist(cx, cy) {
+      const X = this.cx - cx, Y = this.y + this.h - cy, W = this.wr || (this.wr = [0, 0]);
+      if (this.spr === 'dem_claw') { W[0] = X; W[1] = Y - 42; }
+      else if (this.spr === 'dem_flat') { W[0] = X - this.side * 19; W[1] = Y - 16; }
+      else if (this.state === 'track' || this.state === 'slam') { W[0] = X; W[1] = Y - 36; }
+      else { W[0] = X + this.side * 17; W[1] = Y - 20; }
+      return W;
+    }
     damage(n) {
       if (this.iframes > 0 || this.state === 'dazed' || this.state === 'enter' || this.state === 'dying') return false;
       const L = this.level;
@@ -537,7 +611,7 @@
         case 'enter': this.spr = 'dem_claw'; this.box(44, 40); this.glide(this.homeX, this.homeY, 0.05); if (this.st > 70) this.set('hover'); break;
         case 'hover': this.spr = 'dem_claw'; this.box(44, 40); this.glide(this.homeX + Math.sin(this.t * 0.03 + this.side) * 8, this.homeY + Math.sin(this.t * 0.05 + this.side * 2) * 5, 0.08); break;
         case 'track': { // rise above Jamie, follow, lock, drop
-          const T1 = 52 - rage * 8, T2 = T1 + 20;
+          const T1 = 52 - rage * 8, T2 = T1 + 24; // aim locks 24 frames before the drop
           this.spr = 'dem_fist'; this.box(40, 38);
           if (this.st === 1) { snd('growl'); this.tx = p.cx; }
           if (this.st < T1) this.tx += J.clamp(p.cx - this.tx, -3.2, 3.2);
@@ -552,14 +626,14 @@
           if (this.y + this.h >= fy) {
             this.y = fy - this.h; this.set('rest'); snd('pound'); snd('boom'); L.shake(8, 24); L.hitstop(4);
             L.dust(this.x, fy, 8, -1); L.dust(this.x + this.w, fy, 8, 1);
-            for (let k = 0; k < 6; k++) L.particles.add({ type: 'debris', x: this.cx + J.rr(-24, 24), y: fy - 2, vx: J.rr(-2, 2), vy: J.rr(-5, -2), g: 0.3, life: 50, color: '#5c4c84', color2: '#241a3a' });
-            if (!b.toldHand) { b.toldHand = true; L.flashMessage('STOMP THE HAND!'); }
+            for (let k = 0; k < 6; k++) L.particles.add({ type: 'debris', x: this.cx + J.rr(-24, 24), y: fy - 2, vx: J.rr(-2, 2), vy: J.rr(-5, -2), g: 0.3, life: 50, color: '#4a3c3e', color2: '#140a0c' });
+            this.restHp = this.hp; b.hint('hand', 'STOMP THE HAND!');
           }
           break;
         case 'rest': case 'tired': // stunned on the floor: stand on it, stomp it
           this.spr = 'dem_flat'; this.box(54, 22); vul = true; plat = true;
           if (this.st % 24 === 0) L.particles.add({ type: 'sprite', sprite: 'spark1', x: this.cx + J.rr(-18, 18), y: this.y - 6, vy: -0.4, life: 22, fade: true });
-          if (this.st > (this.state === 'rest' ? 120 : 96) - rage * 14) this.set('lift');
+          if (this.st > (this.state === 'rest' ? 120 : 96) - rage * 14) { if (this.hp >= (this.restHp ?? this.hp)) b.miss('hand'); this.set('lift'); }
           break;
         case 'lift': this.spr = 'dem_claw'; this.box(44, 40); this.glide(this.homeX, this.homeY, 0.07); if (this.st > 44) this.set('hover'); break;
         case 'sweepGo': { // settle at the wall, shudder, then rake the whole floor
@@ -577,7 +651,7 @@
           if (this.t % 2 === 0) L.dust(this.cx + this.side * 20, fy, 2, this.side);
           if (this.st % 6 === 0) L.shake(2, 6);
           const end = this.side < 0 ? L.room.pxW * 0.76 : L.room.pxW * 0.24;
-          if ((this.side < 0 && this.cx >= end) || (this.side > 0 && this.cx <= end)) { this.set('tired'); snd('thud'); }
+          if ((this.side < 0 && this.cx >= end) || (this.side > 0 && this.cx <= end)) { this.set('tired'); snd('thud'); this.restHp = this.hp; b.hint('hand', 'STOMP THE HAND!'); }
           break;
         }
         case 'daze': { // knocked out: flop beside the head and stay there as a step
@@ -592,7 +666,7 @@
           break;
         case 'dying':
           this.x += Math.round(J.rr(-1, 1));
-          if (this.st % 9 === 0) { L.particles.burst(this.cx + J.rr(-20, 20), this.cy + J.rr(-12, 12), 8, { color: ['#ffffff', '#ffe27a', '#ff7a1e'], speed: 3, life: 26, size: 3, fade: true, shrink: true }); snd('break'); }
+          if (this.st % 9 === 0) { J.fx.explosion(L, this.cx + J.rr(-20, 20), this.cy + J.rr(-12, 12), 0.6, { colors: ['#ffffff', '#ffe27a', '#ff7a1e', '#c8301e'], quiet: true }); this.flash = 3; snd('break'); }
           if (this.st > this.dieAt) { this.dead = true; snd('boom'); L.shake(5, 14); for (let k = 0; k < 14; k++) L.particles.add({ type: 'debris', x: this.cx + J.rr(-22, 22), y: this.cy + J.rr(-10, 10), vx: J.rr(-3, 3), vy: J.rr(-6, -1), g: 0.3, life: 70, color: '#a2303a', color2: '#3c1226' }); L.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 6, r1: 40, life: 18, color: '#ffffff' }); }
           break;
         default: break;
@@ -609,7 +683,7 @@
     }
     draw(ctx, cx, cy) {
       const b = this.boss, X = Math.round(this.cx - cx), Y = Math.round(this.y + this.h - cy), fyS = Math.round(b.floorY - cy);
-      const o = { flip: this.side > 0 };
+      const o = { flip: this.side > 0, variant: 'velEmb' + ((this.t >> 3) % 3) };
       if (this.flash > 0 && this.flash % 6 < 3) o.sil = '#ffffff';
       let jx = 0;
       if (this.state === 'track') {
@@ -631,10 +705,8 @@
           ctx.fillStyle = on ? '#ffd860' : '#ff7a1e'; for (let k = 0; k < 4; k++) { ctx.fillRect(ax + dv * k, ay + k, 2, 1); ctx.fillRect(ax + dv * k, ay + 6 - k, 2, 1); }
         }
       }
-      // wrist fire
-      if (this.spr !== 'dem_flat' && this.state !== 'dying') flame(ctx, X, Y - (this.spr === 'dem_claw' ? 40 : 30), 18, 16, this.t * 2, this.side + 2, [C.sh1, C.sh2, C.sh3]);
       if (this.spr === 'dem_fist') { // knuckles lead: down for the slam, forward for the rake
-        if (this.state === 'track' || this.state === 'slam') { ctx.save(); ctx.translate(X + jx, Y - 19); ctx.rotate(Math.PI / 2); A.draw(ctx, 'dem_fist', 0, 21, o.sil ? { sil: o.sil } : {}); ctx.restore(); }
+        if (this.state === 'track' || this.state === 'slam') { ctx.save(); ctx.translate(X + jx, Y - 19); ctx.rotate(Math.PI / 2); A.draw(ctx, 'dem_fist', 0, 21, o.sil ? { sil: o.sil } : { variant: o.variant }); ctx.restore(); }
         else A.draw(ctx, 'dem_fist', X + jx, Y, Object.assign({}, o, { flip: this.side > 0 }));
       } else A.draw(ctx, this.spr, X + jx, Y + (this.spr === 'dem_flat' ? 2 : 0), o);
       if (this.state === 'dazed' || this.state === 'rest' || this.state === 'tired') stars(ctx, X, Y - 26, this.t, 12);
@@ -661,7 +733,8 @@
     constructor(level, x, y) {
       super(level, x, y, 22, 54);
       this.name = 'THE DEMON LORD VELSCOUR'; this.sub = 'RULER OF THE DOMINION';
-      this.hp = this.maxHp = 24; this.hurtColor = '#c05aff';
+      this.hp = this.maxHp = HP; this.hurtColor = '#ff4a3a';
+      this.debris = ['bdeb_chunk1', 'bdeb_chunk2', 'bdeb_crown'];
       this.stage = 1; this.seq = 0; this.round = 0;
       this.floorY = this.y + this.h; this.homeX = this.cx;
       this.rig = new Rig(); this.rig.set('sit', true);
@@ -671,7 +744,7 @@
       this.headX = 0; this.headY = 0; this.slashT = 0; this.beam = null; this.crackK = 0;
     }
     get mid() { return this.level.room.pxW / 2; }
-    get rage() { return this.stage === 1 ? this.hp <= 20 : this.stage === 2 ? this.hp <= 12 : this.round > 0; }
+    get rage() { return this.stage === 1 ? this.hp <= 14 : this.stage === 2 ? this.hp <= 10 : this.round > 0; }
     get hem() { return this.y + this.h; }
     // eased flight, capped so long swoops stay readable (and the cape does not turn into a flag)
     glide(tx, th, k = 0.08) { this.x += J.clamp((tx - this.cx) * k, -6.5, 6.5); this.y += J.clamp((th - this.hem) * k, -6.5, 6.5); }
@@ -690,10 +763,28 @@
     place(tx, th) { this.x = tx - this.w / 2; this.y = th - this.h; }
     demonUp() { return (1 - J.ease.outQuad(J.clamp(1 - this.demonRise, 0, 1))) * 170; }
     startIntro() {
-      const L = this.level;
+      const L = this.level, cp = this.resumeAt();
       L.boss = this; L.bossMode = true;
       J.audio.playSong(J.audio.SONGS && J.audio.SONGS.velscour ? 'velscour' : 'boss');
+      if (cp) { this.resume(cp); return; }
+      this.checkpoint(1);
       this.setMode('intro');
+    }
+    // ---------------- checkpoints ----------------
+    // Each stage is a checkpoint: it is stored on the level checkpoint (respawn at the arena door),
+    // which a retry hands to the new Level. Reaching the arena counts as stage 1.
+    resumeAt() { const cp = this.level.checkpoint; return cp && cp.velStage && cp.room === this.level.room.name ? cp.velStage : 0; }
+    checkpoint(stage) {
+      const L = this.level, room = L.room, d = room.doors && room.doors[0];
+      L.checkpoint = { room: room.name, x: d ? d.x * TS + 8 : TS * 2.5, y: d ? (d.y + 1) * TS : this.floorY, velStage: stage };
+    }
+    // a retry: no long intro, a 1 s "he rises again" sting, and the fight picks up at the stage reached
+    resume(stage) {
+      this.resumed = stage;
+      if (stage === 2) { this.hp = FLOOR[1]; this.stage = 2; this.rig.wingT = 1; this.rig.wing = 1; this.throneSink = 120; this.collapseFloor(true); this.place(this.mid, this.floorY - 74); }
+      else if (stage === 3) { this.hp = FLOOR[2]; this.throneSink = 120; this.becomeDemon(true); }
+      else this.place(this.homeX - 34, this.floorY - 14);
+      this.setMode('rerise');
     }
     // ---------------- per-frame ----------------
     update() {
@@ -704,7 +795,7 @@
       this.harm = false; this.intangible = false;
       if (this.mode === 'wait') {
         this.t++; this.mt++; this.intangible = true;
-        if (this.p.cx > L.room.pxW * 0.12 || this.t > 40) this.startIntro();
+        if (this.p.cx > L.room.pxW * 0.12 || this.t > 40 || this.resumeAt()) this.startIntro();
       } else super.update();
       if (this.dead) L.lockX = undefined; else this.frame();
       if (this.stage < 3 && this.mode !== 'dead') {
@@ -737,11 +828,14 @@
     heart(side) {
       const L = this.level, x = (side || (this.p.cx < this.mid ? -1 : 1)) < 0 ? TS * 3.5 : L.room.pxW - TS * 3.5;
       const it = J.makeItem(L, 'heart', x, this.floorY - 26, { emerge: false }); it.mover = false; L.add(it);
-      L.particles.burst(x, this.floorY - 32, 16, { color: ['#ffffff', '#ff9ad8', '#ff5a7a'], speed: 2.4, life: 30, size: 2, fade: true });
+      L.particles.burst(x, this.floorY - 32, 16, { color: ['#ffffff', '#ffb48a', '#ff5a7a'], speed: 2.4, life: 30, size: 2, fade: true });
+      return it;
       snd('sprout');
     }
     // ---------------- damage ----------------
-    get vulnerable() { return this.mode === 'stuck' || this.mode === 'downed' || this.mode === 'exposed'; }
+    // stomp / ability windows: the stuck blade (stage 1) and the open crown gem (stage 3).
+    // Stage 2 is hurt only by his own light orb, struck back at him (orbHit).
+    get vulnerable() { return this.mode === 'stuck' || this.mode === 'exposed'; }
     takeHit() { this.damage(2, true); }
     hit(kind) { if (this.hitByPower(kind, 1)) return 'hit'; snd('bump'); return 'block'; }
     // abilities only bite during a punish window (sword stuck / knocked down / crown gem exposed); 1 point each, two per window
@@ -749,22 +843,45 @@
       if (!this.vulnerable || this.iframes > 0 || this.mode === 'dead') return false;
       this.damage(1, false); return true;
     }
+    // returns true when the hit ended the stage (transformation) or the fight
     damage(n, stomp) {
-      const L = this.level, floor = this.stage === 1 ? 16 : this.stage === 2 ? 8 : 0;
+      const L = this.level, floor = FLOOR[this.stage];
       this.hp = Math.max(floor, this.hp - n); this.flash = 40; this.iframes = stomp ? 50 : 36; this.winHits += n;
       snd('bosshit'); L.hitstop(stomp ? 10 : 6); L.shake(5, 16);
       L.particles.burst(this.cx, this.y + 6, 20, { color: ['#ffffff', '#ffe27a', this.hurtColor], speed: 3.5, life: 30, size: 2, fade: true });
-      if (this.hp <= 0) { this.defeat(); return; }
-      if (this.stage === 3) { this.eye = 'hurt'; this.gemHits += n; if (this.hp > 0 && this.gemHits >= 4) this.setMode('revive'); return; }
-      if (this.hp <= floor) { this.clearHazards(true); this.setMode(this.stage === 1 ? 'trans12' : 'trans23'); return; }
-      if (stomp || this.winHits >= 2) this.setMode(this.stage === 1 ? 'hurt1' : 'hurt2');
+      J.fx.hitSpark(L, this.cx, this.y + 6, '#ffe27a', 2);
+      if (this.hp <= 0) { this.defeat(); return true; }
+      if (this.stage === 3) { this.eye = 'hurt'; this.gemHits += n; if (this.gemHits >= 4) this.setMode('revive'); return false; }
+      if (this.hp <= floor) { this.clearHazards(true); this.checkpoint(this.stage + 1); this.setMode(this.stage === 1 ? 'trans12' : 'trans23'); return true; }
+      if (this.stage === 1 && (stomp || this.winHits >= 2)) this.setMode('hurt1');
+      return false;
     }
     onHit() {}
+    // enraged, he bats the first return of each orb back once (it comes in low again: send it back)
+    rally(orb) {
+      if (this.stage !== 2 || !this.rage || orb.rallied || this.mode === 'dead' || this.mode === 'downed') return false;
+      const L = this.level;
+      this.rig.set('slash'); this.slashT = 14; snd('swish'); snd('laugh'); snd('kick');
+      L.hitstop(4); L.shake(3, 10);
+      J.fx.hitSpark(L, orb.cx, orb.cy, '#ffe27a', 2);
+      L.particles.add({ type: 'ring', x: orb.cx, y: orb.cy, r0: 4, r1: 26, life: 14, color: '#ffffff' });
+      this.setMode('volleyWait');
+      return true;
+    }
+    // his own light, struck back: 2 damage and he falls out of the sky
+    orbHit() {
+      if (this.stage !== 2 || this.mode === 'dead' || this.dying) return;
+      const L = this.level;
+      J.fx.explosion(L, this.cx, this.cy, 0.9, { colors: ['#ffffff', '#fff6c0', '#ffe27a', '#8ee0ff'], quiet: true });
+      L.particles.burst(this.cx, this.cy, 26, { color: ['#ffffff', '#ffe27a', '#8ee0ff'], speed: 4, life: 30, size: 2, fade: true });
+      snd('boom');
+      if (this.damage(2, true)) return;
+      this.knockDown();
+    }
     knockDown() {
       if (this.stage !== 2 || this.mode === 'dead') return;
       const L = this.level;
-      snd('boom'); snd('bosshit'); L.hitstop(8); L.shake(6, 20); this.flash = 30;
-      L.particles.burst(this.cx, this.cy, 26, { color: ['#ffffff', '#ffe27a', '#8ee0ff'], speed: 4, life: 30, size: 2, fade: true });
+      L.shake(6, 20); this.flash = 30;
       this.clearHazards(false);
       // fall onto the nearest piece of floor that still exists
       // ...one with solid floor either side and no ledge overhead, so a plain jump reaches his head
@@ -773,7 +890,6 @@
       let best = this.mid, bd = 1e9;
       for (let tx = 3; tx < R.w - 3; tx++) { if (!clear(tx)) continue; const x = tx * TS + 8, d = Math.abs(x - this.cx); if (d < bd) { bd = d; best = x; } }
       this.fallX = best; this.vy = -3.5; this.setMode('fall2');
-      if (!this.toldDown) { this.toldDown = true; L.flashMessage('HE IS DOWN - STOMP HIM!'); }
     }
     handDazed() { if (this.hands.every((h) => h.state === 'daze' || h.state === 'dazed') && this.mode !== 'dead') { this.clearHazards(false); this.setMode('collapse'); } }
     contact() {
@@ -797,6 +913,27 @@
           else if (mt < 110) { R.set('rise'); this.glide(this.homeX - 30, fy - 22, 0.05); if (mt === 50) { snd('whoosh'); L.shake(3, 20); } }
           else { R.set('laugh'); this.glide(this.homeX - 34, fy - 14, 0.05); if (mt === 110) { snd('laugh'); snd('roar'); L.shake(5, 40); L.bossCard = { name: this.name, sub: this.sub, t: 0 }; } R.hdy += Math.sin(mt * 0.6) * 1.2; }
           if (mt > 200) this.setMode('idle1');
+          break;
+        }
+        // ============ a retry: he rises again (1 s), at the stage the player reached ============
+        case 'rerise': {
+          this.intangible = true; this.facePlayer();
+          const st = this.stage;
+          if (mt === 1) {
+            snd('warp'); snd('laugh'); L.shake(4, 24); this.screenFlash = 8;
+            L.add(new Caption(L, 'HE RISES AGAIN', st === 3 ? 'THE TRUE DEMON' : st === 2 ? 'THE WINGS OF RUIN' : 'THE DEMON LORD', 72));
+            if (st < 3) { J.fx.explosion(L, this.cx, this.cy, 0.8, { colors: ['#ffffff', C.sh4, C.sh3, C.sh2], quiet: true }); L.particles.burst(this.cx, this.cy, 24, { color: SHADOW, speed: 3, life: 26, size: 2, fade: true, glow: true }); }
+          }
+          if (st < 3) {
+            R.set(mt < 30 ? 'spread' : 'laugh'); this.alpha = Math.min(1, mt / 14);
+            if (mt < 30 && mt % 2 === 0) { const a = J.rr(0, TAU), r = J.rr(30, 60); L.particles.add({ x: this.cx + Math.cos(a) * r, y: this.cy + Math.sin(a) * r, vx: -Math.cos(a) * r / 16, vy: -Math.sin(a) * r / 16, life: 16, color: J.pick(SHADOW), size: 2, fade: true, glow: true }); }
+            if (mt > 30) R.hdy += Math.sin(mt * 0.6) * 1.2;
+          } else {
+            this.demonRise = Math.max(0, 1 - mt / 44); this.jawT = mt > 28 ? 16 : 0;
+            if (mt % 8 === 0 && mt < 44) { L.shake(3, 10); snd('crumble'); }
+            if (mt === 36) { snd('roar'); snd('roar2'); L.shake(6, 30); }
+          }
+          if (mt > 60) { this.seq = 0; this.jawT = 0; this.setMode(st === 1 ? 'idle1' : st === 2 ? 'hover2' : 'idle3'); }
           break;
         }
         // ============ stage 1: the lord ============
@@ -832,11 +969,11 @@
           this.harm = true; this.facePlayer(); R.set('raise');
           this.glide(this.mid, fy - 60, 0.07);
           if (mt === 1) { snd('magic'); snd('laugh'); this.sumX = [this.mid - 104, this.mid + 104]; }
-          if (mt < 56 && mt % 4 === 0) for (const x of this.sumX) L.particles.add({ x: x + J.rr(-10, 10), y: fy - 2, vy: -J.rr(1, 2.4), life: 22, color: J.pick(['#ff5ad8', C.sh3, C.sh4]), size: 2, fade: true, glow: true });
+          if (mt < 56 && mt % 4 === 0) for (const x of this.sumX) L.particles.add({ x: x + J.rr(-10, 10), y: fy - 2, vy: -J.rr(1, 2.4), life: 22, color: J.pick([C.acc, C.sh3, C.sh4]), size: 2, fade: true, glow: true });
           if (mt === 56) for (const x of this.sumX) {
             const e = J.spawnEntity(L, L.room, { spec: 'imp', x: Math.floor(x / TS), y: Math.floor(fy / TS) - 1 });
             if (e) { e.velMinion = true; e.alwaysAwake = true; L.add(e); }
-            L.particles.burst(x, fy - 10, 16, { color: SHADOW, speed: 2.6, life: 24, size: 2, fade: true }); L.particles.add({ type: 'ring', x, y: fy - 8, r0: 2, r1: 20, life: 14, color: '#ff5ad8' }); snd('warp');
+            L.particles.burst(x, fy - 10, 16, { color: SHADOW, speed: 2.6, life: 24, size: 2, fade: true }); L.particles.add({ type: 'ring', x, y: fy - 8, r0: 2, r1: 20, life: 14, color: C.acc }); snd('warp');
           }
           if (mt > 96) this.setMode('idle1');
           break;
@@ -878,10 +1015,10 @@
           if (this.hem >= fy + 12) {
             this.place(this.cx, fy + 12); snd('pound'); snd('clank'); L.shake(7, 22); L.hitstop(4);
             L.dust(this.cx - 14, fy, 8, -1); L.dust(this.cx + 14, fy, 8, 1);
-            for (let k = 0; k < 5; k++) L.particles.add({ type: 'debris', x: this.cx + this.dir * 8 + J.rr(-8, 8), y: fy - 2, vx: J.rr(-2, 2), vy: J.rr(-5, -2), g: 0.3, life: 50, color: '#5c4c84', color2: '#241a3a' });
+            for (let k = 0; k < 5; k++) L.particles.add({ type: 'debris', x: this.cx + this.dir * 8 + J.rr(-8, 8), y: fy - 2, vx: J.rr(-2, 2), vy: J.rr(-5, -2), g: 0.3, life: 50, color: '#4a3c3e', color2: '#140a0c' });
             if (rage) { L.add(new DarkWave(L, this.cx - 16, fy, -1)); L.add(new DarkWave(L, this.cx + 16, fy, 1)); }
             this.winHits = 0; this.setMode('stuck');
-            if (!this.toldStuck) { this.toldStuck = true; L.flashMessage('HIS BLADE IS STUCK - STOMP!'); }
+            this.openWindow('blade', 'HIS BLADE IS STUCK - STOMP!');
           }
           break;
         }
@@ -890,7 +1027,7 @@
           if (mt % 26 < 6) { R.hdy -= 1.5; R.hy -= 1; } // tugging at the hilt
           if (mt % 26 === 0) { snd('clank'); L.particles.add({ x: this.cx + this.dir * 10, y: fy - 2, vx: J.rr(-1, 1), vy: -1.5, g: 0.15, life: 24, color: J.pick(['#c8b8a8', '#8a7a6a']), size: 2 }); }
           if (mt % 18 === 0) L.particles.add({ x: this.cx - this.dir * 4, y: this.y - 2, vx: -this.dir * 0.8, vy: -1, g: 0.08, life: 22, color: '#8ee0ff', size: 2, fade: true });
-          if (mt > (rage ? 126 : 156)) this.setMode('unstick');
+          if (mt > (rage ? 126 : 156)) { this.closeWindow('blade'); this.setMode('unstick'); }
           break;
         }
         case 'unstick': {
@@ -921,7 +1058,7 @@
             R.set('spread'); this.glide(this.mid, fy - 74, 0.035);
             if (mt === 124) { this.screenFlash = 24; snd('thunder'); snd('roar'); snd('roar2'); L.shake(8, 50); L.hitstop(8); R.wingT = 1; R.wing = 0.25; L.particles.burst(this.cx, this.cy - 10, 40, { color: SHADOW.concat(['#ffffff']), speed: 5, life: 40, size: 3, fade: true, shrink: true }); this.stage = 2; this.heart(); L.add(new Caption(L, 'THE WINGS OF RUIN', 'THE FLOOR WILL NOT SAVE YOU')); }
             // the floor cracks, then falls
-            if (mt > 140 && mt < 216 && mt % 4 === 0) for (const [a, b] of this.pits) { L.particles.add({ type: 'debris', x: J.rr(a * TS, (b + 1) * TS), y: fy, vx: J.rr(-1, 1), vy: J.rr(-3, -1), g: 0.3, life: 30, color: '#5c4c84', color2: '#241a3a' }); if (mt % 16 === 0) { snd('crumble'); L.shake(3, 10); } }
+            if (mt > 140 && mt < 216 && mt % 4 === 0) for (const [a, b] of this.pits) { L.particles.add({ type: 'debris', x: J.rr(a * TS, (b + 1) * TS), y: fy, vx: J.rr(-1, 1), vy: J.rr(-3, -1), g: 0.3, life: 30, color: '#4a3c3e', color2: '#140a0c' }); if (mt % 16 === 0) { snd('crumble'); L.shake(3, 10); } }
             this.crackK = mt > 132 && mt < 216 ? (mt - 132) / 84 : 0; // the doomed panels crack and glow first
             this.throneSink = mt > 150 ? Math.min(120, (mt - 150) * 1.4) : 0;
             if (mt === 216) this.collapseFloor();
@@ -940,7 +1077,7 @@
         }
         case 'diveAim': {
           this.harm = true; R.set('windup'); R.flapSpeed = 0.3;
-          const T1 = rage ? 26 : 34, T2 = T1 + (rage ? 16 : 20);
+          const T1 = rage ? 26 : 34, T2 = T1 + 26; // the marker locks 26 frames before the dive even starts
           if (mt === 1) { if (this.prevMode !== 'diveUp') this.diveN = 0; this.tx = p.cx; snd('growl'); }
           this.prevMode = null;
           if (mt < T1) this.tx += J.clamp(p.cx - this.tx, -3.4, 3.4);
@@ -987,13 +1124,13 @@
           if (mt === last) {
             const [px, py] = R.palmPos(this.cx, this.hem, this.dir);
             this.lightOrb = L.add(new LightOrb(L, this, px, py - 8, this.dir, fy)); snd('magic'); snd('sparkle');
-            if (!this.toldOrb) { this.toldOrb = true; L.flashMessage('BOUNCE ON THE LIGHT ORB!'); }
+            this.openWindow('orb', 'BOUNCE ON THE LIGHT ORB - IT FLIES BACK AT HIM!');
             this.setMode('volleyWait');
           }
           break;
         }
         case 'volleyWait': {
-          this.harm = true; this.facePlayer(); R.set('laugh');
+          this.harm = true; this.facePlayer(); R.set(this.slashT > 0 ? 'slash' : 'laugh');
           if (mt === 20) snd('laugh');
           R.hdy += Math.sin(mt * 0.6) * 1.2;
           this.glide(this.fx, fy - 72, 0.07);
@@ -1003,12 +1140,12 @@
         case 'fall2': {
           R.set('hurt'); R.wingT = 0.45;
           this.x += (this.fallX - this.cx) * 0.08; this.vy = Math.min(this.vy + 0.4, 8); this.y += this.vy;
-          if (this.hem >= fy + 12) { this.place(this.cx, fy + 12); snd('thud'); snd('pound'); L.shake(6, 18); L.dust(this.cx - 12, fy, 8, -1); L.dust(this.cx + 12, fy, 8, 1); this.winHits = 0; this.setMode('downed'); }
+          if (this.hem >= fy + 12) { this.place(this.cx, fy + 12); snd('thud'); snd('pound'); L.shake(6, 18); L.dust(this.cx - 12, fy, 8, -1); L.dust(this.cx + 12, fy, 8, 1); this.setMode('downed'); }
           break;
         }
         case 'downed': {
           this.grounded = true; R.set('downed'); R.wingT = 0.35; R.flapSpeed = 0.05; this.place(this.cx, fy + 12);
-          if (mt > (rage ? 150 : 180)) this.setMode('rise2');
+          if (mt > (rage ? 60 : 72)) this.setMode('rise2'); // a short daze: the orb already did the damage
           break;
         }
         case 'rise2': {
@@ -1041,7 +1178,7 @@
           bm.x0 = this.fx + this.dir * 30; bm.x1 = this.fx + this.dir * reach;
           const [tx, ty] = R.swordTip(this.cx, this.hem + this.bobY(), this.dir);
           bm.tx = tx; bm.ty = ty; bm.k = Math.min(1, mt / CH);
-          if (mt < CH && mt % 2 === 0) { const a = J.rr(0, TAU); L.particles.add({ x: tx + Math.cos(a) * 18, y: ty + Math.sin(a) * 18, vx: -Math.cos(a) * 1.3, vy: -Math.sin(a) * 1.3, life: 13, color: J.pick(['#ffffff', '#ff5ad8', C.sh3]), size: 2, fade: true, glow: true }); }
+          if (mt < CH && mt % 2 === 0) { const a = J.rr(0, TAU); L.particles.add({ x: tx + Math.cos(a) * 18, y: ty + Math.sin(a) * 18, vx: -Math.cos(a) * 1.3, vy: -Math.sin(a) * 1.3, life: 13, color: J.pick(['#ffffff', C.acc, C.sh3]), size: 2, fade: true, glow: true }); }
           if (mt === CH - 30) snd('charge');
           if (mt === CH) { snd('laser'); snd('zap'); L.shake(4, 20); bm.on = true; }
           if (mt >= CH) {
@@ -1051,7 +1188,7 @@
             const ax = tx, ay = ty, bx = bm.ex, by = fy, vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
             const k = J.clamp(((p.cx - ax) * vx + (p.y + p.h / 2 - ay) * vy) / l2, 0, 1), dd = Math.hypot(p.cx - (ax + vx * k), p.y + p.h / 2 - (ay + vy * k));
             if (dd < 9 && alive(p) && p.iframes === 0 && !(p.invincible > 0)) p.hurt({ x: bm.ex - this.dir * 8, w: 0 });
-            L.particles.burst(bm.ex, fy - 2, 2, { color: ['#ffffff', '#ff5ad8', C.sh3], speed: 3, angle: -Math.PI / 2, spread: 2, g: 0.1, life: 18, size: 2, fade: true, glow: true });
+            L.particles.burst(bm.ex, fy - 2, 2, { color: ['#ffffff', C.acc, C.sh3], speed: 3, angle: -Math.PI / 2, spread: 2, g: 0.1, life: 18, size: 2, fade: true, glow: true });
             if ((bm.ex - bm.x1) * this.dir >= 0) { this.beam = null; this.setMode('hover2'); }
           }
           break;
@@ -1086,12 +1223,12 @@
           const CH = rage ? 60 : 74, mx = this.headX, my = this.headY + 16;
           if (mt === 1) { snd('charge'); snd('growl'); }
           this.jawT = 18;
-          if (mt < CH && mt % 2 === 0) { const a = J.rr(0, TAU); L.particles.add({ x: mx + Math.cos(a) * 34, y: my + Math.sin(a) * 26, vx: -Math.cos(a) * 2, vy: -Math.sin(a) * 1.6, life: 15, color: J.pick(['#ffffff', '#ff5ad8', C.sh3, '#ffd860']), size: 2, fade: true, glow: true }); }
+          if (mt < CH && mt % 2 === 0) { const a = J.rr(0, TAU); L.particles.add({ x: mx + Math.cos(a) * 34, y: my + Math.sin(a) * 26, vx: -Math.cos(a) * 2, vy: -Math.sin(a) * 1.6, life: 15, color: J.pick(['#ffffff', C.acc, C.sh3, '#ffd860']), size: 2, fade: true, glow: true }); }
           this.laser = mt < CH ? -(mt / CH) : mt < CH + 40 ? 1 : 0;
           if (mt === CH) { snd('laser'); snd('roar2'); L.shake(7, 40); L.hitstop(3); }
           if (mt >= CH && mt < CH + 40) {
             hurtIf(this, { x: mx - 13, y: my, w: 26, h: fy - my });
-            L.particles.burst(mx + J.rr(-12, 12), fy - 2, 2, { color: ['#ffffff', '#ff5ad8', C.sh3], speed: 3.4, angle: -Math.PI / 2, spread: 2.6, g: 0.1, life: 18, size: 2, fade: true, glow: true });
+            L.particles.burst(mx + J.rr(-12, 12), fy - 2, 2, { color: ['#ffffff', C.acc, C.sh3], speed: 3.4, angle: -Math.PI / 2, spread: 2.6, g: 0.1, life: 18, size: 2, fade: true, glow: true });
             if (mt === CH + 4 || (rage && mt === CH + 36)) { L.add(new DarkWave(L, mx - 18, fy, -1, 2.2 + this.round * 0.2)); L.add(new DarkWave(L, mx + 18, fy, 1, 2.2 + this.round * 0.2)); snd('fire'); }
           }
           if (mt > CH + 70) { this.laser = 0; this.setMode('idle3'); }
@@ -1115,13 +1252,13 @@
           this.eye = 'dizzy'; this.jawT = 10; this.laser = 0; this.safeT = 0;
           if (mt === 1) { snd('roar'); L.shake(6, 30); }
           this.drop = Math.min(72, this.drop + 3);
-          if (this.drop >= 72) { this.gemHits = 0; this.setMode('exposed'); snd('thud'); L.shake(6, 16); L.dust(this.mid - 30, fy, 8, -1); L.dust(this.mid + 30, fy, 8, 1); if (!this.toldGem) { this.toldGem = true; L.flashMessage('CLIMB A HAND - STOMP THE CROWN GEM!'); } }
+          if (this.drop >= 72) { this.gemHits = 0; this.setMode('exposed'); snd('thud'); L.shake(6, 16); L.dust(this.mid - 30, fy, 8, -1); L.dust(this.mid + 30, fy, 8, 1); this.openWindow('gem', 'CLIMB A HAND - STOMP THE CROWN GEM!'); }
           break;
         }
         case 'exposed': {
           this.eye = this.flash > 0 ? 'hurt' : 'dizzy'; this.jawT = 10;
           if (mt % 5 === 0) L.particles.add({ x: this.headX + J.rr(-8, 8), y: this.headY - 60, vy: -J.rr(0.6, 1.6), life: 26, color: J.pick(['#ffffff', '#ff8a70', '#ffe27a']), size: 2, fade: true, glow: true });
-          if (mt > 330) this.setMode('revive');
+          if (mt > 330) { this.closeWindow('gem'); this.setMode('revive'); }
           break;
         }
         case 'revive': {
@@ -1145,32 +1282,35 @@
       snd('magic'); snd('fire'); L.shake(2, 8);
       L.particles.burst(px, py - 6, 10, { color: SHADOW, speed: 2.4, life: 16, size: 2, fade: true });
     }
+    // t: a tile for the doomed panels, or undefined to seal them with the arena's own floor again
     setFloor(t) {
       const room = this.level.room, ty = Math.floor(this.floorY / TS);
-      for (const [a, b] of this.pits) for (let x = a; x <= b; x++) room.setTile(x, ty, t);
+      if (!this.floorOrig) { this.floorOrig = {}; for (const [a, b] of this.pits) for (let x = a; x <= b; x++) this.floorOrig[x] = room.tileAt(x, ty); }
+      for (const [a, b] of this.pits) for (let x = a; x <= b; x++) room.setTile(x, ty, t === undefined ? this.floorOrig[x] : t);
       J.tiles.prerender(room);
     }
-    collapseFloor() {
+    collapseFloor(quiet) {
       const L = this.level, fy = this.floorY;
       this.crackK = 0;
       this.setFloor(T.EMPTY);
       this.lava = L.add(new LavaPits(L, this.pits, fy));
+      if (quiet) { this.lava.t = 40; return; }
       snd('boom'); snd('break'); snd('thunder'); L.shake(9, 40); L.hitstop(6);
-      for (const [a, b] of this.pits) for (let x = a; x <= b; x++) for (let k = 0; k < 4; k++) L.particles.add({ type: 'debris', x: x * TS + 2 + k * 4, y: fy + 4, vx: J.rr(-1.6, 1.6), vy: J.rr(-5, -1), g: 0.3, life: 60, color: '#5c4c84', color2: '#241a3a' });
+      for (const [a, b] of this.pits) for (let x = a; x <= b; x++) for (let k = 0; k < 4; k++) L.particles.add({ type: 'debris', x: x * TS + 2 + k * 4, y: fy + 4, vx: J.rr(-1.6, 1.6), vy: J.rr(-5, -1), g: 0.3, life: 60, color: '#4a3c3e', color2: '#140a0c' });
       for (const e of L.entities) if (e.kind === 'item' && !e.dead) e.mover = false; // a rolling heart must not drown
     }
-    becomeDemon() {
+    becomeDemon(quiet) {
       const L = this.level, p = this.p, fy = this.floorY;
-      this.screenFlash = 40; snd('thunder'); snd('boom'); snd('shatter'); L.shake(10, 60); L.hitstop(10);
+      if (!quiet) { this.screenFlash = 40; snd('thunder'); snd('boom'); snd('shatter'); L.shake(10, 60); L.hitstop(10); }
       this.clearHazards(true);
       if (this.lava) { this.lava.dead = true; this.lava = null; }
-      this.setFloor(T.HARD);
+      this.setFloor(); // sealed again
       if (alive(p) && p.y + p.h > fy) { p.y = fy - p.h; p.vy = 0; }
       L.particles.burst(this.cx, this.cy, 50, { color: SHADOW.concat(['#ffffff', '#ff7a1e']), speed: 6, life: 50, size: 3, fade: true, shrink: true });
       this.stage = 3; this.round = 0; this.flash = 0; this.rig.faceOv = null;
       this.demonRise = 1; this.drop = 0; this.headX = this.mid; this.headY = fy - 80;
       this.hands = [L.add(new DemonHand(L, this, -1)), L.add(new DemonHand(L, this, 1))];
-      this.heart(-1); this.heart(1);
+      if (!quiet) { this.heart(-1); this.heart(1); }
       this.headUpdate();
     }
     headUpdate() {
@@ -1200,17 +1340,17 @@
       // 0-190: the colossus convulses, light begins to break through the roof
       if (mt < 190) {
         this.headX = this.mid + Math.round(J.rr(-2, 2)); this.headY = fy - 80 + this.drop + Math.round(J.rr(-2, 2));
-        if (mt % 7 === 0) {
-          const x = this.headX + J.rr(-48, 48), y = this.headY + J.rr(-70, 24);
-          L.particles.burst(x, y, 10, { color: ['#ffffff', '#ffe27a', '#ff8a2a', this.hurtColor], speed: 3.4, life: 30, size: 3, fade: true, shrink: true, drag: 0.9 });
-          L.particles.add({ type: 'ring', x, y, r0: 2, r1: 22, life: 14, color: '#ffffff' });
-          snd('break'); L.shake(3 + mt / 40, 10);
-        }
-        if (mt % 34 === 10) { this.shaftX.push(W * (0.12 + 0.76 * J.hash(this.shaftX.length, 7, 3))); snd('thunder'); this.screenFlash = 6; for (let k = 0; k < 8; k++) L.particles.add({ type: 'debris', x: this.shaftX[this.shaftX.length - 1] + J.rr(-10, 30), y: L.cam.y - 4, vx: J.rr(-0.6, 0.6), vy: J.rr(0, 2), g: 0.25, life: 90, color: '#5c4c84', color2: '#241a3a' }); }
+        if (mt % 9 === 0) { this.blast(this.headX + J.rr(-48, 48), this.headY + J.rr(-70, 24), mt > 120, ['#ffffff', '#ffe27a', '#ff8a2a', this.hurtColor]); L.shake(3 + mt / 40, 10); }
+        if (mt % 34 === 10) { this.shaftX.push(W * (0.12 + 0.76 * J.hash(this.shaftX.length, 7, 3))); snd('thunder'); this.screenFlash = 6; for (let k = 0; k < 8; k++) L.particles.add({ type: 'debris', x: this.shaftX[this.shaftX.length - 1] + J.rr(-10, 30), y: L.cam.y - 4, vx: J.rr(-0.6, 0.6), vy: J.rr(0, 2), g: 0.25, life: 90, color: '#4a3c3e', color2: '#140a0c' }); }
         if (mt === 100) { snd('roar'); snd('roar2'); }
       }
       // 190: white-out
-      if (mt === 190) { this.screenFlash = 70; snd('boom'); snd('shatter'); snd('thunder'); L.shake(12, 80); L.hitstop(12); L.particles.burst(this.headX, this.headY - 30, 60, { color: ['#ffffff', '#ffe27a', '#ff9ad8', '#8ee0ff'], speed: 7, life: 70, size: 3, fade: true, shrink: true, drag: 0.95 }); }
+      if (mt === 190) {
+        this.screenFlash = 70; snd('boom'); snd('shatter'); snd('thunder'); L.shake(12, 80); L.hitstop(12); J.fx.slowmo(L, 60);
+        J.fx.shockwave(L, this.headX, this.headY - 30, 150, '#ffffff', '#ffe27a'); J.fx.rays(L, this.headX, this.headY - 30, 16, ['#ffffff', '#ffe27a'], 7);
+        this.fling(this.headX, this.headY - 20, 10, 1.6);
+        L.particles.burst(this.headX, this.headY - 30, 60, { color: ['#ffffff', '#ffe27a', '#ffb48a', '#8ee0ff'], speed: 7, life: 70, size: 3, fade: true, shrink: true, drag: 0.95 });
+      }
       // 190-330: the skull breaks apart in slabs and sinks
       if (mt > 190 && mt < 330) {
         if (mt % 5 === 0) L.particles.add({ type: 'debris', x: this.headX + J.rr(-50, 50), y: this.headY + J.rr(-60, 20), vx: J.rr(-2, 2), vy: J.rr(-3, 0), g: 0.3, life: 70, color: J.pick(['#a2303a', '#6a1c30', '#b89a94']), color2: '#3c1226' });
@@ -1218,8 +1358,8 @@
         if (mt % 3 === 0) L.particles.add({ x: this.headX + J.rr(-60, 60), y: this.headY + J.rr(-70, 20), vy: -J.rr(0.5, 2), life: 40, color: J.pick(['#ffffff', '#ffe27a', '#fff6c0']), size: 2, fade: true, glow: true });
       }
       if (mt === 330) {
-        this.screenFlash = 30; snd('secret');
-        L.particles.burst(this.mid, fy - 60, 60, { color: ['#ffffff', '#ffe27a', '#8ee0ff', '#ff9ad8'], speed: 6, life: 80, size: 2, fade: true, drag: 0.95 });
+        this.screenFlash = 30; snd('secret'); J.fx.shockwave(L, this.mid, fy - 60, 130, '#ffffff', '#ffe27a');
+        L.particles.burst(this.mid, fy - 60, 60, { color: ['#ffffff', '#ffe27a', '#8ee0ff', '#ffb48a'], speed: 6, life: 80, size: 2, fade: true, drag: 0.95 });
         for (let i = 0; i < 20; i++) L.add(new J.Coin(L, this.mid - 6 + J.rr(-40, 40), fy - 70, { loose: true, vx: J.rr(-3, 3), vy: J.rr(-7, -3), life: 460 }));
         L.add(new AfterGlow(L, this.shaftX.slice()));
         L.flashMessage('THE DOMINION IS FREE!');
@@ -1233,7 +1373,7 @@
     // ---------------- drawing ----------------
     draw(ctx, cx, cy) {
       if (this.stage === 3) this.drawDemon(ctx, cx, cy); else this.drawLord(ctx, cx, cy);
-      if (this.screenFlash > 0) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = Math.min(1, this.screenFlash / 14); ctx.fillRect(0, 0, J.view.w, J.view.h); ctx.globalAlpha = 1; }
+      if (this.screenFlash > 0) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = Math.min(1, this.screenFlash / 14) * J.flashK(); ctx.fillRect(0, 0, J.view.w, J.view.h); ctx.globalAlpha = 1; }
     }
     drawLord(ctx, cx, cy) {
       const R = this.rig, X = Math.round(this.cx - cx), bob = this.bobY(), Y = Math.round(this.hem - cy) + bob, fyS = Math.round(this.floorY - cy), d = this.dir, m = this.mode, mt = this.mt;
@@ -1242,7 +1382,7 @@
       // --- telegraphs under him ---
       if (m === 'ghost' || m === 'plungeGhost') {
         const on = mt % 6 < 3;
-        ctx.fillStyle = on ? '#ff5ad8' : C.sh3;
+        ctx.fillStyle = on ? C.acc : C.sh3;
         if (m === 'ghost') { // where the blade will sweep
           const b = this.slashBox(), bx = Math.round(b.x - cx);
           for (let x = 0; x < b.w; x += 4) ctx.fillRect(bx + x, fyS - 2, 2, 2);
@@ -1260,7 +1400,7 @@
       if (bm && m === 'beam') {
         const x0 = Math.round(Math.min(bm.x0, bm.x1) - cx), x1 = Math.round(Math.max(bm.x0, bm.x1) - cx);
         const on = mt % (bm.on ? 4 : 8) < (bm.on ? 2 : 4);
-        ctx.fillStyle = on ? '#ff5ad8' : C.sh2; ctx.fillRect(x0, fyS - 2, x1 - x0, 2); // the lit floor is the danger zone
+        ctx.fillStyle = on ? C.acc : C.sh2; ctx.fillRect(x0, fyS - 2, x1 - x0, 2); // the lit floor is the danger zone
         ctx.fillStyle = on ? '#ffffff' : C.sh3; for (let x = x0; x < x1; x += 12) ctx.fillRect(x, fyS - 4, 4, 2);
       }
       // --- dive afterimages ---
@@ -1270,7 +1410,7 @@
       if (m === 'wait' || (m === 'intro' && mt < 50)) { // a shadow on the throne; only the eyes burn
         const sx = Math.round(this.homeX - cx);
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, J.view.w, fyS - 16); ctx.clip();
-        R.draw(ctx, sx, fyS - 4, d, { sil: '#0c0514', noCape: true, noFlame: true });
+        R.draw(ctx, sx, fyS - 4, d, { sil: '#0a0406', noCape: true, noFlame: true });
         ctx.restore();
         const blink = m === 'intro' ? 1 : this.t % 90 < 84 ? 1 : 0, flare = m === 'intro' ? mt / 50 : 0;
         if (blink) { ctx.fillStyle = flare > 0.5 && mt % 4 < 2 ? '#ffffff' : '#ffe27a'; ctx.fillRect(sx + d * 5 + (d < 0 ? -3 : 0), fyS - 4 - 55, 3, 1); ctx.fillRect(sx + d * 9 + (d < 0 ? -1 : 0), fyS - 4 - 55, 1, 1); if (flare > 0) orbGlow(ctx, sx + d * 6, fyS - 59, Math.round(flare * 6)); }
@@ -1280,7 +1420,7 @@
       const whiteFlash = this.flash > 0 && this.flash % 6 < 3;
       if (this.ghost) { // afterimage telegraph: a flickering violet silhouette
         ctx.globalAlpha = 0.32 + (mt % 6 < 3 ? 0.26 : 0) + Math.min(0.3, mt / 80);
-        R.draw(ctx, X, Y, d, { sil: mt % 6 < 3 ? '#ff5ad8' : C.sh3, noCape: true });
+        R.draw(ctx, X, Y, d, { sil: mt % 6 < 3 ? C.acc : C.sh3, noCape: true });
         ctx.globalAlpha = 1; return;
       }
       if (this.alpha < 1) ctx.globalAlpha = this.alpha;
@@ -1292,7 +1432,7 @@
       if (sunk) ctx.restore();
       if (m === 'stuck' && mt % 30 < 4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(X + d * 9, fyS - 9, 1, 5); ctx.fillRect(X + d * 9 - 2, fyS - 7, 5, 1); } // the buried blade glints
       ctx.globalAlpha = 1;
-      if (this.vulnerable) stars(ctx, X + d * 4, Math.round(this.y - cy) - 12, this.t, 13);
+      if (this.vulnerable || m === 'downed') stars(ctx, X + d * 4, Math.round(this.y - cy) - 12, this.t, 13);
       // --- slash crescent ---
       if (this.slashT > 0) {
         const k = 1 - this.slashT / 14, b = this.slashBox(), ox = d > 0 ? Math.round(b.x - cx) : Math.round(b.x + b.w - cx);
@@ -1301,20 +1441,20 @@
         ctx.globalAlpha = Math.max(0, 1 - k * k);
         ctx.fillStyle = C.sh2; fillPoly(ctx, P.concat(Q.reverse()));
         ctx.fillStyle = '#ffffff'; polyLine(ctx, P, false, 2);
-        ctx.fillStyle = '#ff5ad8'; polyLine(ctx, P.map(([x, y]) => [x - d * 2, y + 1]), false, 1);
+        ctx.fillStyle = C.acc; polyLine(ctx, P.map(([x, y]) => [x - d * 2, y + 1]), false, 1);
         ctx.globalAlpha = 1;
       }
       // --- charging orbs / beam drawn over the figure ---
       if (bm && m === 'beam') {
         const tx = Math.round(bm.tx - cx), ty = Math.round(bm.ty - cy);
-        if (!bm.on) { orb(ctx, tx, ty, 3 + bm.k * 7 + (mt % 4 < 2 ? 1 : 0), [C.sh2, '#ff5ad8', '#ffffff']); if (bm.k > 0.4 && mt % 6 < 3) { ctx.fillStyle = '#ff5ad8'; pxLine(ctx, tx, ty, Math.round(bm.x0 - cx), fyS, 1); } }
+        if (!bm.on) { orb(ctx, tx, ty, 3 + bm.k * 7 + (mt % 4 < 2 ? 1 : 0), [C.sh2, C.acc, '#ffffff']); if (bm.k > 0.4 && mt % 6 < 3) { ctx.fillStyle = C.acc; pxLine(ctx, tx, ty, Math.round(bm.x0 - cx), fyS, 1); } }
         else {
           const ex = Math.round(bm.ex - cx), w = mt % 4 < 2 ? 9 : 7;
           ctx.fillStyle = C.sh2; pxLine(ctx, tx, ty, ex, fyS, w + 4);
-          ctx.fillStyle = '#ff5ad8'; pxLine(ctx, tx, ty, ex, fyS, w);
+          ctx.fillStyle = C.acc; pxLine(ctx, tx, ty, ex, fyS, w);
           ctx.fillStyle = '#ffffff'; pxLine(ctx, tx, ty, ex, fyS, w - 4);
-          orb(ctx, tx, ty, 10, [C.sh2, '#ff5ad8', '#ffffff']);
-          orb(ctx, ex, fyS - 3, 9 + (mt % 4 < 2 ? 2 : 0), ['#ff5ad8', '#ffffff']);
+          orb(ctx, tx, ty, 10, [C.sh2, C.acc, '#ffffff']);
+          orb(ctx, ex, fyS - 3, 9 + (mt % 4 < 2 ? 2 : 0), [C.acc, '#ffffff']);
         }
       }
       if (m === 'fan' || m === 'volley') { const [px, py] = R.palmPos(X, Y, d); orb(ctx, Math.round(px), Math.round(py) - 8, 3 + Math.min(5, mt / 12) + (mt % 6 < 3 ? 1 : 0), [C.sh2, C.sh3, C.sh4]); }
@@ -1340,7 +1480,8 @@
     drawDemon(ctx, cx, cy) {
       const m = this.mode, mt = this.mt, fyS = Math.round(this.floorY - cy);
       const X = Math.round(this.headX - cx), Y = Math.round(this.headY - cy), p = this.p;
-      const sil = this.flash > 0 && this.flash % 6 < 3 && m !== 'dead' ? { sil: '#ffffff' } : {};
+      const pop = this.impactF > 0; if (pop) this.impactF--;
+      const sil = pop || (this.flash > 0 && this.flash % 6 < 3 && m !== 'dead') ? { sil: '#ffffff' } : {};
       const dead = m === 'dead', crumble = dead && mt > 190;
       // doom rain: safe lanes get a column of light
       if (this.safeT > 0 && this.safe) for (const sx of this.safe) { const x = Math.round(sx - cx); ctx.fillStyle = this.safeT % 10 < 5 ? '#fff6c0' : '#8ee0ff'; ctx.fillRect(x - 14, fyS - 2, 28, 2); for (let k = 0; k < 3; k++) { const y = fyS - 12 - k * 7 + (this.t % 14 < 7 ? 0 : -1); ctx.fillRect(x - 3, y, 7, 1); ctx.fillRect(x - 2, y + 1, 5, 1); ctx.fillRect(x - 1, y + 2, 3, 1); ctx.fillRect(x, y + 3, 1, 1); } }
@@ -1352,7 +1493,7 @@
       // maw
       const jo = Math.round(this.jaw);
       ctx.fillStyle = '#12060e'; ctx.fillRect(X - 31, Y - 4, 62, jo + 12);
-      if (jo > 4) { const hot = this.laser ? 1 : 0.4; ctx.fillStyle = hot === 1 ? '#ff5ad8' : '#6a1c30'; ctx.fillRect(X - 20, Y + 4, 40, jo); ctx.fillStyle = hot === 1 ? '#ffffff' : '#a2303a'; ctx.fillRect(X - 10, Y + 6, 20, Math.max(1, jo - 4)); }
+      if (jo > 4) { const hot = this.laser ? 1 : 0.4; ctx.fillStyle = hot === 1 ? C.acc : '#6a1c30'; ctx.fillRect(X - 20, Y + 4, 40, jo); ctx.fillStyle = hot === 1 ? '#ffffff' : '#a2303a'; ctx.fillRect(X - 10, Y + 6, 20, Math.max(1, jo - 4)); }
       A.draw(ctx, 'dem_jaw', X, Y + jo + 1, sil);
       A.draw(ctx, 'dem_skull', X, Y, sil);
       // eyes: track Jamie
@@ -1383,14 +1524,14 @@
       // mouth laser
       if (this.laser) {
         const my = Y + 12;
-        if (this.laser < 0) { const k = -this.laser; orb(ctx, X, my + 2, 3 + k * 9 + (mt % 4 < 2 ? 1 : 0), [C.sh2, '#ff5ad8', '#ffffff']); if (mt % 6 < 3) { ctx.fillStyle = '#ff5ad8'; for (let y = my + 16; y < fyS; y += 6) ctx.fillRect(X - 1, y, 2, 3); ctx.fillRect(X - 14, fyS - 2, 28, 2); } }
+        if (this.laser < 0) { const k = -this.laser; orb(ctx, X, my + 2, 3 + k * 9 + (mt % 4 < 2 ? 1 : 0), [C.sh2, C.acc, '#ffffff']); if (mt % 6 < 3) { ctx.fillStyle = C.acc; for (let y = my + 16; y < fyS; y += 6) ctx.fillRect(X - 1, y, 2, 3); ctx.fillRect(X - 14, fyS - 2, 28, 2); } }
         else {
           const w = mt % 4 < 2 ? 30 : 26;
           ctx.fillStyle = C.sh2; ctx.fillRect(X - w / 2 - 3, my, w + 6, fyS - my);
-          ctx.fillStyle = '#ff5ad8'; ctx.fillRect(X - w / 2, my, w, fyS - my);
+          ctx.fillStyle = C.acc; ctx.fillRect(X - w / 2, my, w, fyS - my);
           ctx.fillStyle = '#ffffff'; ctx.fillRect(X - w / 4, my, w / 2, fyS - my);
-          for (let y = my; y < fyS; y += 7) { ctx.fillStyle = '#ffb0f0'; ctx.fillRect(X - w / 2 + ((y * 3 + mt * 5) % w), y, 2, 4); }
-          orb(ctx, X, fyS - 4, 16 + (mt % 4 < 2 ? 3 : 0), ['#ff5ad8', '#ffffff']);
+          for (let y = my; y < fyS; y += 7) { ctx.fillStyle = '#ffd0a0'; ctx.fillRect(X - w / 2 + ((y * 3 + mt * 5) % w), y, 2, 4); }
+          orb(ctx, X, fyS - 4, 16 + (mt % 4 < 2 ? 3 : 0), [C.acc, '#ffffff']);
         }
       }
     }
@@ -1413,7 +1554,7 @@
       ctx.globalAlpha = 1; ctx.restore();
     }
   }
-  function orbGlow(ctx, x, y, r) { if (r < 1) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.fillStyle = '#c05aff'; J.pxDisc(ctx, x, y, r + 3); ctx.fillStyle = '#ffffff'; J.pxDisc(ctx, x, y, Math.max(1, r - 2)); ctx.restore(); }
+  function orbGlow(ctx, x, y, r) { if (r < 1) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.fillStyle = '#ff4a3a'; J.pxDisc(ctx, x, y, r + 3); ctx.fillStyle = '#ffffff'; J.pxDisc(ctx, x, y, Math.max(1, r - 2)); ctx.restore(); }
 
   J.registerBoss('velscour', Velscour);
 

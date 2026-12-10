@@ -846,7 +846,7 @@
     const near = mk(), nc = puffs(127, 14);
     for (const [x, h, tl] of [[90, 46, 0.12], [380, 34, -0.2], [566, 56, 0.05]]) for (let y = 0; y < h; y++) for (let k = 0; k < 11; k++) { if (y > h - 4 && hash(k * 3 + y + x) < 0.5) continue; P(near, x + k + Math.round(y * tl), 300 - y, k === 0 ? '#e8c0c0' : k < 3 ? '#b890b0' : k > 8 ? '#5c4a84' : (k % 3 === 0 ? '#6c5894' : '#846ca4')); }
     land(near, (x) => 296 - nc(x), { edge: '#ffffff', light: '#fff0e0', mid: '#fcd4cc', dark: '#dca8bc' }, { lit: 20, maxLit: 8, maxDark: 10 });
-    return { sky, layers: [{ B: seaB, f: 0.04, yf: 0.03, drift: 1.5 }, { B: far, f: 0.09, yf: 0.07 }, { B: mid, f: 0.2, yf: 0.15 }, { B: near, f: 0.44, yf: 0.3, drift: 4 }], particles: 'pollen' };
+    return { sky, layers: [{ B: seaB, f: 0.04, yf: 0.03, drift: 1.5 }, { B: far, f: 0.09, yf: 0.07 }, { B: mid, f: 0.2, yf: 0.15 }, { B: near, f: 0.44, yf: 0.3, drift: 4 }], particles: 'pollen', foot: ['#6e4064', 0.62] };
   };
 
   S.lair = () => {
@@ -862,6 +862,25 @@
     for (let i = 0; i < 240; i++) { const x = hash(i * 7 + 1) * BW, y = hash(i * 13 + 2) * 260, b = hash(i * 3); L(sky, x, y, b < 0.15 ? '#7ae8e0' : '#2a7a90', 0.35 + b * 0.6, 3); } // drifting plankton
     // far: trench walls and colossal arms rising behind them
     const far = mk(), FP = { light: '#1c3660', mid: '#122446', dark: '#0c1a36', glow: '#2a6a88' }, ff = ridge(132, 1, [1, 2, 3, 5, 8, 13]);
+    { // far off and high up: a drift of ghostly jellyfish and a shoal of lantern fish, hazed into the
+      // water (no outline, no bright core) so nothing out here reads as an enemy or a pickup
+      const water = (y) => mix('#0a1a3a', '#07122c', clamp((y - 80) / 120));
+      const jelly = (x, y, s, k) => {
+        const bell = mix(water(y), '#5aa8c8', k), rim = mix(water(y), '#7ac4d8', k * 1.1), tent = mix(water(y), '#4a8aa8', k * 0.75);
+        halo(far, x, y, s * 0.6, s * 2.2, '#1c4a6a', 0.3, 1.6);
+        ell(far, x, y, s, s * 0.75, (px, py, u, v) => (v > 0.3 ? 0 : v < -0.45 && u < 0.1 ? rim : bell));
+        for (let i = -1; i <= 1; i++) for (let q = 0; q < s * 2.2; q++) D(far, x + i * s * 0.45 + Math.sin(q / 3 + i + x) * 1.1, y + s * 0.3 + q, tent, 0.8 - q / (s * 2.8));
+      };
+      for (const [x, y, s, k] of [[214, 128, 7, 0.36], [268, 104, 4, 0.28], [452, 100, 5, 0.3], [548, 132, 8, 0.4], [604, 108, 4, 0.28], [76, 112, 5, 0.3]]) jelly(x, y, s, k);
+      const fish = (x, y, d, k) => { // a lantern fish: a dark sliver of a body with one dim lure
+        const c = mix(water(y), '#2a4a70', k), lure = mix(water(y), '#6ab8c0', k * 1.2);
+        ell(far, x, y, 4, 1.6, c); P(far, x - 5 * d, y - 1, c); P(far, x - 5 * d, y + 1, c); P(far, x - 4 * d, y, c);
+        P(far, x + 2 * d, y - 2, c); P(far, x + 3 * d, y - 3, c); P(far, x + 5 * d, y - 3, lure);
+      };
+      const rf = J.rng(136);
+      for (let i = 0; i < 14; i++) fish(330 + rf() * 90 + (i % 3) * 8, 150 + rf() * 26 - i * 0.8, i % 4 === 3 ? -1 : 1, 0.38);
+      for (let i = 0; i < 8; i++) fish(20 + rf() * 70, 168 + rf() * 18, -1, 0.32);
+    }
     limb(far, 110, 330, -Math.PI / 2 + 0.2, 250, 20, (t) => -0.004 - t * t * 0.03, FP, { sucker: 12, taper: 0.8 });
     limb(far, 360, 330, -Math.PI / 2 - 0.25, 210, 17, (t) => 0.003 + t * t * 0.034, FP, { sucker: 12, taper: 0.8 });
     limb(far, 520, 330, -Math.PI / 2 + 0.1, 170, 14, (t) => -0.02 * Math.sin(t * 5), FP, { sucker: 12, taper: 0.8 });
@@ -877,18 +896,17 @@
     for (let x = 60; x < 500; x++) { const y = spineY(x), seg = (x - 60) % 12; for (let k = -4; k <= 4; k++) if (seg > 1) P(mid, x, y + k, k < -2 ? '#7088a8' : k > 2 ? '#33446a' : '#4c6086'); if (seg === 6 || seg === 7) for (let k = 5; k < 10; k++) P(mid, x, y - k, '#4c6086'); }
     {
       const X = 36, Y = 240; // skull
-      ell(mid, X, Y, 34, 22, (px, py, u, v) => { const e = Math.hypot(u - 0.3, (v + 0.15) * 1.4); if (e < 0.3) return e < 0.1 ? '#3ad8c8' : '#0a1630'; if (Math.hypot(u + 0.75, v * 2 - 0.2) < 0.12) return '#22304e'; return v > 0.55 && u < 0.5 ? 0 : tone(['#2c3c62', '#4c6086', '#7088a8', '#90a4bc'], clamp(0.5 - u * 0.2 - v * 0.7), px, py); });
+      ell(mid, X, Y, 34, 22, (px, py, u, v) => { const e = Math.hypot(u - 0.3, (v + 0.15) * 1.4); if (e < 0.3) return e < 0.1 ? '#2a7a88' : '#0a1630'; if (Math.hypot(u + 0.75, v * 2 - 0.2) < 0.12) return '#22304e'; return v > 0.55 && u < 0.5 ? 0 : tone(['#2c3c62', '#4c6086', '#7088a8', '#90a4bc'], clamp(0.5 - u * 0.2 - v * 0.7), px, py); });
       for (let k = 0; k < 9; k++) poly(mid, [[X - 30 + k * 6, Y + 11], [X - 27 + k * 6, Y + 19 + (k % 2) * 3], [X - 24 + k * 6, Y + 11]], '#90a4bc');
       poly(mid, [[X - 28, Y + 22], [X + 20, Y + 20], [X + 30, Y + 8], [X + 34, Y + 26], [X - 20, Y + 30]], (px, py) => (py < Y + 23 ? '#7088a8' : '#3a4c72'));
-      halo(mid, X + 10, Y - 3, 3, 14, '#3ad8c8', 0.5);
+      halo(mid, X + 10, Y - 3, 3, 10, '#1e5a70', 0.3);
     }
-    const jelly = (x, y, s, c, c2) => { halo(mid, x, y, s, s * 2.6, c, 0.45, 1.6); ell(mid, x, y, s, s * 0.8, (px, py, u, v) => (v > 0.25 ? 0 : u * u + v * v > 0.7 ? c : v < -0.3 && u < 0.2 ? '#f0ffff' : c2)); for (let i = -2; i <= 2; i++) for (let k = 0; k < s * (2 + Math.abs(i % 2)); k++) D(mid, x + i * s * 0.36 + Math.sin(k / 3 + i) * 1.3, y + s * 0.2 + k, c, 0.95 - k / (s * 3.4)); };
-    jelly(214, 150, 8, '#58e0d8', '#b4fff0'); jelly(300, 118, 5, '#d070e0', '#f4c0ff'); jelly(540, 166, 9, '#d070e0', '#f4c0ff'); jelly(590, 110, 5, '#58e0d8', '#b4fff0'); jelly(440, 96, 4, '#58e0d8', '#b4fff0');
     const mfl = ridge(134, 1, [2, 3, 5, 9]);
     const MH = land(mid, (x) => 278 - mfl(x) * 8, { edge: '#2a4a78', light: '#1a3058', mid: '#101e40', dark: '#0a1430', haze: '#050c20' }, { lit: 40, haze: [284, 320, 0.8] });
-    for (let i = 0; i < 46; i++) { const x = Math.floor(r() * BW), y = MH[x], c = r() < 0.5 ? '#58e0d8' : r() < 0.6 ? '#d070e0' : '#e8e070', h = 2 + Math.floor(r() * 7); for (let k = 0; k < h; k++) P(mid, x + (k > 3 ? Math.round(Math.sin(k + i)) : 0), y - k, k === h - 1 ? c : '#1a3058'); if (h > 5) { P(mid, x - 1, y - h + 1, mix(c, '#101e40', 0.5)); P(mid, x + 1, y - h + 1, mix(c, '#101e40', 0.5)); } }
+    // tube worms on the trench floor: dim cool tips, low against the rock (decor, not pickups)
+    for (let i = 0; i < 46; i++) { const x = Math.floor(r() * BW), y = MH[x], c = mix(r() < 0.65 ? '#58c0d0' : '#8a80d0', '#101e40', 0.55), h = 2 + Math.floor(r() * 7); for (let k = 0; k < h; k++) P(mid, x + (k > 3 ? Math.round(Math.sin(k + i)) : 0), y - k, k === h - 1 ? c : '#1a3058'); }
     // near: arms reaching across, lit along their suckers
-    const near = mk(), NP = { light: '#1c3460', mid: '#081228', dark: '#040a18', glow: '#2cc4b4' }, nf = ridge(135, 1, [2, 3, 5, 8, 13]);
+    const near = mk(), NP = { light: '#1c3460', mid: '#081228', dark: '#040a18', glow: '#1a6a7a' }, nf = ridge(135, 1, [2, 3, 5, 8, 13]);
     limb(near, 60, 330, -Math.PI / 2 + 0.5, 190, 13, (t) => -0.006 - t * t * 0.045, NP, { sucker: 9, taper: 0.9 });
     limb(near, 300, 330, -Math.PI / 2 - 0.4, 150, 11, (t) => 0.004 + t * t * 0.05, NP, { sucker: 9, taper: 0.9 });
     limb(near, 470, 330, -Math.PI / 2 + 0.3, 210, 14, (t) => -0.03 * Math.sin(t * 6 + 1) - t * 0.01, NP, { sucker: 9, taper: 0.9 });
@@ -1180,25 +1198,26 @@
       const sy = HZ - 1 - (y - HZ) * 1.25, wob = Math.round(Math.sin(y * 1.3) * 0.7);
       for (let x = 0; x < BW; x++) { const c = G(far, x + wob, sy); if (c && th(x, y) < 0.85 - (y - HZ) / 140) far.d[y * BW + x] = mix(c, '#3a3270', 0.5 + (y - HZ) / 160); }
     }
-    // mid: floating stairs that lead nowhere, an arch adrift on its slab, mirror shards
-    const mid = mk(), SP = { hi: '#c8c0e8', light: '#9a90c8', mid: '#6e649e', dark: '#4e4680' }, PA = { hi: '#d0c8ee', light: '#a49ad0', mid: '#7a70aa', dark: '#585088' };
-    const slab = (x, y, w) => { rect(mid, x, y, w, 5, (px, py, i, j) => (j === 0 ? '#d0c8ee' : j === 4 ? '#3a3266' : i < 2 ? '#a49ad0' : '#7a70aa')); poly(mid, [[x + 3, y + 5], [x + w - 3, y + 5], [x + w * 0.62, y + 5 + w * 0.3], [x + w * 0.4, y + 5 + w * 0.22]], (px, py) => (py < y + 8 ? '#585088' : px < x + w * 0.45 ? '#4e4680' : '#3a3266')); };
-    arch(mid, 146, 186, 44, 70, 6, PA); slab(136, 186, 64); stairs(mid, 92, 221, 6, 7, 6, 1, SP);
-    arch(mid, 452, 140, 34, 52, 5, PA); slab(444, 140, 50);
-    stairs(mid, 264, 112, 5, 7, 6, -1, SP, true); stairs(mid, 330, 232, 8, 6, 5, 1, SP); stairs(mid, 560, 196, 4, 7, 6, -1, SP);
-    const MR = ['#5a5498', '#8a88c8', '#b8c4ec', '#e8f4ff'];
-    for (const [x, y, s, a] of [[60, 120, 12, 0.3], [262, 160, 8, -0.5], [396, 96, 11, 1.2], [610, 150, 14, 2.2], [530, 84, 7, 0.8]]) {
+    // mid: floating stairs that lead nowhere and an arch adrift on its slab, all well above the
+    // horizon and hazed into the void (no lit top edges, so none of it reads as a ledge), and
+    // mirror shards drifting high in the sky
+    const mid = mk(), SP = { hi: '#8278b0', light: '#7a70aa', mid: '#625a96', dark: '#4e4882' }, PA = { hi: '#887eb6', light: '#7e74ae', mid: '#665e9a', dark: '#524a86' };
+    const slab = (x, y, w) => { rect(mid, x, y, w, 5, (px, py, i, j) => (j === 4 ? '#463e7a' : i < 2 ? '#7e74ae' : '#665e9a')); poly(mid, [[x + 3, y + 5], [x + w - 3, y + 5], [x + w * 0.62, y + 5 + w * 0.3], [x + w * 0.4, y + 5 + w * 0.22]], (px, py) => (py < y + 8 ? '#524a86' : px < x + w * 0.45 ? '#4e4882' : '#463e7a')); };
+    arch(mid, 146, 150, 44, 70, 6, PA); slab(136, 150, 64); stairs(mid, 84, 176, 5, 7, 6, 1, SP);
+    arch(mid, 452, 118, 34, 52, 5, PA); slab(444, 118, 50);
+    stairs(mid, 264, 100, 5, 7, 6, -1, SP, true); stairs(mid, 330, 186, 6, 6, 5, 1, SP); stairs(mid, 566, 166, 4, 7, 6, -1, SP);
+    const MR = ['#4e4888', '#6e6cac', '#8e96cc', '#b0bce0'];
+    for (const [x, y, s, a] of [[60, 120, 12, 0.3], [250, 150, 8, -0.5], [396, 90, 11, 1.2], [610, 140, 14, 2.2], [530, 78, 7, 0.8]]) {
       const pts = [0, 2.2, 4.1].map((q, i) => [x + Math.cos(a + q) * s * (i === 1 ? 1.4 : 1), y + Math.sin(a + q) * s * (i === 1 ? 1.4 : 1)]);
-      shard(mid, pts, MR, '#ffffff'); P(mid, pts[0][0], pts[0][1], '#ffffff');
+      shard(mid, pts, MR, '#c8d4f0');
     }
-    // near: great mirror blades rising out of the plane
-    const near = mk(), NR = ['#2a2658', '#433a78', '#6a6aa8', '#a8b8e0'];
-    for (const [x, w, h, l] of [[60, 16, 90, -14], [250, 11, 60, 10], [380, 20, 120, 22], [560, 13, 70, -8]]) {
-      shard(near, [[x - w, 312], [x + l, 312 - h], [x + w, 312]], NR, '#d8e4ff');
-      line(near, x + l, 312 - h, x + w * 0.2, 312, '#2a2658');
-    }
+    // near: the mirror plane itself, and two great shards turning slowly high overhead (nothing
+    // stands on the floor line, where a shard would read as a spike)
+    const near = mk(), NR = ['#3a3470', '#4a4282', '#5e5a98', '#7a7cb4'];
+    shard(near, [[40, 70], [128, 44], [104, 84]], NR, '#9aa4d0');      // long slivers lying across the sky,
+    shard(near, [[360, 96], [470, 80], [430, 112]], NR, '#9aa4d0');    // never points hanging over the floor
     const er = ridge(172, 1, [3, 5]);
-    land(near, (x) => 300 - er(x) * 2, { edge: '#a8b8e0', light: '#2a2658', mid: '#1c1a44', dark: '#141230' }, { lit: 20 });
+    land(near, (x) => 300 - er(x) * 2, { edge: '#5a5698', light: '#2a2658', mid: '#1c1a44', dark: '#141230' }, { lit: 20 });
     return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: mid, f: 0.18, yf: 0.14, drift: 1.2 }, { B: near, f: 0.46, yf: 0.3 }], particles: 'sparkle' };
   };
 
@@ -1294,5 +1313,296 @@
       for (let k = -9; k <= 9; k++) { const fh = 4 + Math.round(Math.abs(Math.sin(k * 1.7)) * 6 * (1 - Math.abs(k) / 11)); for (let j = 1; j <= fh; j++) P(near, x0 + k, y - j, j > fh - 2 ? '#ffd060' : j > fh * 0.5 ? '#ff9a2a' : '#e8501a'); }
     }
     return { sky, layers: [{ B: far, f: 0.08, yf: 0.06 }, { B: mid, f: 0.24, yf: 0, top: true }, { B: near, f: 0.58, yf: 0, top: true }], particles: 'embers' };
+  };
+
+  // =====================================================================================
+  //  WORLD 1-2 ARENAS: interiors for the boss and fortress rooms (no bgwall needed)
+  //  Framing reminder: with the camera on the floor, layer row ~288 meets the floor of a
+  //  15-row arena and row ~272 the floor of a 17-row room; the play band is rows ~110-288.
+  //  Everything here stays darker than the room's tiles; the only bright notes are the
+  //  sky in the windows and small warm lights, all kept above the floor line.
+  // =====================================================================================
+
+  // equilateral pointed (gothic) arch: inside test for an opening of width w centred on dx = 0,
+  // springing at ys (dy measured from the springing line, negative above it)
+  const ogive = (dx, dy, w) => dy >= 0 ? Math.abs(dx) <= w / 2 : Math.hypot(dx + w / 2, dy) <= w && Math.hypot(dx - w / 2, dy) <= w;
+  // round (Roman) arch, same convention
+  const roundArch = (dx, dy, w) => dy >= 0 ? Math.abs(dx) <= w / 2 : Math.hypot(dx, dy) <= w / 2;
+  // dark chain of oval links from (x, y0) down to y1, lit on its left
+  function chainV(B, x, y0, y1, pal, link = 6) {
+    for (let y = y0; y < y1; y++) {
+      const k = (y - y0) % link, side = ((y - y0) / link | 0) % 2;
+      if (side === 0) { if (k === 0 || k === link - 1) P(B, x, y, pal[1]); else { P(B, x - 1, y, pal[2]); P(B, x + 1, y, pal[0]); } }
+      else { P(B, x, y, k === 0 || k === link - 1 ? pal[0] : pal[1]); }
+    }
+  }
+  // drooping chain between two points (catenary-ish sag), links alternating
+  function chainSag(B, x0, y0, x1, y1, sag, pal) {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.1);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t + sag * 4 * t * (1 - t);
+      const k = i % 6; P(B, x, y, k < 3 ? pal[1] : pal[0]); if (k === 1) P(B, x, y - 1, pal[2]); if (k === 4) P(B, x, y + 1, pal[0]);
+    }
+  }
+
+  // King Grumble's throne hall: moonlit lancet windows in an ashlar wall, clustered pillars
+  // hung with royal banners, and candle chandeliers hanging from the vault
+  S.keep = () => {
+    // seen only through the windows: a moonlit night over far peaks and the towers of the keep
+    const sky = grad([[0, '#080616'], [0.3, '#121636'], [0.55, '#1e2852'], [0.7, '#2e3c6c'], [0.8, '#4a5a8c'], [0.86, '#5e6c9c'], [1, '#26284a']]);
+    stars(sky, 150, 181, 40, 236, ['#ffffff', '#c8d4ff', '#9aa8e0']);
+    for (const [cx, cy, r] of [[96, 168, 11], [300, 150, 9], [520, 176, 12]]) { halo(sky, cx, cy, r, r * 3.4, '#8a9ad0', 0.35, 1.6); ell(sky, cx, cy, r, r, (x, y, u, v) => (u * u + v * v > 0.72 ? '#c8d0f0' : u + v < -0.5 ? '#ffffff' : '#eef0ff')); } // the moon, wherever a window frames it
+    const pk = ridge(182, 1, [2, 3, 5, 8]);
+    land(sky, (x) => 236 - Math.abs(pk(x)) * 34, { edge: '#5a6694', light: '#3e4a7a', mid: '#2e3864', dark: '#262e56', haze: '#3a4878' }, { lit: 30, haze: [220, 260, 0.6] });
+    for (let i = 0; i < 9; i++) { const x = i * 71 + 30, h = 18 + (i * 37 % 4) * 7; rect(sky, x, 250 - h, 6 + (i % 2) * 3, h, '#1c2040'); for (let k = 0; k < 4; k++) P(sky, x + k * 2, 250 - h - 1, '#1c2040'); if (i % 3 === 0) P(sky, x + 2, 254 - h + 6, '#e0b060'); }
+    // far: the hall's back wall
+    const far = mk(), WALL = ['#0c0a16', '#130f22', '#1a152c', '#221b36', '#2a2240'];
+    const wins = [50, 210, 370, 530].map((cx) => ({ cx, top: 112, ys: 150, bot: 246, w: 44 }));
+    const glass = (w, dx, y) => { // the two lancets and the oculus above them
+      if (y > w.bot) return false;
+      if (ogive(dx + 10, y - (w.ys + 14), 16) || ogive(dx - 10, y - (w.ys + 14), 16)) return y >= w.ys - 6;
+      return Math.hypot(dx, y - (w.ys - 10)) <= 7.5;
+    };
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      let c = 0;
+      for (const w of wins) {
+        const dx = x - w.cx; if (Math.abs(dx) > w.w / 2 + 6) continue;
+        const inOuter = ogive(dx, y - w.ys, w.w) && y >= w.top && y <= w.bot, inReveal = ogive(dx, y - w.ys, w.w + 10) && y >= w.top - 6 && y <= w.bot + 6;
+        if (inOuter) {
+          if (glass(w, dx, y)) {
+            const lead = (x + y) % 8 === 0 || (x - y + 800) % 8 === 0 || (y === w.ys + 28 || y === w.ys + 62);
+            c = lead ? '#0a0814' : 0;                                                  // leaded panes: the sky shows between
+          } else c = tone(['#221d36', '#30294a', '#41385e', '#544a74'], clamp(0.55 - dx / 40 - (y - w.top) / 260), x, y);   // tracery, moonlit from the left
+        } else if (inReveal) c = dx < 0 ? '#28203c' : '#100c1a';                           // the deep splay of the reveal
+        if (c !== 0 || inOuter) { if (c === 0) c = -1; break; }
+      }
+      if (c === -1) continue;
+      if (!c) { // dressed stone courses, darkening up into the vault
+        const row = Math.floor(y / 12), off = (row & 1) * 14, bx = (x + off) % 28, joint = y % 12 === 0 || bx === 0;
+        const v = 0.5 + (hash(row * 61 + Math.floor((x + off) / 28)) - 0.5) * 0.35 - (y < 150 ? (150 - y) / 240 : 0) - (y > 252 ? 0.2 : 0);
+        c = joint ? '#0a0812' : tone(WALL, clamp(v), x, y);
+        if (!joint && (y % 12 === 1 || bx === 1)) c = mix(c, '#2e2846', 0.35);
+      }
+      far.d[y * BW + x] = K(c);
+    }
+    for (const w of wins) { // moonlight spilling round each window and slanting down the wall
+      halo(far, w.cx, w.ys + 30, w.w * 0.5, w.w * 1.3, '#4a4a80', 0.16, 1.4, 0.55);
+      for (let y = w.bot + 7; y < 300; y++) { const t = (y - w.bot) / 60, x0 = w.cx - 14 + t * 22, x1 = w.cx + 14 + t * 30; for (let x = Math.floor(x0); x <= x1; x++) if (G(far, x, y)) L(far, x, y, '#5a5a90', 0.13 * (1 - (y - w.bot) / 60), 3); }
+      rect(far, w.cx - w.w / 2 - 6, w.bot + 7, w.w + 12, 3, (px, py, i, j) => (j === 0 ? '#241e36' : '#0e0a16'));   // sill in shadow (no lit edge)
+    }
+    // mid: clustered pillars carrying the vault, each hung with the King's banner
+    const mid = mk(), PL = ['#0c0816', '#151024', '#1e1830', '#28203e', '#342a4c', '#463a62'];
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      const cx = ((x + 40) % 320) - 160, ax = Math.abs(cx); let c = 0;                    // pillars at x = 120 and 440
+      if (y < 96 && ax < 150) {                                                             // vault ribs springing from the capitals
+        const rad = Math.hypot(ax - 150, y + 54);
+        if (rad < 156 && rad > 146) c = rad > 154 ? '#08060e' : rad > 150 ? tone(PL, 0.55 - cx / 300, x, y) : PL[1];
+        else if (rad >= 156) c = PL[0];
+      }
+      if (ax <= 22 && y >= 84 && y < 100) {                                                 // capital
+        const u = cx / 22; c = tone(PL, clamp(0.75 - u * 0.4 - (y === 99 ? 0.5 : 0) + (y < 86 ? 0.2 : 0)), x, y);
+        if (y > 89 && y < 94 && (x & 3) === 0) c = PL[1];
+      } else if (ax <= 18 && y >= 100) {                                                    // three shafts bundled together
+        const sh = ax < 7 ? cx / 7 : (ax - 12) / 6 * Math.sign(cx), seam = ax === 7 || ax === 8;
+        c = seam ? PL[0] : tone(PL, clamp(0.55 - sh * 0.35 - cx / 60 + (cx < -16 ? 0.25 : 0)), x, y);
+        if (cx === -18 || (cx === -6 && !seam)) c = '#5a5080';                                // moonlight down the left edges
+      }
+      if (c) mid.d[y * BW + x] = K(c);
+    }
+    const banner = (x, y, w, h) => { // purple field, gold border, the crown, a swallowtail
+      rect(mid, x - 3, y - 3, w + 6, 3, (px, py, i, j) => (j === 0 ? '#a8843a' : '#4a3418'));
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const tail = j - (h - w / 2), notch = tail > 0 && Math.abs(i - w / 2 + 0.5) < tail; if (notch) continue;
+        const fold = Math.sin((i / w) * Math.PI * 2.5 + 0.4), edge = i === 0 || i === w - 1 || (tail > -1 && Math.abs(Math.abs(i - w / 2 + 0.5) - tail) < 1.2);
+        P(mid, x + i, y + j, edge ? (i < w / 2 ? '#a8843a' : '#6a4e1e') : i === 2 || i === w - 3 ? '#2a0c2a' : tone(['#2e0c30', '#44143e', '#5c1e4c', '#74305a'], clamp(0.45 + fold * 0.3 - (j / h) * 0.3), x + i, y + j));
+      }
+      const cx = x + w / 2 - 0.5, cy = y + 30; // the crown
+      rect(mid, cx - 7, cy + 2, 15, 3, (px, py, i, j) => (j === 2 ? '#6a4e1e' : '#c09a48'));
+      for (const [dx, hh] of [[-7, 6], [-3, 4], [0, 8], [3, 4], [7, 6]]) for (let k = 0; k < hh; k++) { P(mid, cx + dx, cy + 2 - k, k === hh - 1 ? '#e0c070' : '#c09a48'); if (dx > 0) P(mid, cx + dx + 1, cy + 2 - k, '#6a4e1e'); }
+      P(mid, cx, cy + 3, '#a02a3a'); P(mid, cx - 4, cy + 3, '#3a4aa0'); P(mid, cx + 4, cy + 3, '#3a4aa0');
+    };
+    for (const X of [120, 440]) banner(X - 14, 108, 28, 118);
+    // top: candle chandeliers on chains from the vault
+    const top = mk(), CH = ['#0a0810', '#2a2232', '#5a4a3a'];
+    for (const [x0, len] of [[280, 50], [600, 42]]) {
+      chainV(top, x0, 0, len, CH);
+      const y = len + 8;
+      for (const s of [-1, 1]) for (let k = 0; k <= 26; k++) { const t = k / 26; P(top, x0 + s * k, len + t * 8 - Math.sin(t * Math.PI) * 3, '#2a2232'); }   // stays
+      for (const [rw, dy, cut] of [[26, 0, 0], [14, -8, 1]]) {                                                                                   // two iron hoops
+        for (let k = -rw; k <= rw; k++) { const yy = y + dy + Math.round((k * k) / (rw * 6)); P(top, x0 + k, yy, k < -rw / 3 ? '#7a6040' : k < rw / 3 ? '#4a3a2c' : '#2e2228'); P(top, x0 + k, yy + 1, '#140e14'); if (k % 5 === 0) P(top, x0 + k, yy + 2, '#2e2228'); }
+        for (let k = -rw + 2 + cut * 2; k <= rw - 2; k += 8 - cut * 2) {
+          const yy = y + dy + Math.round((k * k) / (rw * 6)), cy = yy - 6;
+          rect(top, x0 + k - 1, cy, 3, 6, (px) => (px === x0 + k - 1 ? '#f0e4c8' : px === x0 + k ? '#d0c0a0' : '#9a8a72'));                       // candle
+          P(top, x0 + k - 1, yy - 1, '#5a4430'); P(top, x0 + k + 1, yy - 1, '#5a4430');                                                           // cup
+          halo(top, x0 + k, cy - 3, 1, 11, '#ff9a40', 0.28, 1.5);
+          P(top, x0 + k, cy - 1, '#ffc050'); P(top, x0 + k, cy - 2, '#fff2b8'); P(top, x0 + k, cy - 3, '#ffd070'); P(top, x0 + k, cy - 4, '#ff9a30');   // flame
+        }
+      }
+      for (let k = 0; k < 6; k++) P(top, x0, y + 2 + k, k % 2 ? '#2e2228' : '#6a5438');                                                         // finial
+    }
+    return { sky, layers: [{ B: far, f: 0.06, yf: 0.04 }, { B: mid, f: 0.2, yf: 0.12 }, { B: top, f: 0.3, yf: 0, top: true }], particles: 'dust' };
+  };
+
+  // a riveted steel I-beam column, lit from the left, with an optional warm glow from below
+  function ibeam(B, x, y0, y1, w, pal, warm) {
+    for (let y = y0; y < y1; y++) for (let k = 0; k < w; k++) {
+      const flange = k < 3 || k >= w - 3, u = k / (w - 1);
+      let c = flange ? (k === 0 ? pal[3] : k < 3 ? pal[2] : k === w - 1 ? pal[0] : pal[1]) : (u < 0.5 ? pal[1] : pal[0]);
+      if (!flange && (y % 24 === 4 || y % 24 === 5) && (k === 4 || k === w - 5)) c = y % 24 === 4 ? pal[2] : pal[0];   // rivets
+      if (warm && y > warm[0] && (y - warm[0]) / (y1 - warm[0]) * (u + 0.2) > th(x + k, y) * 1.3) c = mix(c, warm[1], 0.35);
+      P(B, x + k, y, c);
+    }
+  }
+
+  // Gear Works: a foundry hall. High gridded windows, distant blast furnaces pouring iron into
+  // ladles through the smoke, a steel frame carrying a gantry crane, chains and hooks overhead
+  S.foundry = () => {
+    const sky = grad([[0, '#0a080c'], [0.3, '#16121a'], [0.55, '#241c22'], [0.72, '#36262a'], [0.86, '#4e3028'], [1, '#6a3a24']]);
+    // far: the far wall of the hall with its windows, smelters standing in the smoke in front of
+    // it; the whole lower half warms toward the glow of molten iron below the floor (no hard
+    // floor line anywhere, so nothing out here reads as a ledge)
+    const far = mk(), FW = ['#120e14', '#17121a', '#1d171e', '#241d22'];
+    const glowA = (y) => clamp((y - 140) / 170) * 0.62;
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      const wx0 = x % 80, wy = y - 34; let c;
+      if (wx0 >= 16 && wx0 < 64 && wy >= 0 && wy < 84) {                          // tall steel-framed window, dusk beyond
+        const gx = (wx0 - 16) % 12, gy = wy % 14, frame = wx0 < 18 || wx0 > 61 || wy < 2 || wy > 81;
+        c = frame || gx === 0 || gy === 0 ? '#0e0b10' : tone(['#261e24', '#30262a', '#3e3030', '#4c3a34'], clamp(0.2 + wy / 120 + (hash(Math.floor(x / 12) * 7 + Math.floor(wy / 14)) - 0.5) * 0.45), x, y);
+        if (!frame && gx !== 0 && gy !== 0 && hash(Math.floor(x / 12) * 31 + Math.floor(wy / 14) * 3) < 0.12) c = '#141016';   // a broken pane
+      } else c = tone(FW, clamp(0.45 - (y < 34 ? (34 - y) / 70 : 0)), x, y);
+      far.d[y * BW + x] = K(c);
+    }
+    const smelt = fbm(141, 64, 4);
+    const furnace = (x, base, w, h) => { // blast furnace: a stack on a hearth, uptake and downcomer, a hot-blast stove beside it
+      const S2 = ['#161114', '#1c1618', '#241c1e', '#2e2426'];
+      for (let y = base - h; y < BH; y++) {
+        const t = Math.min(1, (y - (base - h)) / h), ww = w * (t < 0.12 ? 0.45 + t * 3 : t < 0.7 ? 0.8 + (t - 0.12) * 0.35 : 1);
+        for (let k = -ww / 2; k <= ww / 2; k++) { const u = k / (ww / 2); P(far, x + k, y, k > ww / 2 - 1.5 && th(x + k, y) < t * 1.2 - 0.2 ? '#4a2418' : tone(S2, clamp(0.5 - u * 0.45 + ((y - base) % 9 === 0 ? -0.2 : 0)), x + k, y)); }   // rim-lit low on the right by the glow
+      }
+      rect(far, x - 2, base - h - 30, 4, 30, (px) => (px === x - 2 ? '#2e2426' : '#1c1618'));                    // uptake
+      line(far, x + 2, base - h - 26, x + w * 0.9, base - h * 0.4, '#1c1618', 3);                                   // downcomer
+      rect(far, x + w * 0.9 - 4, base - h * 0.4, 8, BH, (px) => (px < x + w * 0.9 - 2 ? '#2a2224' : '#181316'));    // hot-blast stove
+    };
+    for (const [x, h] of [[100, 120], [330, 96], [520, 132]]) furnace(x, 250, 34, h);
+    for (let i = 0; i < 6; i++) { const x = i * 107 + 50, h = 170 + (i * 53) % 60; rect(far, x, 262 - h, 7, BH, (px) => (px === x ? '#262022' : '#181416')); for (let k = 0; k < 3; k++) rect(far, x - 1, 262 - h + 6 + k * 40, 9, 2, '#120e10'); } // stacks
+    for (let y = 120; y < BH; y++) for (let x = 0; x < BW; x++) {                       // smoke, then the furnace glow rising from below
+      const n = smelt(x, y * 1.6), sm = sstep(0.45, 0.8, n) * 0.4 * clamp((y - 120) / 60);
+      if (sm > 0) L(far, x, y, '#3e302e', sm, 4);
+      L(far, x, y, '#6a3420', glowA(y) * (0.8 + 0.4 * n), 4);
+    }
+    for (const x of [100, 330, 520]) { // each furnace's taphole glowing at its foot, down at floor level inside the haze
+      halo(far, x, 262, 3, 24, '#9a401a', 0.35, 1.4, 0.8);
+      for (let y = 258; y <= 266; y++) for (let k = -3; k <= 3; k++) if (roundArch(k, y - 261, 7)) P(far, x + k, y, Math.abs(k) === 3 || y === 258 ? '#3a1a14' : y > 263 ? '#e8963a' : (k + y) % 3 === 0 ? '#a8401a' : '#d8702a');
+    }
+    // mid: the steel frame of the hall, a gantry crane girder across the top, a ladle on its chains
+    const mid = mk(), ST = ['#121418', '#1c2026', '#2a3038', '#3e4650'];
+    for (const X of [40, 360]) {
+      ibeam(mid, X, 70, BH, 16, ST, [180, '#7a3a1a']);
+      ibeam(mid, X + 120, 70, BH, 12, ST, [190, '#7a3a1a']);
+      for (let k = 0; k < 120; k += 2) { const t = k / 120; P(mid, X + 16 + k, 92 + t * 60, ST[1]); P(mid, X + 16 + k, 93 + t * 60, ST[0]); P(mid, X + 16 + k, 152 - t * 60, ST[1]); P(mid, X + 16 + k, 153 - t * 60, ST[0]); }   // X-bracing, high up
+    }
+    for (let x = 0; x < BW; x++) for (let y = 60; y < 78; y++) {                                       // the crane girder
+      const j = y - 60; let c = j < 3 ? (j === 0 ? ST[3] : ST[2]) : j > 14 ? (j === 17 ? ST[0] : ST[1]) : ((x + j) % 18 < 2 || (x - j + 900) % 18 < 2) ? ST[1] : 0;
+      if (c) P(mid, x, y, c);
+    }
+    for (let x = 0; x < BW; x += 9) { P(mid, x, 61, '#56606a'); P(mid, x, 76, '#2a3038'); }
+    const ladle = (x, y0, y) => {
+      rect(mid, x - 14, y0, 28, 6, (px, py, i, j) => (j === 0 ? ST[3] : i < 3 ? ST[2] : ST[1]));            // trolley
+      for (const s of [-1, 1]) for (let k = 0; k < y - y0 - 6; k++) P(mid, x + s * (10 - k * 0.12), y0 + 6 + k, k % 4 < 2 ? ST[2] : ST[0]);
+      ell(mid, x, y + 12, 16, 14, (px, py, u, v) => (v < -0.7 ? 0 : u < -0.55 ? '#3a3036' : u > 0.4 ? '#141012' : '#241c20'));   // the bucket
+      for (let k = -14; k <= 14; k++) { P(mid, x + k, y + 3, k < -6 ? '#4a3c40' : '#2e2428'); P(mid, x + k, y + 2, mix('#ff9a40', '#7a3018', Math.abs(k) / 16)); }  // rim, the iron inside glowing
+      halo(mid, x, y + 1, 6, 22, '#c05a20', 0.25, 1.4, 1.6);
+    };
+    ladle(250, 78, 122); ladle(570, 78, 104);
+    // top: chains and hooks hanging from the roof trusses
+    const top = mk(), CH = ['#0a0a0e', '#22242a', '#3e424a'];
+    for (const [x, len, hook] of [[60, 70, 1], [92, 44, 0], [196, 90, 1], [308, 56, 1], [420, 80, 0], [452, 62, 1], [540, 96, 1]]) {
+      chainV(top, x, 0, len, CH);
+      if (hook) { for (let k = 0; k < 7; k++) { const a = k / 6 * Math.PI * 1.1; P(top, x + Math.sin(a) * 3 - 1, len + 2 + (1 - Math.cos(a)) * 3, k < 3 ? CH[2] : CH[1]); } P(top, x, len, CH[2]); P(top, x, len + 1, CH[1]); }
+      else { rect(top, x - 3, len, 7, 8, (px, py, i, j) => (j === 0 ? CH[2] : i < 2 ? CH[2] : i > 4 ? CH[0] : CH[1])); P(top, x, len + 3, CH[0]); }   // pulley block
+    }
+    for (let x = 0; x < BW; x++) for (let y = 0; y < 14; y++) { const j = y; if (j > 10 || ((x + j) % 20 < 2) || ((x - j + 1000) % 20 < 2) || j < 2) P(top, x, y, j < 2 ? CH[0] : j > 11 ? CH[0] : CH[1]); }   // roof truss chord
+    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: mid, f: 0.16, yf: 0.1 }, { B: top, f: 0.28, yf: 0, top: true }], particles: 'sparks', foot: ['#120a0a', 0.4] };
+  };
+
+  // Baron Gloomhorn's forge citadel: a vast cavern of smelters tipping molten rock into
+  // channels, seen through the arches of a basalt hall whose piers hold roaring furnaces;
+  // great chains droop between the piers and across the vault
+  S.citadel = () => {
+    const sky = grad([[0, '#080305'], [0.35, '#160608'], [0.6, '#2a0c0c'], [0.78, '#46140e'], [0.9, '#6a2410'], [1, '#8a3414']]);
+    // far: the cavern. Its walls drip with distant lava falls; crucibles on gantries pour into channels
+    const far = mk(), cav = fbm(151, 80, 4);
+    const cw = ridge(152, 1, [1, 2, 3, 5, 8]);
+    for (let x = 0; x < BW; x++) { // the cavern roof and walls close in from above
+      const r = 70 + cw(x) * 40;
+      for (let y = 0; y < r; y++) P(far, x, y, tone(['#0c0406', '#140608', '#1c0a0c', '#26100e'], clamp(0.3 + (y / r) * 0.5 + (cav(x, y) - 0.5) * 0.4), x, y));
+    }
+    for (let y = 60; y < BH; y++) for (let x = 0; x < BW; x++) {                           // heat haze and the glow of the channels below
+      const n = cav(x * 1.3, y * 2);
+      L(far, x, y, '#5a1a10', clamp((y - 130) / 150) * 0.6 * (0.8 + 0.4 * n), 4);
+      if (y > 240) L(far, x, y, '#a83a14', clamp((y - 240) / 80) * 0.5, 4);
+    }
+    const smelter = (x, base, h, w) => { // a blast furnace: flared hearth, bellied bosh, tapering stack, hood and chimney
+      const S3 = ['#100507', '#170809', '#200b0c', '#2c0f0e', '#3a1410'];
+      const prof = (t) => (t < 0.08 ? 0.5 + t * 2.5 : t < 0.55 ? 0.7 + (t - 0.08) * 0.55 : t < 0.8 ? 0.96 : 0.96 + (t - 0.8) * 0.3);
+      for (let y = base - h; y < BH; y++) {
+        const t = Math.min(1.05, (y - (base - h)) / h), ww = w * prof(t);
+        for (let k = -ww / 2; k <= ww / 2; k++) {
+          const u = k / (ww / 2), ring = (y - base + 400) % 18 < 2;
+          let c = tone(S3, clamp(0.35 + u * 0.3 - (ring ? 0.22 : 0) + (u > 0.55 ? t * 0.45 : 0) - (u < -0.8 ? 0.2 : 0)), x + k, y);
+          if (ring && (k | 0) % 6 === 0) c = S3[3];                                                                   // rivets on the hoops
+          P(far, x + k, y, c);
+        }
+      }
+      rect(far, x - 3, base - h - 30, 6, 30, (px) => (px < x - 1 ? '#160808' : px > x + 1 ? '#0e0406' : '#200b0c'));  // chimney
+      for (const [vy, vx] of [[0.4, 0.2], [0.62, -0.15]]) { const yy = Math.round(base - h + vy * h), xx = Math.round(x + vx * w); rect(far, xx, yy, 1, 5, (px, py, i, j) => (j < 2 ? '#d8702a' : '#9a3a16')); halo(far, xx, yy + 2, 1, 6, '#6a2010', 0.3, 1.5); }   // vent slits
+      const ty = base - 9, tx = Math.round(x + w * 0.1);                                                               // the hearth door, roaring
+      halo(far, tx, ty, 3, 22, '#a83c16', 0.4, 1.4, 0.8);
+      for (let y = ty - 6; y <= ty + 4; y++) for (let k = -4; k <= 4; k++) if (roundArch(k, y - (ty - 2), 9)) P(far, tx + k, y, Math.abs(k) > 3 || y === ty - 6 ? '#3a1410' : y > ty + 1 ? '#ffb050' : (k + y) % 3 === 0 ? '#a8361a' : '#f08030');
+    };
+    for (const [x, h, w] of [[52, 150, 40], [214, 118, 32], [372, 168, 44], [536, 130, 34]]) smelter(x, 262, h, w);
+    for (let y = 230; y < BH; y++) for (let x = 0; x < BW; x++) L(far, x, y, '#8a3012', clamp((y - 230) / 90) * 0.55, 4);   // their feet sink into the glow
+    // mid: the hall. Basalt piers, each with a furnace mouth, carry round arches open to the cavern
+    const mid = mk(), BS = ['#0a0406', '#12080a', '#1a0c0e', '#241214', '#301a1a'];
+    const PIER = 64, ARCH = 320 - PIER;
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      const px = ((x + 32) % 320), inPier = px < PIER, ax = px - PIER - ARCH / 2;
+      let open = !inPier && roundArch(ax, y - 150, ARCH - 8);                                // the arch opening
+      if (open) continue;
+      const row = Math.floor(y / 14), bx = (x + (row & 1) * 16) % 32, joint = y % 14 === 0 || bx === 0;
+      let v = 0.42 + (hash(row * 47 + Math.floor((x + (row & 1) * 16) / 32)) - 0.5) * 0.3 - (y < 90 ? (90 - y) / 200 : 0);
+      if (!inPier) { const d = Math.hypot(ax, Math.min(0, y - 150)) - (ARCH - 8) / 2; if (d < 10 && y < 150) v += 0.3 * (1 - d / 10) - (ax > 0 ? 0.25 : 0); }   // voussoirs catch the cavern light
+      if (inPier && px > PIER - 4) v -= 0.25;
+      if (inPier && px < 3) v += 0.25;
+      let c = joint ? BS[0] : tone(BS, clamp(v), x, y);
+      if (y > 170) c = mix(c, '#5a1a10', clamp((y - 170) / 150) * 0.5);                      // warmed from below
+      mid.d[y * BW + x] = K(c);
+    }
+    const furnaceMouth = (cx, y0) => { // arched furnace door in the pier: grate bars over a roaring fire
+      const w = 30, h = 40;
+      for (let y = y0 - 8; y < y0 + h + 6; y++) for (let k = -w / 2 - 5; k <= w / 2 + 5; k++) {
+        const dx = k, dy = y - (y0 + 14), inner = roundArch(dx, dy, w) && y >= y0 && y < y0 + h, rim = roundArch(dx, dy, w + 10) && y >= y0 - 6 && y < y0 + h + 5;
+        if (inner) {
+          const heat = clamp(1 - (y - y0) / h * 0.3 - Math.abs(dx) / w * 0.8);
+          let c = tone(['#5a140c', '#a8301a', '#e8641c', '#ffa040', '#ffd880'], clamp(heat * 0.9 - (y0 + h - y < 5 ? 0.3 : 0)), cx + k, y);
+          if (k % 6 === 0 || (y - y0) % 13 === 12) c = (y - y0) % 13 === 12 ? '#1a0806' : '#2a0e08';                  // grate
+          P(mid, cx + k, y, c);
+        } else if (rim) P(mid, cx + k, y, dx < 0 ? '#4a2014' : '#1e0c0a');
+      }
+      halo(mid, cx, y0 + 22, w * 0.5, w * 1.5, '#8a2a12', 0.3, 1.4, 0.8);
+    };
+    for (const X of [0, 320]) furnaceMouth(X, 198);                                         // piers are centred on x = 0 and 320
+    for (const X of [0, 320]) for (let i = 0; i < 2; i++) { // chains drooping from the piers across the arch, low swags under the crown
+      const y0 = 120 + i * 18;
+      chainSag(mid, X + 30, y0, X + 290, y0, 26 + i * 12, ['#0a0406', '#2e1612', '#4a2418']);
+    }
+    // top: great chains swagged across the vault, one carrying a hanging cage
+    const top = mk(), CH = ['#080304', '#241010', '#40201a'];
+    chainSag(top, -20, 4, 300, 4, 58, CH); chainSag(top, 300, 4, 660, 4, 42, CH);
+    chainSag(top, 120, 0, 460, 0, 30, CH);
+    { const cx = 470, y0 = 0, len = 60; chainV(top, cx, y0, len, CH); // a gibbet cage
+      for (let y = len; y < len + 26; y++) for (let k = -9; k <= 9; k++) { const edge = Math.abs(k) === 9 || y === len || y === len + 25; const bar = k % 4 === 0; if (edge || bar) P(top, cx + k, y, k < 0 ? CH[2] : CH[1]); }
+      for (let k = -6; k <= 6; k++) P(top, cx + k, len - 1 - Math.round((36 - k * k) / 12), CH[2]); }
+    return { sky, layers: [{ B: far, f: 0.05, yf: 0.04 }, { B: mid, f: 0.18, yf: 0.1 }, { B: top, f: 0.3, yf: 0, top: true }], particles: 'embers', foot: ['#160606', 0.4] };
   };
 })();
