@@ -1,5 +1,7 @@
 # Jump World Jamie
 
+![Jump World Jamie](docs/logo.png)
+
 An original 2D side-scrolling platformer starring **Jamie**. You play it in
 **landscape** on a phone with a touch d-pad and buttons, or on a computer with
 a keyboard or gamepad.

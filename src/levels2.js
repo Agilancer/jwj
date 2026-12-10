@@ -62,7 +62,7 @@
     m.set(188, 13, 'E');
     add({
       name: 'Frosty Peaks', short: '6 FROSTY PEAKS', theme: 'snow', music: 'snow', tagline: 'SLIPPERY SLOPES & FALLING ICE!', secrets: 3, par: 230,
-      rooms: { main: m.room(), igloo: bonusRoom('snow', { back: 'main', backDoor: 1, gem: 1, coinBricks: 6, item: 'frost', music: 'map' }) },
+      rooms: { main: m.room(), igloo: bonusRoom('snow', { back: 'main', backDoor: 1, gem: 1, coinBricks: 6, item: 'gale', music: 'map' }) },
     });
   })();
 
@@ -143,7 +143,7 @@
     const m = new R(210);
     m.ground(0, 14, 13);
     m.set(3, 12, '@');
-    m.lucky(9, 9, 'rocket');
+    m.lucky(9, 9, 'cloud');
     m.e(12, 12, 'frog');
     // intro: static clouds, then a sliding cloud
     m.str(17, 11, '---'); m.str(22, 10, '---');
@@ -214,7 +214,7 @@
     m.ground(0, 205);
     m.fill(0, 0, 205, 1, '#');
     m.set(3, 13, '@');
-    m.lucky(9, 10, 'hardhat');
+    m.lucky(9, 10, 'drill');
     m.e(16, 13, 'gearbot');
     // intro: conveyor floor and a horizontal saw
     m.fill(20, 14, 34, 14, '>');
@@ -262,7 +262,7 @@
     m.set(190, 13, 'E');
     add({
       name: 'Gear Works', short: '9 GEAR WORKS', theme: 'factory', music: 'factory', tagline: 'MIND THE MACHINERY!', secrets: 4, par: 250,
-      rooms: { main: m.room({ bgwall: 'windows' }), vault: bonusRoom('factory', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: 'heart' }) },
+      rooms: { main: m.room({ bg: 'foundry' }), vault: bonusRoom('factory', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: 'heart' }) },
     });
   })();
 
@@ -300,7 +300,7 @@
     // the forge approach: imps, a flame block, then a coin trail that runs straight into
     // the wall of a forge chimney (its face is fake: the forge door hides behind it)
     m.e(108, 13, 'imp'); m.e(116, 7, 'wisp:2:1.3:1');
-    m.str(112, 10, 'b!b'); m.items.push({ x: 113, y: 10, item: 'flame' });
+    m.str(112, 10, 'b!b'); m.items.push({ x: 113, y: 10, item: 'hammer' });
     m.fill(118, 2, 122, 3, '#'); m.fill(118, 10, 122, 13, '#');
     m.fill(118, 12, 120, 13, 'f');
     m.coins(115, 13, 3);
@@ -323,7 +323,7 @@
     m.fill(166, 2, 175, 13, '#'); m.fill(166, 11, 167, 13, 'f');
     m.fill(168, 11, 174, 13, '.'); m.set(173, 13, '3'); m.set(170, 13, '+'); m.coins(168, 12, 2);
     // the Baron's arena
-    const t = new R(34, 16, { theme: 'lava', music: 'boss', bossGoal: [29, 13], bgwall: 'windows' });
+    const t = new R(34, 16, { theme: 'lava', music: 'boss', bossGoal: [29, 13], bg: 'citadel' });
     t.fill(0, 0, 33, 1, '#'); t.ground(0, 33, 14); t.fill(0, 0, 0, 15, '#'); t.fill(33, 0, 33, 15, '#');
     t.door(2, 13, {});
     t.set(5, 9, 'T'); t.set(12, 7, 'T'); t.set(21, 7, 'T'); t.set(28, 9, 'T');
@@ -333,7 +333,7 @@
     t.e(24, 13, 'boss:baron');
     add({
       name: 'Molten Citadel', short: '10 MOLTEN CITADEL', theme: 'lava', music: 'lava', tagline: 'FACE BARON GLOOMHORN!', secrets: 3, par: 280, boss: true,
-      rooms: { main: m.room({ bgwall: 'windows' }), forge: bonusRoom('lava', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), citadel: t.room() },
+      rooms: { main: m.room({ bg: 'citadel' }), forge: bonusRoom('lava', { back: 'main', backDoor: 1, gem: 1, coinBricks: 8, item: '1up' }), citadel: t.room() },
     });
   })();
 })();

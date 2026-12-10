@@ -114,8 +114,23 @@
     F.raw(ctx, str, x, y, style.color || '#fff', s);
     return w;
   };
-  // gradient text (for logos): draws glyph mask then fills rows with gradient colors
+  // gradient text (for logos): draws glyph mask then fills rows with gradient colors.
+  // Each distinct (text, scale, colours, outline, depth) is built once and cached, so it is
+  // safe to call every frame (the HUD boss card and the menus do).
+  const gradCache = new Map();
   F.gradient = (ctx, str, x, y, scale, colors, outline, depth) => {
+    str = String(str);
+    const key = str + '|' + scale + '|' + colors.join(',') + '|' + (outline || '') + '|' + (depth || 0);
+    let c = gradCache.get(key);
+    if (!c) {
+      if (gradCache.size > 400) gradCache.clear();
+      c = buildGradient(str, scale, colors, outline, depth);
+      gradCache.set(key, c);
+    }
+    ctx.drawImage(c, Math.round(x - 4), Math.round(y - 4));
+    return c;
+  };
+  function buildGradient(str, scale, colors, outline, depth) {
     const w = F.width(str, scale), h = GH * scale;
     const c = J.makeCanvas(w + 8, h + 8 + (depth || 0));
     const m = J.makeCanvas(w, h);
@@ -130,10 +145,30 @@
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 3) c.ctx.drawImage(o, 4 + dx, 4 + dy);
     }
     c.ctx.drawImage(g, 4, 4);
-    // highlight line
-    c.ctx.globalCompositeOperation = 'source-atop';
-    ctx.drawImage(c, Math.round(x - 4), Math.round(y - 4));
     return c;
+  }
+  // the 5x7 bitmap of a character: 7 strings of 5, '#' = ink (for bevelled logo letters)
+  F.glyph = (ch) => G[norm(String(ch))];
+  // longest prefix of str (cut at a space when possible) that fits maxW pixels
+  F.fit = (str, maxW, scale = 1) => {
+    str = String(str);
+    if (F.width(str, scale) <= maxW) return str;
+    const n = Math.max(1, Math.floor((maxW / scale + 1) / ADV) - 1);
+    let s = str.slice(0, n);
+    const sp = s.lastIndexOf(' ');
+    if (sp > n * 0.6) s = s.slice(0, sp);
+    return s.replace(/[\s\-.,:]+$/, '') + '.';
+  };
+  // word-wrap into lines no wider than maxW pixels
+  F.wrap = (str, maxW, scale = 1) => {
+    const words = String(str).split(' '), lines = [];
+    let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (F.width(t, scale) <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
   };
   F.GH = GH; F.ADV = ADV;
   J.font = F;
