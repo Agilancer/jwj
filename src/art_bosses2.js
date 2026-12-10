@@ -187,7 +187,7 @@
   }
   leaf('th_leaf', 26, 2); leaf('th_leaf_up', 26, 7); leaf('th_leaf_dn', 26, -5);
   // ---- rooted base: calyx bulb in a fan of leaves, roots gripping the soil
-  function thBase(name, pose) {
+  function thBase(name, pose, open) {
     const g = P(84, 44), by = 42;
     if (pose === 0) {
       for (const [x, d] of [[10, -1], [74, 1]]) g.limb([[42 + d * 14, by - 6], [42 + d * 24, by - 9], [x, by - 1]], [7, 6, 3], ROOT);
@@ -212,14 +212,28 @@
       }
     }
     const cy = pose === 0 ? by - 12 : by - 20;
-    g.ell(42, cy, 15, 12, 'fghij');
-    // calyx sepals and thorns
-    for (const d of [-1, 0, 1]) g.poly([[42 + d * 9 - 5, cy - 6], [42 + d * 11, cy - 17], [42 + d * 9 + 5, cy - 6]], 'ghij', { light: 0.1 });
-    g.st(31, cy - 1, ['w', 'W']); g.st(52, cy + 1, ['w', 'W']); g.st(41, cy + 3, ['w', 'W']); g.st(36, cy + 7, ['W']); g.st(48, cy + 7, ['W']);
+    if (!open) {
+      g.ell(42, cy, 15, 12, 'fghij');
+      // calyx sepals and thorns
+      for (const d of [-1, 0, 1]) g.poly([[42 + d * 9 - 5, cy - 6], [42 + d * 11, cy - 17], [42 + d * 9 + 5, cy - 6]], 'ghij', { light: 0.1 });
+      g.st(31, cy - 1, ['w', 'W']); g.st(52, cy + 1, ['w', 'W']); g.st(41, cy + 3, ['w', 'W']); g.st(36, cy + 7, ['W']); g.st(48, cy + 7, ['W']);
+    } else {
+      // split open: the calyx peels back into four sepals around the glowing crimson heart
+      for (const d of [-1, 1]) {
+        g.poly([[42 + d * 4, cy + 4], [42 + d * 22, cy - 14], [42 + d * 19, cy - 4], [42 + d * 13, cy + 8]], 'ghij', { light: d < 0 ? 0.25 : -0.05 });
+        g.poly([[42 + d * 2, cy + 2], [42 + d * 10, cy - 19], [42 + d * 13, cy - 8], [42 + d * 9, cy + 6]], 'ghij', { light: d < 0 ? 0.3 : 0.05 });
+      }
+      g.ell(42, cy + 2, 15, 9, 'fghij', { clip: (x, y) => y >= cy - 1 });
+      g.ell(42, cy - 4, 10, 10, BULB, { light: 0.1 });
+      g.st(36, cy - 11, [' ee ', 'ewwe', 'ewe ', ' e  ']); g.st(48, cy - 2, ['e', 'd']);
+      g.st(39, cy - 7, ['   Z   ', '  ZYZ  ', ' ZYHYZ ', 'ZYHGHYZ', ' ZYHYZ ', '  ZYZ  ', '   Z   ']); // golden core
+      g.st(31, cy + 3, ['w', 'W']); g.st(52, cy + 4, ['w', 'W']); g.st(36, cy + 8, ['W']); g.st(48, cy + 8, ['W']);
+    }
     g.tint((x, y) => y > cy + 6 && Math.abs(x - 42) < 12, { h: 'g', i: 'h', j: 'i' });
     return g.out(name, TP, { ax: 42, ay: by + 1 });
   }
   thBase('th_base', 0); thBase('th_legs1', 1); thBase('th_legs2', 2);
+  thBase('th_base_open', 0, true); thBase('th_legs1_open', 1, true);
   // ---- thorn vine (tileable 16x16 body, tip) and the rumbling mound
   { const g = P(20, 16); g.limb([[10, -2], [8, 4], [12, 12], [10, 18]], [7, 7, 7, 7], GRN);
     g.st(1, 3, ['wW  ', ' yWg']); g.st(15, 9, ['  Ww', 'gWy ']); g.st(13, 1, [' Ww', 'Wy ']); g.st(2, 12, ['wW ', ' yW']);
@@ -298,16 +312,30 @@
     return g.out(name, PP, { ax: 26, ay: 24 });
   }
   phBody('ph_body1', 0, 0); phBody('ph_body2', 0, 1); phBody('ph_open1', 1, 0); phBody('ph_open2', 1, 1);
-  // bowing torso (bent forward, coat thrown open, heart cavity toward the audience)
-  { const g = P(56, 60);
-    g.limb([[22, 32], [20, 43], [14, 52], [6, 56]], [20, 15, 8, 2], ECTO);
-    g.poly([[10, 26], [2, 46], [9, 42], [16, 34]], COAT, { light: -0.2 }); g.poly([[18, 30], [14, 50], [21, 44], [26, 34]], COAT, { light: -0.1 });
-    g.poly([[10, 20], [26, 8], [46, 14], [44, 30], [28, 36], [12, 34]], COAT, { light: 0.15 });
-    g.ell(34, 22, 9, 9.5, 'KN', { flat: -0.9 });
-    for (let k = 0; k < 3; k++) g.st(27, 18 + k * 4, ['V      V', ' WV  VW ']);
-    g.ell(16, 20, 6, 4, BRASS); g.ell(44, 14, 5, 4, BRASS);
-    g.st(40, 30, ['RS SR', 'RRSRR']);
-    g.out('ph_bow', PP, { ax: 26, ay: 24 }); }
+  // low poses: the same torso rotated about the waist (anchor = waist). bow: bent forward, coat
+  // thrown open, tail streaming back along the stage. slump: knocked out, leaning back, tail curled.
+  // boss2.js places the head, heart and gloves with PH_POSE (same maths).
+  J.PH_POSE = { bow: 0.95, slump: -0.4, wx: 34, wy: 44 };
+  function phPose(name, pose) {
+    const g = P(72, 62), rot = J.PH_POSE[pose], WX = 34, WY = 44, T = (pts) => pts.map(([x, y]) => [x + 8, y + 10]);
+    if (pose === 'bow') g.limb([[WX - 2, WY], [WX - 10, WY + 8], [WX - 22, WY + 13], [WX - 32, WY + 12]], [18, 13, 7, 2], ECTO);
+    else g.limb([[WX, WY], [WX + 4, WY + 9], [WX + 16, WY + 13], [WX + 25, WY + 9], [WX + 27, WY + 4]], [18, 14, 8, 4, 1], ECTO);
+    g.rot(rot, WX, WY);
+    if (pose === 'bow') { g.poly(T([[14, 30], [4, 52], [11, 47], [15, 50], [20, 36]]), COAT, { light: -0.2 }); g.poly(T([[32, 32], [40, 51], [34, 47], [29, 50], [26, 38]]), COAT, { light: -0.1 }); }
+    else { g.poly([[WX - 14, WY - 6], [WX - 22, WY + 9], [WX - 12, WY + 6], [WX - 4, WY + 9], [WX - 2, WY]], COAT, { light: -0.2 }); }
+    g.poly(T([[12, 9], [38, 9], [41, 22], [36, 37], [15, 37], [9, 22]]), COAT, { light: 0.15 });
+    g.ell(34, 32, 9.5, 11, 'KN', { flat: -0.9 });
+    g.poly(T([[12, 9], [18, 9], [15, 24], [17, 36], [14, 37], [8, 22]]), COAT, { light: 0.3 });
+    g.poly(T([[34, 9], [40, 9], [43, 22], [38, 37], [35, 36], [37, 24]]), COAT, { light: -0.05 });
+    for (const k of [0, 1, 2]) { g.px(30, 26 + k * 4, 'V'); g.px(38, 26 + k * 4, 'V'); g.px(31, 27 + k * 4, 'W'); g.px(37, 27 + k * 4, 'W'); }
+    g.ell(20, 21, 6, 4, BRASS, { light: 0.1 }); g.ell(47, 21, 6, 4, BRASS, { light: 0.1 });
+    for (let k = 0; k < 11; k++) g.px(23 + k * 2, 46, k % 2 ? 'H' : 'Y');
+    g.rot();
+    const nx = WX + Math.sin(rot) * 25, ny = WY - Math.cos(rot) * 25;
+    g.st(Math.round(nx) - 3, Math.round(ny) - 1, ['RS SR', 'RRSRR', 'rR Rr']);
+    return g.out(name, PP, { ax: WX, ay: WY });
+  }
+  phPose('ph_bow', 'bow'); phPose('ph_slump', 'slump');
   function phHead(name, mood) {
     const g = P(42, 40);
     // wild swept-back mane
@@ -340,8 +368,12 @@
   // heart
   for (let f = 0; f < 2; f++) { const g = P(18, 17), r = 4 + f * 0.6; g.ell(6, 6, r, r, 'rRST'); g.ell(12, 6, r, r, 'rRST', { join: true }); g.poly([[1.5 - f * 0.5, 7], [16.5 + f * 0.5, 7], [9, 15 + f]], 'rRS', { join: true, light: 0.1 }); g.st(4, 3, ['Tw', 'T ']); g.out('ph_heart' + (f + 1), PP, { ax: 9, ay: 8 }); }
   // notes: eighth, beamed pair, and the golden bouncing note
-  { const g = P(12, 16); g.ell(4.5, 11.5, 3.5, 2.8, 'nMj', { rot: -0.4 }); g.rect(7, 2, 2, 9, 'M'); g.st(8, 1, ['jj', 'Mjj', ' MM', '  M']); g.out('ph_note1', Object.assign({}, PP, { o: '#58c8ff' }), { ax: 6, ay: 8 }); }
-  { const g = P(18, 16); g.ell(4.5, 12, 3.5, 2.8, 'nMj', { rot: -0.4 }); g.ell(12.5, 10.5, 3.5, 2.8, 'nMj', { rot: -0.4 }); g.rect(7, 3, 2, 9, 'M'); g.rect(15, 2, 2, 8, 'M'); g.st(7, 1, ['   jjjjjjj', 'jjjMMMMMMM', 'MMM']); g.out('ph_note2', Object.assign({}, PP, { o: '#ff9ad8' }), { ax: 9, ay: 8 }); }
+  // low notes are cyan eighths (jump them), high notes are pink beamed pairs (stay grounded)
+  { const g = P(16, 20); g.ell(5.5, 14.5, 5, 4, 'bcde', { rot: -0.4, light: 0.25 }); g.rect(9, 2, 3, 12, 'd'); g.rect(11, 2, 1, 12, 'c'); g.st(10, 1, ['ee', 'eee', 'ddee', '  dde', '   dd', '    d']); g.st(3, 12, ['ee', 'ew']);
+    g.out('ph_note1', PP, { ax: 8, ay: 10 }); }
+  { const g = P(24, 20); g.ell(5, 15, 4.8, 3.8, 'rRST', { rot: -0.4, light: 0.25 }); g.ell(16, 13.5, 4.8, 3.8, 'rRST', { rot: -0.4, light: 0.25 }); g.rect(8, 4, 3, 11, 'S'); g.rect(19, 3, 3, 10, 'S'); g.rect(10, 4, 1, 11, 'R'); g.rect(21, 3, 1, 10, 'R');
+    g.st(8, 1, ['           TT', '     TTTTTTTT', 'TTTTTSSSSSSSS', 'SSSSSRRR']); g.st(2, 13, ['TT', 'Tw']); g.st(13, 11, ['TT', 'Tw']);
+    g.out('ph_note2', PP, { ax: 12, ay: 10 }); }
   for (let f = 0; f < 2; f++) { const g = P(20, 24); g.ell(8, 16 + f, 6.5, 5 - f * 0.6, BRASS, { rot: -0.3 }); g.rect(13, 3 + f, 2, 13, 'Y'); g.st(14, 2 + f, ['ZZ', 'YZZ', ' YYZ', '  HY', '   H']); g.st(5, 14 + f, ['K K', '   ', 'KKK']); g.st(4, 12 + f, ['Z']); g.out('ph_gold' + (f + 1), Object.assign({}, PP, { o: '#6a3a10' }), { ax: 9, ay: 22 }); }
   // flying instruments (ghostly, face right)
   { const g = P(34, 16); g.ell(9, 8, 7, 6, WOOD); g.ell(17, 8, 5.5, 5, WOOD, { join: true }); g.rect(21, 7, 9, 2, 'u'); g.st(30, 5, ['vv', 'vxv', 'vxv', 'vv']); g.rect(3, 8, 26, 1, 'W'); g.st(8, 5, ['u', ' u']); g.st(8, 10, [' u', 'u']); g.st(13, 4, ['K']); g.st(13, 12, ['K']); g.out('ph_violin', Object.assign({}, PP, { o: '#58c8ff' }), { ax: 17, ay: 8 }); }
@@ -374,6 +406,173 @@
     for (let x = 28; x < 60; x += 8) { g.st(x, 122, ['YZ', 'HY']); g.st(208 - x - 2, 122, ['YZ', 'HY']); g.st(x, 132, ['RS', 'rR']); g.st(208 - x - 2, 132, ['BW', 'aB']); }
     g.rect(18, 146, 172, 4, 'u'); g.rect(22, 110, 1, 36, 'y'); g.rect(185, 110, 1, 36, 'u');
     g.st(cx - 7, 105, ['    YYYYY    ', '  YYZZZZZYY  ', ' YZZ  Y  ZZY ', ' YZ   YY  ZY ', ' YZ   Y Y ZY ', ' YZ YYY   ZY ', ' YZZYYY  ZZY ', '  YYZZZZZYY  ', '    YYYYY    ']);
-    g.out('ph_organ', Object.assign({}, PP, { G: '#3a1e1c', H: '#7a4a1c', Y: '#b88a2c', Z: '#e8c868', u: '#1e0e1c', v: '#3c1c26', x: '#5c3030', y: '#7c4a3a', w: '#d8d4e8', V: '#7a78a8' }), { ax: cx, ay: 150 }); }
+    g.out('ph_organ', Object.assign({}, PP, { o: '#120a18', G: '#24141e', H: '#4e3024', Y: '#7a5a34', Z: '#a8864e', u: '#140a14', v: '#26121c', x: '#3a1e24', y: '#54302e', w: '#a8a4c0', V: '#5a5880', K: '#0c0610', R: '#8a1c2c', S: '#b84a54', B: '#3a7aa0', a: '#1c3a50' }), { ax: cx, ay: 150 }); }
   { const g = P(10, 10); g.ell(5, 4, 3.5, 3.5, 'rRS'); g.st(4, 3, ['r']); g.st(4, 7, ['b', 'bc', 'b']); g.out('ph_rose', PP, { ax: 5, ay: 5 }); }
+
+  // =====================================================================================
+  // JESTER JANGLES
+  // A puppet: head, torso, gloves, shoes and props are sprites; arms, legs, the springs and the
+  // three hat prongs (with their bells) are drawn procedurally by boss2.js.
+  // =====================================================================================
+  const JP = {
+    o: '#2a1631', K: '#1a0a20', w: '#ffffff',
+    U: '#a888b0', V: '#dcc8dc', W: '#fff2ea',                 // face paint
+    r: '#9a0c28', R: '#ee2a40', S: '#ff8a90',                 // nose / lips
+    p: '#34186a', q: '#6230b0', s: '#9a62ec', t: '#d2acff',   // purple
+    G: '#8a4a10', H: '#d8901c', Y: '#ffd23e', Z: '#fff6a8',   // gold
+    a: '#0c4656', b: '#168a8a', c: '#36c8b0', d: '#a0f4dc',   // teal
+    e: '#740c2c', f: '#d0243e', g: '#ff6a6a', h: '#ffb4a8',   // red
+    B: '#1e3a9a', C: '#3a7ae6', D: '#94ccff', E: '#e4f4ff',   // blue
+    N: '#3a3450', M: '#6a6488', L: '#a49ec0',                 // iron / grey
+  };
+  J.JG_PAL = JP;
+  const PUR = 'pqst', GLD = 'GHYZ', TEA = 'abcd', RED = 'efgh', BLU = 'BCDE', FACE = 'UVWW';
+  // head (faces right), anchor = chin. mood: idle grin angry dizzy hurt whistle shock
+  function jgHead(name, mood, bald) {
+    const g = P(40, 36), FX = 19, FY = 21;
+    // red curls poking out at the back, then the face
+    g.ell(7, 20, 4, 4.5, RED, { light: 0.2 }); g.ell(6, 25, 3.2, 3.2, RED, { light: 0.1 }); g.ell(9, 15, 3.5, 3, RED, { light: 0.3 });
+    g.ell(FX, FY, 12, 11.5, 'UVWw', { light: 0 });
+    if (!bald) {
+      const cap = [[6, 17], [7, 10], [12, 5], [19, 3], [26, 5], [31, 10], [32, 17], [26, 14], [19, 13], [12, 14]];
+      g.poly(cap, PUR, { light: 0.2, clip: (x) => x < 19 }); g.poly(cap, GLD, { light: 0.2, clip: (x) => x >= 19, join: true });
+      for (let x = 7; x <= 31; x++) { const y = Math.round(16 - Math.sin((x - 7) / 24 * Math.PI) * 3); g.px(x, y, x % 4 < 2 ? 'c' : 'b'); g.px(x, y + 1, 'a'); }
+      g.st(18, 12, ['d', 'c']);
+    } else { g.ell(18, 11, 7, 3, RED, { light: 0.3 }); }
+    // harlequin marks: a purple diamond over the back eye, a teal teardrop under the front eye
+    g.st(12, 15, [' s ', 'sts', ' s ']); g.st(25, 24, [' c ', 'cdc', 'cdc', ' b ']);
+    const E = {
+      idle: ['KKK', 'KwK', 'KKK', 'KKK'], grin: ['KKK', 'KwK', 'KKK', ' K '], angry: ['KK ', 'KwK', 'KKK', 'KKK'], dizzy: ['KKKK', 'K  K', 'K KK', 'KKKK'],
+      hurt: ['K  K', ' KK ', ' KK ', 'K  K'], whistle: ['    ', 'KKKK', ' KK ', '    '], shock: [' KK ', 'KwKK', 'KKKK', ' KK '],
+    }[mood];
+    g.st(13, 19, E); g.st(24, 19, E);
+    // brows
+    if (mood === 'angry') { g.st(12, 16, ['KK   ', '  KKK']); g.st(23, 16, ['  KK', 'KK  ']); }
+    else if (mood === 'hurt' || mood === 'dizzy') { g.st(12, 17, ['KKK']); g.st(24, 17, ['KKK']); }
+    else { g.st(12, 17, [' KK', 'K  ']); g.st(24, 17, ['KK ', '  K']); }
+    g.st(9, 25, ['SS']); g.st(29, 26, ['S']);
+    const M = {
+      idle: ['K        K', ' KRRRRRRK', '  KKKKKK'], grin: ['K          K', 'KKwwwwwwwwKK', ' KwKwKwKwwK', '  KRRRRRRK', '   KKKKKK'],
+      angry: [' KKKKKKKK', 'KwKwKwKwK', 'KKKKKKKKK'], dizzy: [' K  K  K', 'K KK KK'], hurt: ['  KKKKK', ' KwwwwwK', ' KRRRRRK', '  KKKKK'],
+      whistle: ['  KKK', '  KRK', '  KKK'], shock: ['  KKKK', ' KRRRRK', ' KRrrRK', '  KKKK'],
+    }[mood];
+    g.st(14, 27, M);
+    g.ell(31, 23, 3.8, 3.5, 'rRS', { light: 0.3 }); g.st(30, 21, ['w']);
+    return g.out(name, JP, { ax: FX, ay: 33 });
+  }
+  for (const m of ['idle', 'grin', 'angry', 'dizzy', 'hurt', 'whistle', 'shock']) jgHead('jg_head_' + m, m);
+  jgHead('jg_bald', 'dizzy', true);
+  // the hat on its own (the finale): same anchor as the heads, so the prongs fit it
+  {
+    const g = P(40, 20), cap = [[6, 17], [7, 10], [12, 5], [19, 3], [26, 5], [31, 10], [32, 17], [26, 14], [19, 13], [12, 14]];
+    g.poly(cap, PUR, { light: 0.2, clip: (x) => x < 19 }); g.poly(cap, GLD, { light: 0.2, clip: (x) => x >= 19, join: true });
+    for (let x = 7; x <= 31; x++) { const y = Math.round(16 - Math.sin((x - 7) / 24 * Math.PI) * 3); g.px(x, y, x % 4 < 2 ? 'c' : 'b'); g.px(x, y + 1, 'a'); }
+    g.st(18, 12, ['d', 'c']);
+    g.out('jg_hat', JP, { ax: 19, ay: 33 });
+  }
+  // torso: harlequin diamonds under a white ruff, teal belt; anchor = hip
+  {
+    const g = P(28, 26), dia = (x, y) => (Math.floor((x + y) / 6) + Math.floor((x - y + 60) / 6)) % 2 === 0;
+    g.ell(14, 15, 9.5, 9.5, PUR, { light: 0.15, clip: (x, y) => dia(x, y) }); g.ell(14, 15, 9.5, 9.5, GLD, { light: 0.15, clip: (x, y) => !dia(x, y), join: true });
+    for (let x = 5; x <= 23; x++) { g.px(x, 20, x % 5 === 2 ? 'Y' : 'b'); g.px(x, 21, 'a'); }
+    g.st(12, 19, ['YYY', 'YGY', 'YYY']);
+    g.ell(14, 6, 11, 3.6, FACE, { light: 0.4 });
+    for (let x = 4; x <= 24; x += 3) g.st(x, 8, ['UU']);
+    for (let x = 5; x <= 23; x += 3) g.px(x, 3, 'w');
+    g.out('jg_torso', JP, { ax: 14, ay: 24 });
+  }
+  { const g = P(10, 10); g.ell(5, 5, 3.6, 3.4, 'UVWw', { light: 0.3 }); g.st(5, 1, ['W']); g.st(2, 7, ['bb']); g.out('jg_glove', JP, { ax: 5, ay: 5 }); }
+  // curly-toed shoe (anchor = ankle), bell on the curl
+  { const g = P(18, 12); g.poly([[3, 3], [9, 4], [13, 6], [15, 3], [16, 6], [13, 10], [2, 10], [1, 6]], PUR, { light: 0.2 }); g.st(1, 9, ['qqqqqqqqqqq']); g.st(14, 0, [' Y ', 'YZY', 'GHG']); g.out('jg_shoe', JP, { ax: 5, ay: 4 }); }
+  { const g = P(8, 8); g.ell(4, 4, 2.7, 2.7, GLD, { light: 0.3 }); g.px(4, 6, 'G'); g.px(3, 3, 'Z'); g.out('jg_bell', JP, { ax: 4, ay: 3 }); }
+  A.variant('jg_dull', { G: '#3a3450', H: '#6a6488', Y: '#8a84a8', Z: '#b4aecc' });
+  // the giant ball: a six-panel beach ball, 24 frames of roll (15 degrees apart: one full turn)
+  for (let f = 0; f < 24; f++) {
+    const g = P(44, 44), R6 = [RED, 'UVWw', BLU, 'UVWw', GLD, 'UVWw'], cx0 = 22, cy0 = 22;
+    for (let k = 0; k < 6; k++) {
+      const a0 = k / 6 * TAU + f * TAU / 24;
+      g.ell(cx0, cy0, 20.5, 20.5, R6[k], { light: -0.12, join: k > 0, clip: (x, y) => { const a = ((Math.atan2(y + 0.5 - cy0, x + 0.5 - cx0) - a0) % TAU + TAU) % TAU; return a < TAU / 6; } });
+    }
+    g.ell(cx0, cy0, 4.5, 4.5, 'GHYZ', { light: 0.4 });
+    g.st(10, 8, ['ww', 'w']);
+    g.out('jg_ball' + f, JP, { ax: 22, ay: 43 });
+  }
+  // unicycle wheel, 3 frames of spokes
+  for (let f = 0; f < 3; f++) {
+    const g = P(26, 26); g.ell(13, 13, 11.5, 11.5, 'NML', { flat: 0.2 }); g.ell(13, 13, 9, 9, 'K', { flat: 0, join: true });
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI + f * Math.PI / 9; for (let d = -8; d <= 8; d++) g.px(13 + Math.cos(a) * d, 13 + Math.sin(a) * d, 'L'); }
+    g.ell(13, 13, 2.2, 2.2, GLD, { flat: 0.3 });
+    g.out('jg_wheel' + f, JP, { ax: 13, ay: 13 });
+  }
+  // juggling pin, 8 rotations (anchor = centre)
+  for (let k = 0; k < 8; k++) {
+    const g = P(20, 20), a = k / 8 * TAU; g.rot(a, 10, 10);
+    g.ell(10, 13, 3.4, 4.6, 'UVWw', { light: 0.3, rot: 0 }); g.ell(10, 7, 1.6, 3, 'UVWw', { join: true }); g.ell(10, 3.5, 1.8, 1.8, RED, { join: true });
+    g.poly([[7, 10], [13, 10], [13, 12], [7, 12]], RED, { join: true });
+    g.rot(); g.out('jg_pin' + k, JP, { ax: 10, ay: 10 });
+  }
+  // bomb (anchor = bottom centre), 2 frames of fuse spark
+  for (let f = 0; f < 2; f++) { const g = P(16, 18); g.ell(8, 11, 6, 6, 'KNML', { light: 0.2 }); g.st(7, 4, ['NN']); g.st(9, 2 - f, f ? ['  w', ' Y', 'H'] : [' Y ', 'YwY', ' H']); g.st(5, 8, ['L', 'LE']); g.st(7, 11, [' Y ', 'YYY', ' Y ']); g.out('jg_bomb' + (f + 1), JP, { ax: 8, ay: 17 }); }
+  // circus cannon (faces right, anchor = bottom centre), recoil frame
+  for (let f = 0; f < 2; f++) {
+    const g = P(46, 32), bx = f ? -3 : 0;
+    g.rot(-0.5, 20, 18); g.poly([[6 + bx, 13], [36 + bx, 12], [37 + bx, 24], [6 + bx, 23]], RED, { light: 0.2 }); g.poly([[35 + bx, 10], [40 + bx, 10], [40 + bx, 26], [35 + bx, 26]], GLD, { light: 0.2, join: true });
+    g.poly([[14 + bx, 12], [17 + bx, 12], [17 + bx, 24], [14 + bx, 24]], GLD, { join: true }); g.poly([[25 + bx, 12], [28 + bx, 12], [28 + bx, 24], [25 + bx, 24]], GLD, { join: true }); g.rot();
+    g.poly([[6, 30], [10, 18], [28, 18], [34, 30]], BLU, { light: 0.1 });
+    g.ell(20, 25, 6, 6, GLD, { light: 0.2 }); g.ell(20, 25, 2, 2, 'G', { flat: 0, join: true }); g.st(11, 26, ['Y']); g.st(29, 26, ['Y']);
+    g.out('jg_cannon' + (f + 1), JP, { ax: 20, ay: 31 });
+  }
+  { const g = P(14, 14); g.ell(7, 7, 5.5, 5.5, BLU, { light: 0.2 }); g.tint((x, y) => (x + y) % 5 < 2, { B: 'f', C: 'g', D: 'h', E: 'h' }); g.st(4, 3, ['ww']); g.out('jg_cball', JP, { ax: 7, ay: 7 }); }
+  // jack-in-the-box (anchor = bottom centre): closed and open
+  for (let f = 0; f < 2; f++) {
+    const g = P(30, 32), top = 8;
+    g.poly([[3, top + 4], [27, top + 4], [27, 31], [3, 31]], RED, { light: 0.25 });
+    g.poly([[3, top + 4], [7, top + 4], [7, 31], [3, 31]], BLU, { join: true, light: 0.3 }); g.poly([[23, top + 4], [27, top + 4], [27, 31], [23, 31]], BLU, { join: true, light: -0.1 });
+    g.st(11, top + 9, [' YYY ', 'Y   Y', '   Y ', '  Y  ', '     ', '  Y  ']);
+    if (!f) g.poly([[2, top], [28, top], [28, top + 4], [2, top + 4]], GLD, { light: 0.2 });
+    else g.poly([[1, top + 4], [3, top - 6], [5, top - 7], [5, top + 4]], GLD, { light: 0.2 });
+    g.st(27, top + 12, ['YY', ' Y', ' YYY']);
+    g.out('jg_box' + (f ? '_open' : ''), JP, { ax: 15, ay: 31 });
+  }
+
+  // =====================================================================================
+  // ARENAS. They live here (not in boss2.js) because this file loads before the level files,
+  // which may build their boss rooms at load time. J.RoomBuilder is only needed when called.
+  // =====================================================================================
+  J.BOSS_ARENAS = J.BOSS_ARENAS || {};
+  // world tilesets come from tiles.js; until a theme exists there, fall back to a close one
+  const theme = (name, alt) => (J.tiles && J.tiles.THEMES && !J.tiles.THEMES[name] ? alt : name);
+  // Queen Thornelia: a forest-canopy clearing; two one-way boughs, out of reach of the vines
+  // Each takes an optional { item }: a '?' block by the door holding that power-up (the mercy block
+  // for retries, which restart at this door).
+  J.BOSS_ARENAS.thornelia = (o = {}) => {
+    const t = new J.RoomBuilder(32, 16, { theme: theme('canopy', 'forest'), music: 'boss', bossGoal: [27, 13] });
+    t.fill(0, 0, 31, 1, '#'); t.ground(0, 31, 14); t.fill(0, 0, 0, 15, '#'); t.fill(31, 0, 31, 15, '#');
+    t.door(2, 13, {});
+    t.str(5, 10, '----'); t.str(23, 10, '----');
+    if (o.item) t.lucky(10, 10, o.item);
+    t.e(16, 13, 'boss:thornelia');
+    return t.room();
+  };
+  // Maestro Phantasmo: the opera stage; box-seat balconies over the wings
+  J.BOSS_ARENAS.phantasmo = (o = {}) => {
+    const t = new J.RoomBuilder(32, 16, { theme: theme('opera', 'castle'), music: 'boss', bossGoal: [28, 13] });
+    t.fill(0, 0, 31, 1, '#'); t.ground(0, 31, 14); t.fill(0, 0, 0, 15, '#'); t.fill(31, 0, 31, 15, '#');
+    t.door(2, 13, {});
+    t.str(3, 9, '-----'); t.str(24, 9, '-----');
+    if (o.item) t.lucky(9, 10, o.item);
+    t.e(15, 13, 'boss:phantasmo');
+    return t.room();
+  };
+  // Jester Jangles: the circus ring; two podiums under the ends of the high wire (phase 3), which
+  // boss2.js strings between poles standing on them
+  J.BOSS_ARENAS.jangles = (o = {}) => {
+    const t = new J.RoomBuilder(32, 16, { theme: theme('bigtop', 'meadow'), music: 'boss', bossGoal: [22, 13] });
+    t.fill(0, 0, 31, 0, '#'); t.ground(0, 31, 14); t.fill(0, 0, 0, 15, '#'); t.fill(31, 0, 31, 15, '#');
+    t.door(2, 13, {});
+    t.str(3, 11, '---'); t.str(26, 11, '---');
+    if (o.item) t.lucky(8, 10, o.item);
+    t.e(16, 13, 'boss:jangles');
+    return t.room();
+  };
 })();
