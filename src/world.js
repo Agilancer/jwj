@@ -55,6 +55,19 @@
           else console.warn('unknown map char', ch, 'in', level.def.name, name, x, y);
         }
       }
+      // an entity marker drawn inside water/lava would leave a dry hole: fill it from its neighbours
+      {
+        const isLiq = (t) => t === T.LIQUID || t === T.LIQUIDTOP, at = (x, y) => (x >= 0 && y >= 0 && x < this.w && y < this.h ? this.tiles[y * this.w + x] : T.EMPTY);
+        const marks = this.spawns.map((s) => [s.x, s.y]).concat(cells.filter((c) => c.kind === 'placed').map((c) => [c.x, c.y]));
+        marks.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+        for (const [x, y] of marks) {
+          if (at(x, y) !== T.EMPTY) continue;
+          const U = at(x, y - 1), L = at(x - 1, y), R = at(x + 1, y);
+          if (isLiq(U)) this.tiles[y * this.w + x] = T.LIQUID;
+          else if (L === T.LIQUIDTOP || R === T.LIQUIDTOP) this.tiles[y * this.w + x] = T.LIQUIDTOP;
+          else if (L === T.LIQUID && (R === T.LIQUID || SOLID.has(R)) || R === T.LIQUID && SOLID.has(L)) this.tiles[y * this.w + x] = T.LIQUID;
+        }
+      }
       // bg walls
       if (def.bgwall === 'all' || def.bgwall === 'windows') this.bg.fill(1);
       if (def.bgwall === 'windows') { // arched windows onto the parallax scenery
