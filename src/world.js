@@ -529,7 +529,11 @@
     stars: { n: 60, vx: 0, vy: 0, wk: 0, sway: 0, cols: ['#ffffff', '#c8d8ff', '#ffe8b0'], far: true },
     bats: { n: 5, vx: 0.7, vy: 0, wk: 0, sway: 0, cols: ['#1a1024', '#2e2040'], far: true },
     sparkle: { n: 9, vx: 0, vy: 0, wk: 0, sway: 0, cols: ['#ffffff'] },
+    sugar: { n: 40, vx: -0.1, vy: 0.3, wk: 0.6, sway: 0.25, cols: ['#fff8ec', '#ffe4c8', '#f4c89a'] },
   };
+  // names background styles use for the same effect, and extra layers some styles imply
+  const AMB_ALIAS = { mist: 'fog', sprinkles: 'confetti', fireworks: 'sparks' };
+  const AMB_EXTRA = { storm: ['lightning'], graveyard: ['bats'], swamp: ['fog'], wreck: ['fog'] };
   const AMB_SPECIAL = { fog: 1, lightning: 1, sparks: 1 };
   let fogCanvas = null;
   function fogTile() { // tileable band of dithered mist blobs
@@ -895,6 +899,8 @@
       const th = J.tiles.THEMES[room.theme] || {};
       let names = d.ambient !== undefined ? d.ambient : d.indoor ? null : (J.bg.get(d.bg || th.bg) || {}).particles;
       names = !names ? [] : Array.isArray(names) ? names.slice() : String(names).split(/[\s,+|]+/);
+      names = names.map((n) => AMB_ALIAS[n] || n);
+      if (d.ambient === undefined && !d.indoor) for (const n of AMB_EXTRA[d.bg || th.bg] || []) if (!names.includes(n)) names.push(n);
       if (d.swim && !names.includes('bubbles')) names.push('bubbles');
       this.amb.set(names);
     }
