@@ -1,0 +1,24 @@
+# Level 36 bonus room "shaft" reachHints [13,30 -> ledges]: ride the updraft up the middle; drift
+# left onto the top-left ledge (gem 3), then drop back into the draft and drift right to the top-right ledge.
+# node tools/drive.js "level=36&room=shaft&x=12&y=30" /tmp/l36s @tools/replays/L36_shaft.txt
+wait:500
+down:ArrowRight
+wait:150
+up:ArrowRight
+wait:3200
+down:ArrowLeft
+wait:1000
+up:ArrowLeft
+wait:400
+shot
+eval:(() => { const p = J.game.level.player; return { room: J.game.level.room.name, tx: +(p.cx / 16).toFixed(1), ty: +(p.bottom / 16 - 1).toFixed(1), gems: J.game.level.gems || J.game.level.stars }; })()
+down:ArrowRight
+wait:650
+up:ArrowRight
+wait:1600
+down:ArrowRight
+wait:700
+up:ArrowRight
+wait:400
+shot
+eval:(() => { const p = J.game.level.player; return { room: J.game.level.room.name, tx: +(p.cx / 16).toFixed(1), ty: +(p.bottom / 16 - 1).toFixed(1) }; })()
