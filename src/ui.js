@@ -49,11 +49,13 @@
     text(ctx, 'x' + String(S.coins).padStart(2, '0'), 43, 5);
     // gems
     for (let i = 0; i < 3; i++) A.draw(ctx, L.gems[i] ? 'gem_s' : 'gem_empty', 72 + i * 10, 12, {});
-    // power
-    if (p.power || p.lantern || p.invincible > 0 || p.mega > 0 || p.magnet > 0 || p.shield || L.slowmo > 0) {
-      let x = 108;
-      const icon = (k, frac) => { panel(ctx, x - 1, 1, 18, 19, 'rgba(28,16,44,0.6)', '#8a7aa8'); A.draw(ctx, J.POWER_ICON[k], x + 8, 18, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 19, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 20, Math.round(12 * frac), 1); } x += 18; };
-      if (p.power) icon(p.power);
+    // the two ability slots (boxes tagged with their buttons; see J.hudSlots in abilities.js)
+    const px = J.hudSlots ? J.hudSlots.draw(ctx, L, 108, 2) + 6 : 108;
+    // passive and timed power-ups follow, in smaller frames
+    if (p.lantern || p.invincible > 0 || p.mega > 0 || p.magnet > 0 || p.shield || L.slowmo > 0) {
+      let x = px + 1;
+      const icon = (k, frac) => { panel(ctx, x - 1, 3, 18, 18, 'rgba(28,16,44,0.6)', '#8a7aa8'); A.draw(ctx, J.POWER_ICON[k], x + 8, 20, {}); if (frac !== undefined) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, 20, 14, 3); ctx.fillStyle = frac > 0.25 ? '#9be466' : '#ff6a5a'; ctx.fillRect(x + 2, 21, Math.round(12 * frac), 1); } x += 20; };
+      if (!J.hudSlots && p.power) icon(p.power);
       if (p.lantern) icon('lantern');
       if (p.shield) icon('shield');
       if (p.invincible > 0) icon('soda', p.invincible / 600);
@@ -123,10 +125,14 @@
     if (d === 'touch') return 'TAP TO ' + what;
     return 'PRESS ' + (d === 'pad' ? J.input.padLabel('jump') : 'JUMP') + ' TO ' + what;
   };
+  // two ability buttons: ITEM 1 (slot 1) and ITEM 2 (slot 2); the longest wording that fits the view
   ui.controlsLine = () => {
-    const d = J.input.lastDevice;
-    if (d === 'pad') { const P = J.input.padLabel; return 'D-PAD/STICK MOVE   ' + P('jump') + ' JUMP   ' + P('action') + '/RT ACTION   ' + P('pause') + ' PAUSE'; }
-    if (d === 'keys') return 'ARROWS MOVE   Z/SPACE JUMP   X/SHIFT ACTION   ESC PAUSE';
+    const d = J.input.lastDevice, fit = (...opts) => opts.find((s) => F.width(s) <= J.view.w - 8) || opts[opts.length - 1];
+    if (d === 'pad') {
+      const P = J.input.padLabel, j = P('jump'), a = P('action'), b = P('action2'), s = P('pause');
+      return fit('D-PAD MOVE   ' + j + ' JUMP   ' + a + ' ITEM 1   ' + b + ' ITEM 2   ' + s + ' PAUSE', j + ' JUMP   ' + a + ' ITEM 1   ' + b + ' ITEM 2   ' + s + ' PAUSE', j + ' JUMP  ' + a + '/' + b + ' ITEMS  ' + s + ' PAUSE');
+    }
+    if (d === 'keys') return fit('ARROWS MOVE   Z/SPACE JUMP   X ITEM 1   C ITEM 2   ESC PAUSE', 'ARROWS MOVE  Z JUMP  X ITEM 1  C ITEM 2  ESC PAUSE', 'Z JUMP  X ITEM 1  C ITEM 2  ESC PAUSE');
     return '';
   };
   let toastMsg = null;
@@ -535,11 +541,8 @@
       J.session.score += this.bonus;
       this.shown = 0;
       const S = J.save;
-      S.cleared = S.cleared || {}; S.cleared[L.index] = 1;
-      S.unlocked = Math.max(S.unlocked || 1, Math.min(10, L.index + 1));
       S.best = S.best || {}; S.best[L.index] = Math.max(S.best[L.index] || 0, J.session.score);
-      J.writeSave();
-      J.game.lastLevel = Math.min(10, L.index + 1);
+      J.stageCleared('level', L.index); // marks it cleared, unlocks the next stage, saves
     },
     update() {
       this.t++;
@@ -547,7 +550,10 @@
       if (this.t > 40 && (J.input.pressed.jump || J.input.pressed.action || J.input.consumeTaps().length)) {
         if (this.shown < this.rows.length) { this.shown = this.rows.length; return; }
         J.audio.play('select');
-        if (this.L.index === 10) J.game.go('ending'); else J.game.go('map');
+        // after the last level: the ending. After a boss: straight to the map. Otherwise a bonus game for extra lives.
+        if (this.L.index === J.FINAL_LEVEL) J.game.go('ending');
+        else if (this.L.def.boss || !J.ui.minigame) J.game.go('map');
+        else J.game.go('minigame', { next: 'map' });
       }
     },
     draw(ctx) {

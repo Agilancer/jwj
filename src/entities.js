@@ -35,38 +35,39 @@
   const playerAlive = (p) => p.state !== 'dead' && p.state !== 'win' && p.state !== 'door';
 
   // ======================= COLLECTIBLES =======================
+  const COIN_SPIN = [0, 4, 1, 5, 2, 6, 3, 7];
   class Coin extends Ent {
     constructor(level, x, y, opts = {}) { super(level, x + 2, y + 1, 12, 14); this.kind = 'coin'; this.phase = opts.phase ?? ((x / 16 + y / 16) % 4); this.vy = opts.vy || 0; this.vx = opts.vx || 0; this.loose = !!opts.loose; this.life = opts.life || 0; }
     update() {
       this.t++;
       const p = this.p;
-      if (this.magnet) { const dx = p.cx - this.cx, dy = p.y + 10 - this.cy, d = Math.hypot(dx, dy) || 1; this.x += dx / d * 4; this.y += dy / d * 4; }
+      if (this.magnet) { const dx = p.cx - this.cx, dy = p.y + 10 - this.cy, d = Math.hypot(dx, dy) || 1; this.x += dx / d * 4; this.y += dy / d * 4; if (this.t % 3 === 0) this.level.particles.add({ type: 'star', x: this.cx, y: this.cy, life: 12, color: '#ffe27a', fade: true }); }
       else if (this.loose) { this.vy = Math.min(this.vy + 0.25, 5); J.phys.moveX(this, this.level.room); J.phys.moveY(this, this.level.room); if (this.onGround) this.vx *= 0.9; if (this.t > this.life) this.dead = true; }
       if (playerAlive(p) && J.overlap(this, p)) this.collect();
     }
-    collect() { this.dead = true; this.level.addCoin(this.cx, this.y); this.level.sparkle(this.cx, this.cy, 4); }
+    collect() { this.dead = true; this.level.addCoin(this.cx, this.y); this.level.sparkle(this.cx, this.cy, 4); this.level.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 2, r1: 9, life: 8, color: '#fff0a0' }); }
     draw(ctx, cx, cy) {
       if (this.loose && this.life - this.t < 60 && this.t % 4 < 2) return;
-      const f = Math.floor(this.level.t / 6) % 10; // every coin spins in step, so rows read as one shape
-      const fr = [0, 0, 0, 0, 0, 1, 2, 3, 2, 1][f]; // the full face shows half the time
-      this.spr(ctx, 'coin' + fr, cx, cy);
+      // every coin spins in step, so rows read as one shape: an 8-step turn, then the face rests with a glint
+      const c = this.level.t % 60;
+      this.spr(ctx, c < 32 ? 'coin' + COIN_SPIN[c >> 2] : c >= 44 && c < 48 ? 'coin8' : c >= 48 && c < 52 ? 'coin9' : 'coin0', cx, cy);
     }
   }
   J.Coin = Coin;
 
   class CoinPop extends Ent {
     constructor(level, x, y) { super(level, x - 6, y - 14, 12, 14); this.vy = -5; }
-    update() { this.t++; this.y += this.vy; this.vy += 0.32; if (this.t > 26) { this.dead = true; this.level.sparkle(this.cx, this.cy, 5); } }
-    draw(ctx, cx, cy) { this.spr(ctx, 'coin' + [0, 1, 2, 3][Math.floor(this.t / 3) % 4], cx, cy); }
+    update() { this.t++; this.y += this.vy; this.vy += 0.32; if (this.t % 3 === 0) this.level.particles.add({ type: 'star', x: this.cx + J.rr(-3, 3), y: this.cy + 4, life: 12, color: '#ffe27a', fade: true }); if (this.t > 26) { this.dead = true; this.level.sparkle(this.cx, this.cy, 6); this.level.particles.add({ type: 'pow', x: this.cx, y: this.cy, size: 2, color: '#ffe27a' }); } }
+    draw(ctx, cx, cy) { this.spr(ctx, 'coin' + COIN_SPIN[(this.t >> 1) % 8], cx, cy); }
   }
   J.CoinPop = CoinPop;
 
   class Gem extends Ent {
-    constructor(level, x, y, idx) { super(level, x, y - 2, 16, 14); this.kind = 'gem'; this.idx = idx; this.got = level.gems[idx]; this.light = 36; }
-    update() { this.t++; if (playerAlive(this.p) && J.overlap(this, this.p)) { this.dead = true; this.level.collectGem(this.idx, this.cx, this.cy); } if (this.t % 20 === 0) this.level.sparkle(this.cx + J.rr(-6, 6), this.cy + J.rr(-6, 6), 1, ['#ffffff', '#8ee0ff']); }
+    constructor(level, x, y, idx) { super(level, x, y - 2, 16, 14); this.kind = 'gem'; this.idx = idx; this.got = level.gems[idx]; this.light = 36; this.lightColor = '#5ac8ff'; }
+    update() { this.t++; if (playerAlive(this.p) && J.overlap(this, this.p)) { this.dead = true; this.level.collectGem(this.idx, this.cx, this.cy); } if (this.t % 14 === 0 && this.onScreen()) this.level.particles.add({ type: 'star', x: this.cx + J.rr(-8, 8), y: this.cy + J.rr(-8, 8), life: 18, color: this.t % 28 ? '#8ee0ff' : '#ffffff', size: this.t % 42 ? 1 : 2, fade: true }); }
     draw(ctx, cx, cy) {
       const bob = Math.round(Math.sin(this.level.t * 0.08) * 2);
-      const f = Math.floor(this.level.t / 12) % 6 === 0 ? 'gem1' : 'gem0';
+      const k = Math.floor(this.level.t / 6) % 16, f = k < 10 ? 'gem0' : k < 14 ? 'gem' + (k - 8) : k === 14 ? 'gem1' : 'gem0'; // a sparkle runs across the facets
       if (this.got) this.spr(ctx, f, cx, cy, { oy: bob, alpha: 0.5 });
       else this.spr(ctx, f, cx, cy, { oy: bob });
     }
@@ -87,7 +88,9 @@
     update() {
       this.t++;
       const L = this.level, p = this.p;
-      if (this.emerge > 0) { this.y -= 1; this.emerge--; this.layer = 'back'; if (this.emerge === 0) { this.layer = undefined; if (this.mover) { this.dir = p.cx < this.cx ? -1 : 1; if (this.item === 'heart') this.dir *= -1; } } return; }
+      if (this.emerge > 0) { this.y -= 1; this.emerge--; this.layer = 'back'; if (this.emerge === 0) { this.layer = undefined; this.popT = 10; L.sparkle(this.cx, this.cy, 8); L.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 3, r1: 13, life: 10, color: '#ffffff' }); if (this.mover) { this.dir = p.cx < this.cx ? -1 : 1; if (this.item === 'heart') this.dir *= -1; } } return; }
+      if (this.popT > 0) this.popT--;
+      if (!this.mover && this.t % 24 === 0 && this.onScreen()) L.particles.add({ type: 'star', x: this.cx + J.rr(-7, 7), y: this.cy + J.rr(-7, 5), life: 16, color: '#fff6c0', fade: true });
       if (this.pulled) { const dx = p.cx - this.cx, dy = p.y + 8 - this.cy, d = Math.hypot(dx, dy) || 1; this.x += dx / d * 4.5; this.y += dy / d * 4.5; }
       else if (this.mover) {
         this.vx = this.dir * (this.item === 'soda' ? 1.6 : 1.1);
@@ -107,7 +110,9 @@
         this.spr(ctx, ICON[this.item], cx, cy, { oy: 1 }); ctx.restore(); return;
       }
       if (!this.mover && this.t % 50 < 4) { this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1, sil: '#ffffff' }); return; }
-      this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1 });
+      // fresh out of the block: a springy pop; at rest: a soft halo so power-ups read on any backdrop
+      if (this.popT > 0) { const k = this.popT / 10, s = Math.sin(k * Math.PI * 2) * 0.22 * k; this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1, sx: 1 - s, sy: 1 + s }); return; }
+      this.spr(ctx, ICON[this.item], cx, cy, { oy: bob + 1, glow: '#ffe8a0', glowR: 11 + ((this.t >> 4) & 1), glowA: 0.6 });
     }
   }
   J.Item = Item;
@@ -124,13 +129,18 @@
         this.on = true; this.swing = 1;
         L.checkpoint = { room: this.room.name, x: this.cx, y: this.y + this.h };
         J.audio.play('checkpoint');
-        L.particles.burst(this.cx, this.y + 6, 24, { color: ['#ffe27a', '#ffffff', '#ff9ad8'], speed: 3, life: 40, size: 2, fade: true, drag: 0.92 });
+        L.particles.burst(this.cx, this.y + 6, 12, { type: 'star', color: ['#ffe27a', '#ffffff', '#ff9ad8'], speed: 3, life: 40, size: 2, fade: true, drag: 0.92 });
+        J.fx.confetti(L, this.cx, this.y + 4, 22);
+        J.fx.shockwave(L, this.cx, this.y + 6, 26, '#ffffff', '#ffe27a');
+        L.particles.add({ type: 'glow', x: this.cx, y: this.y + 6, size: 26, color: '#ffe27a', life: 14, shrink: true });
+        L.flash('#fff6d0', 4, 0.2);
         L.popText(this.cx, this.y - 8, 'CHECKPOINT!', '#9be466');
         if (p.hearts < 3) { p.hearts = 3; }
       }
-      if (this.swing > 0) this.swing += 1;
+      if (this.swing > 0) { this.swing += 1; if (this.swing % 16 === 0 && this.swing < 60) L.particles.add({ type: 'ring', x: this.cx, y: this.y + 6, r0: 3, r1: 12 + this.swing / 5, life: 14, color: '#ffe27a' }); }
       if (this.swing > 90) this.swing = 0;
-      this.light = this.on ? 40 : 0;
+      if (this.on && this.t % 26 === 0 && this.onScreen()) L.particles.add({ type: 'star', x: this.cx + J.rr(-7, 7), y: this.y + J.rr(0, 12), life: 16, color: '#ffe27a', fade: true });
+      this.light = this.on ? 40 : 0; this.lightColor = '#ffd86a';
     }
     draw(ctx, cx, cy) {
       const a = this.swing ? Math.sin(this.swing * 0.35) * 3 * (1 - this.swing / 90) : 0;
@@ -155,16 +165,26 @@
         this.chimes = 1 + (frac >= 0.3) + (frac >= 0.6) + (frac >= 0.9);
         this.power = 0.35 + frac * 0.65;
         const pts = Math.round((50 + 2950 * frac * frac) / 10) * 10 + (this.chimes - 1) * 250;
-        L.popScore(this.cx, p.y - 8, pts, '#ffe27a');
-        L.popText(this.cx, p.y - 24, ['DING', 'DING-DONG', 'DING-DONG-DING', 'GRAND CHIME!'][this.chimes - 1], this.chimes === 4 ? '#8ee0ff' : '#ffffff');
+        const ty = Math.max(L.cam.y + 64, p.y - 24); // a leap clean over the bell keeps its words on screen
+        L.popScore(this.cx, ty + 16, pts, '#ffe27a');
+        L.popText(this.cx, ty, ['DING', 'DING-DONG', 'DING-DONG-DING', 'GRAND CHIME!'][this.chimes - 1], this.chimes === 4 ? '#8ee0ff' : '#ffffff');
         L.win(this);
+        // the strike: sparks off the bell, a ring through the air, and for a GRAND CHIME the works
+        const bx = this.x + 17, by = this.y + 16;
+        J.fx.hitSpark(L, this.cx, p.y + p.h / 2, '#ffe27a', 1 + frac);
+        J.fx.shockwave(L, bx, by, 22 + 16 * frac, '#ffffff', '#ffe27a');
+        L.particles.burst(bx, by, 6 + this.chimes * 3, { type: 'star', color: ['#ffe27a', '#ffffff', '#fff0a0'], speed: 2.6, life: 40, size: 2, fade: true, drag: 0.93 });
+        if (this.chimes >= 4) { L.slowMotion(28); L.flash('#ffffff', 8, 0.55); L.cam.addTrauma(0.45); J.fx.celebrate(L, bx, by - 24, 7); }
+        else if (this.chimes >= 2) { J.fx.confetti(L, bx, by, 10 * this.chimes); for (let k = 1; k < this.chimes; k++) J.fx.fireworks(L, bx + J.rr(-60, 30), by + 10, { delay: k * 20, rise: 40 + k * 14 }); }
       }
       if (this.swing) {
         this.swing++;
         // the extra chimes ring out one after another
         if (this.chimes > 1 && this.swing % 18 === 0 && this.swing / 18 < this.chimes) {
           J.audio.play('bell');
-          this.level.particles.add({ type: 'ring', x: this.x + 17, y: this.y + 16, r0: 3, r1: 14 + this.swing / 4, life: 16, color: '#ffe27a' });
+          this.level.particles.add({ type: 'shock', x: this.x + 17, y: this.y + 16, r0: 3, r1: 16 + this.swing / 3, life: 18, color: '#ffffff', color2: '#ffe27a' });
+          this.level.particles.burst(this.x + 17, this.y + 16, 5, { type: 'star', color: ['#ffe27a', '#ffffff'], speed: 2, life: 30, size: 2, fade: true, drag: 0.93 });
+          this.level.cam.punch(0, 1.5);
         }
       }
     }
@@ -335,6 +355,9 @@
       super(level, x, y, wT * TS, opts.style === 'cloud' ? 12 : 8);
       this.platform = true; this.opts = opts; this.ox = x; this.oy = y; this.mode = opts.mode; this.range = (opts.range || 3) * TS; this.speed = opts.speed || 0.02; this.phase = opts.phase || 0;
       this.style = opts.style || J.tiles.THEMES[level.def.theme].platform || 'log';
+      // with no explicit style, a moving platform wears its theme's own ledge art (cached strip)
+      const thK = level.room && level.room.theme || level.def.theme;
+      if (!opts.style && this.style !== 'cloud' && J.tiles.THEMES[thK] && J.tiles.THEMES[thK].ledge && J.tiles.platformStrip) this.strip = J.tiles.platformStrip(thK, wT, 8);
       this.dx = 0; this.dy = 0; this.fallT = 0; this.alwaysAwake = true;
     }
     update() {
@@ -359,6 +382,7 @@
       if (this.fallT < 0) return;
       const X = Math.round(this.x - cx) + (this.fallT > 0 && this.fallT < 30 ? (this.t % 4 < 2 ? 1 : -1) : 0), Y = Math.round(this.y - cy);
       const w = this.w;
+      if (this.strip) { ctx.drawImage(this.strip, X, Y); return; }
       if (this.style === 'cloud') {
         ctx.fillStyle = '#2a1631'; ctx.fillRect(X + 2, Y - 1, w - 4, this.h + 2); ctx.fillRect(X, Y + 2, w, this.h - 3);
         ctx.fillStyle = '#d6e6ff'; ctx.fillRect(X + 1, Y + 3, w - 2, this.h - 5); ctx.fillRect(X + 3, Y, w - 6, this.h);
@@ -408,24 +432,58 @@
   }
   J.VineGrow = VineGrow;
 
+  // Decorative waterfall: 'waterfall:hTiles:wTiles:liquid' falls from the marked tile downward.
+  // Purely visual (drawn behind the terrain); mist and droplets where it lands.
+  class Waterfall extends Ent {
+    constructor(level, x, y, hT = 6, wT = 2, liq) { super(level, x, y, wT * TS, hT * TS); this.kind = 'waterfall'; this.layer = 'back'; this.noShadow = true; this.liq = liq; }
+    update() {
+      this.t++;
+      if (this.t % 3 || !this.onScreen(24)) return;
+      const pal = J.LIQ[this.liq] || J.LIQ[J.liquidOf(this.room)], pp = this.level.particles, by = this.y + this.h;
+      pp.add({ type: 'smoke', x: this.x + J.rr(0, this.w), y: by - 2, vx: J.rr(-0.6, 0.6), vy: J.rr(-0.7, -0.2), life: 22, size: 3, color: this.t % 2 ? '#ffffff' : pal[3] });
+      if (this.t % 6 === 0) pp.add({ type: 'spark', x: this.x + J.rr(0, this.w), y: by - 3, vx: J.rr(-1.4, 1.4), vy: J.rr(-2.6, -1.2), g: 0.2, life: 22, len: 1.5, color: pal[3] });
+    }
+    draw(ctx, cx, cy) {
+      const pal = J.LIQ[this.liq] || J.LIQ[J.liquidOf(this.room)];
+      const X = Math.round(this.x - cx), w = this.w, t = this.level.t;
+      const y0 = Math.max(0, Math.round(this.y - cy)), y1 = Math.min(J.view.h, Math.round(this.y + this.h - cy));
+      if (y1 <= y0 || X > J.view.w || X + w < 0) return;
+      const Y = Math.round(this.y - cy);
+      // a rounded sheet: lit band on the left, body, shadowed right side, dark rims
+      const H = y1 - y0, lit = Math.max(2, w >> 3);
+      ctx.fillStyle = pal[1]; ctx.fillRect(X, y0, w, H);
+      ctx.fillStyle = pal[2]; ctx.fillRect(X + 2, y0, lit, H);
+      ctx.fillStyle = pal[0]; ctx.fillRect(X + w - 1 - lit, y0, lit, H); ctx.fillRect(X, y0, 1, H); ctx.fillRect(X + w - 1, y0, 1, H);
+      for (let yy = y0 + ((y0 + (t >> 1)) & 1); yy < y1; yy += 2) ctx.fillRect(X + w - 2 - lit, yy, 1, 1); // dithered step into the shadow
+      // falling streaks: each 2-px column carries three dashes at its own speed (the bright ones on the lit side)
+      for (let k = 1; k < w - 1; k += 2) {
+        const h1 = J.hash(k, 3, this.x | 0), sp = 3 + h1 * 2.5, span = this.h + 24, litSide = k < w * 0.45;
+        for (let j = 0; j < 3; j++) {
+          const len = 5 + ((h1 * 97 + j * 5) % 12 | 0), yy = Y + ((t * sp + h1 * span + j * span * 0.37) % span) - 20;
+          const a = Math.max(y0, Math.round(yy)), b = Math.min(y1, Math.round(yy) + len);
+          if (b <= a) continue;
+          ctx.fillStyle = litSide ? ((k + j) % 3 === 0 ? '#ffffff' : pal[3]) : (k + j) % 3 === 0 ? pal[3] : pal[2];
+          ctx.fillRect(X + k, a, (k + j) % 4 === 0 ? 2 : 1, b - a);
+        }
+      }
+      if (Y >= 0) { // the lip: water curling over the edge in a bright, bobbing foam band
+        ctx.fillStyle = pal[2]; ctx.fillRect(X, Y, w, 3);
+        ctx.fillStyle = pal[3]; for (let k = 0; k < w; k += 2) ctx.fillRect(X + k, Y + ((t >> 2) + k & 2 ? 0 : 1), 2, 2);
+        ctx.fillStyle = '#ffffff'; for (let k = 1; k < w; k += 6) ctx.fillRect(X + k + ((t >> 3) & 1), Y, 2, 1);
+      }
+      // churn at the foot
+      const by = Math.round(this.y + this.h - cy);
+      if (by > 0 && by <= J.view.h + 4) { ctx.fillStyle = '#ffffff'; for (let k = -2; k < w + 2; k += 3) { const r = 1 + ((k + (t >> 2)) & 1); ctx.fillRect(X + k, by - 2 - r - ((t >> 3) + k & 1), 3, r + 1); } ctx.fillStyle = pal[3]; ctx.fillRect(X - 3, by - 1, w + 6, 1); }
+    }
+  }
+
   // Decorative light sources (torches, crystals, lamps)
   class Light extends Ent {
-    constructor(level, x, y, kind) { super(level, x + 4, y + 2, 8, 12); this.kindL = kind; this.light = kind === 'torch' ? 56 : 44; this.layer = 'back'; this.alwaysAwake = true; }
-    update() { this.t++; if (this.kindL === 'torch' && this.t % 5 === 0 && this.onScreen()) this.level.particles.add({ x: this.cx + J.rr(-1, 1), y: this.y, vy: -0.6, life: 20, color: J.pick(['#ffd060', '#ff8a2a']), size: 1, fade: true }); }
+    constructor(level, x, y, kind) { super(level, x + 4, y + 2, 8, 12); this.kindL = kind; this.light = kind === 'torch' ? 56 : 44; this.lightColor = kind === 'torch' ? '#ff9a3a' : '#5ac8ff'; this.layer = 'back'; this.alwaysAwake = true; }
+    update() { this.t++; if (this.kindL === 'torch' && this.t % 5 === 0 && this.onScreen()) this.level.particles.add({ type: 'ember', x: this.cx + J.rr(-1, 1), y: this.y, vy: -0.6, life: 22, glow: false }); else if (this.kindL !== 'torch' && this.t % 40 === 0 && this.onScreen()) this.level.particles.add({ type: 'star', x: this.cx + J.rr(-5, 5), y: this.y + J.rr(0, 10), life: 14, color: '#c8f4ff', fade: true }); }
     draw(ctx, cx, cy) {
-      const X = Math.round(this.x - cx), Y = Math.round(this.y - cy);
-      if (this.kindL === 'torch') {
-        ctx.fillStyle = '#2a1631'; ctx.fillRect(X + 2, Y + 5, 4, 8); ctx.fillStyle = '#7a4a2a'; ctx.fillRect(X + 3, Y + 6, 2, 7);
-        const f = Math.floor(this.level.t / 5) % 3;
-        ctx.fillStyle = '#ff4a1a'; ctx.fillRect(X + 1, Y - 1 + f % 2, 6, 6);
-        ctx.fillStyle = '#ffb040'; ctx.fillRect(X + 2, Y + f % 2, 4, 4);
-        ctx.fillStyle = '#fff6c0'; ctx.fillRect(X + 3, Y + 2, 2, 2);
-        ctx.fillStyle = '#ff4a1a'; ctx.fillRect(X + 3 + (f - 1), Y - 3, 2, 2);
-      } else {
-        const g = 0.5 + 0.5 * Math.sin(this.level.t * 0.05 + this.x);
-        ctx.fillStyle = '#2a1631'; ctx.fillRect(X + 1, Y + 2, 6, 11); ctx.fillRect(X + 2, Y, 4, 2);
-        ctx.fillStyle = '#5aa8d8'; ctx.fillRect(X + 2, Y + 2, 4, 10); ctx.fillStyle = g > 0.5 ? '#e6fbff' : '#9fe2f6'; ctx.fillRect(X + 3, Y + 1, 2, 8); ctx.fillStyle = '#ffffff'; ctx.fillRect(X + 3, Y + 2, 1, 3);
-      }
+      if (this.kindL === 'torch') this.spr(ctx, 'torch' + Math.floor(this.level.t / 5) % 3, cx, cy, { oy: 2 });
+      else this.spr(ctx, 'crystal' + (Math.sin(this.level.t * 0.05 + this.x) > 0 ? 1 : 0), cx, cy, { oy: 1 });
     }
   }
 
@@ -445,7 +503,7 @@
   }
 
   class Fireball extends Proj {
-    constructor(level, x, y, dir) { super(level, x, y, 8, 8); this.kind = 'flame'; this.owner = level.player; this.vx = dir * 4.2; this.vy = 1.5; this.light = 30; this.bounces = 0; }
+    constructor(level, x, y, dir) { super(level, x, y, 8, 8); this.kind = 'flame'; this.owner = level.player; this.vx = dir * 4.2; this.vy = 1.5; this.light = 30; this.lightColor = '#ff8a2a'; this.bounces = 0; }
     update() {
       this.t++;
       const L = this.level;
@@ -459,7 +517,7 @@
       if (this.hitEnemies('fire')) return;
       if (this.t % 3 === 0) L.particles.add({ x: this.cx, y: this.cy, vy: -0.4, life: 12, color: J.pick(['#ffd060', '#ff8a2a']), size: 2, fade: true, shrink: true, glow: true });
     }
-    pop() { this.dead = true; this.level.particles.burst(this.cx, this.cy, 6, { color: ['#ffd060', '#ff8a2a', '#ffffff'], speed: 1.5, life: 14, size: 2, fade: true }); J.audio.play('thud'); }
+    pop() { this.dead = true; const pp = this.level.particles; pp.burst(this.cx, this.cy, 6, { type: 'spark', color: ['#ffd060', '#ff8a2a', '#ffffff'], speed: 2.2, life: 14, len: 2, fade: true, drag: 0.9 }); pp.add({ type: 'pow', x: this.cx, y: this.cy, size: 2, color: '#ffb040' }); pp.add({ type: 'smoke', x: this.cx, y: this.cy, vy: -0.4, life: 16, size: 2.5, color: '#5a4a58' }); J.audio.play('thud'); }
     draw(ctx, cx, cy) { this.spr(ctx, Math.floor(this.t / 3) % 2 ? 'fireball0' : 'fireball1', cx, cy); }
   }
   J.Fireball = Fireball;
@@ -474,7 +532,7 @@
       if (this.hitEnemies('ice')) return;
       if (this.t % 2 === 0) L.particles.add({ x: this.cx - this.dir * 4, y: this.cy + J.rr(-2, 2), life: 14, color: J.pick(['#ffffff', '#9fe2f6']), size: 1, fade: true });
     }
-    pop() { this.dead = true; this.level.particles.burst(this.cx, this.cy, 6, { color: ['#ffffff', '#9fe2f6'], speed: 1.5, life: 14, size: 1, fade: true }); }
+    pop() { this.dead = true; this.level.particles.burst(this.cx, this.cy, 5, { type: 'shard', color: ['#ffffff', '#9fe2f6'], color2: '#5aa8d8', speed: 1.8, life: 18, size: 2, g: 0.15, fade: true }); this.level.particles.add({ type: 'star', x: this.cx, y: this.cy, life: 10, color: '#e6fbff', size: 2 }); }
     draw(ctx, cx, cy) { this.spr(ctx, 'iceshard', cx, cy, { flip: this.dir < 0 }); }
   }
   J.IceShard = IceShard;
@@ -585,10 +643,12 @@
         this.dead = true;
         const e = this.frozen; e.dead = false; e.frozenT = 0; e.x = this.cx - e.w / 2; e.y = this.y + this.h - e.h; e.vy = 0; e.awake = true; e.flash = 10;
         L.add(e); J.audio.play('thaw');
-        L.particles.burst(this.cx, this.cy, 10, { color: ['#ffffff', '#9fe2f6'], speed: 2, life: 20, size: 2, fade: true });
+        L.particles.burst(this.cx, this.cy, 10, { type: 'shard', color: ['#ffffff', '#9fe2f6', '#e6fbff'], color2: '#5aa8d8', speed: 2.6, life: 30, size: 3, fade: true });
+        L.particles.add({ type: 'pow', x: this.cx, y: this.cy, size: 3, color: '#9fe2f6' });
       }
+      if (this.t % 30 === 0 && this.onScreen()) L.particles.add({ type: 'star', x: this.x + J.rr(2, this.w - 2), y: this.y + J.rr(2, this.h - 2), life: 12, color: '#ffffff', size: 1 });
     }
-    melt() { this.dead = true; this.level.particles.burst(this.cx, this.cy, 14, { color: ['#ffffff', '#9fe2f6', '#5aa8d8'], speed: 2.4, life: 24, size: 2, fade: true }); J.audio.play('thaw'); this.level.popScore(this.cx, this.y, 200); }
+    melt() { this.dead = true; this.level.particles.burst(this.cx, this.cy, 8, { type: 'shard', color: ['#ffffff', '#9fe2f6'], color2: '#5aa8d8', speed: 2.4, life: 26, size: 3, fade: true }); this.level.particles.burst(this.cx, this.cy, 5, { type: 'smoke', color: ['#ffffff', '#d8f4ff'], speed: 1, angle: -Math.PI / 2, spread: 2, life: 26, size: 3, g: -0.02 }); J.audio.play('thaw'); this.level.popScore(this.cx, this.y, 200); }
     draw(ctx, cx, cy) {
       const X = Math.round(this.x - cx) + (this.life - this.t < 60 && this.t % 4 < 2 ? 1 : 0), Y = Math.round(this.y - cy);
       if (this.fname) { ctx.save(); ctx.globalAlpha = 0.85; A.draw(ctx, this.fname, X + this.w / 2, Y + this.h - 1, { flip: this.fflip }); ctx.restore(); }
@@ -612,6 +672,9 @@
     else L.popScore(x, y - 4, table[p.stompChain - 1]);
     L.hitstop(3);
     L.particles.add({ type: 'ring', x, y, r0: 2, r1: 12, life: 10, color: '#ffffff' });
+    L.particles.add({ type: 'pow', x, y: y + 1, size: 3, color: '#ffe27a' });
+    L.particles.burst(x, y, 2 + Math.min(4, p.stompChain), { type: 'star', color: ['#ffffff', '#ffe27a'], speed: 2.4, speedMin: 1.2, angle: -Math.PI / 2, spread: 2.6, life: 20, size: p.stompChain > 2 ? 2 : 1, fade: true, drag: 0.92 });
+    L.cam.punch(0, 2);
   }
   J.stompBounce = stompBounce;
 
@@ -621,18 +684,49 @@
       super(level, x + 8 - w / 2, y + 16 - h, w, h);
       this.enemy = true; this.kindE = cfg.kind;
       Object.assign(this, { frames: ['bug1'], animRate: 10, speed: 0.5, stompable: true, spiky: false, hp: 1, fireproof: false, iceproof: false, yoyoproof: false, score: 100, gravity: true, edgeTurn: false, flat: null, harmful: true }, cfg);
+      // art files may add more frames than a class lists: ['e_tot1','e_tot2'] picks up e_tot3, e_tot4... if drawn
+      { const last = this.frames[this.frames.length - 1], m = /^(.*?)(\d+)$/.exec(last || ''); if (m && this.frames.length === +m[2]) for (let k = +m[2] + 1; A.defs[m[1] + k]; k++) this.frames.push(m[1] + k); }
       this.dir = cfg.dir || -1;
       this.flash = 0; this.stunT = 0; this.dying = false; this.flatT = 0;
+      this.sqx = 1; this.sqy = 1; this.airT = 0; this.spawnT = 0;
     }
+    // squash & stretch: set the scale, it eases back to 1 by itself (draw via drawFrame)
+    squash(sx, sy) { this.sqx = sx; this.sqy = sy; }
+    // opt-in entrance: enemy.spawnIn() -> a puff, then it grows in over n frames (harmless meanwhile)
+    spawnIn(n = 16) { this.spawnT = n; this.spawnDur = n; J.fx.poof(this.level, this.cx, this.cy, J.clamp(Math.max(this.w, this.h) / 18, 0.6, 2)); return this; }
     frameName() { return this.frames[Math.floor(this.t / this.animRate) % this.frames.length]; }
     update() {
       this.t++;
       if (this.flash > 0) this.flash--;
-      if (this.flatT > 0) { this.flatT++; if (this.flatT > 30) this.dead = true; return; }
-      if (this.dying) { this.vy += 0.3; this.y += this.vy; this.x += this.vx; if (this.y > this.level.room.pxH + 40 || this.t - this.dieT > 120) this.dead = true; return; }
+      if (this.sqx !== 1 || this.sqy !== 1) { this.sqx += (1 - this.sqx) * 0.28; this.sqy += (1 - this.sqy) * 0.28; if (Math.abs(1 - this.sqx) < 0.04 && Math.abs(1 - this.sqy) < 0.04) { this.sqx = 1; this.sqy = 1; } }
+      if (this.flatT > 0) {
+        this.flatT++;
+        if (this.flatT > 30) { this.dead = true; const pp = this.level.particles; pp.add({ type: 'smoke', x: this.cx - 3, y: this.y + this.h - 2, vx: -0.5, vy: -0.4, life: 14, size: 2, color: '#fff6e0' }); pp.add({ type: 'smoke', x: this.cx + 3, y: this.y + this.h - 2, vx: 0.5, vy: -0.5, life: 16, size: 2, color: '#e8dcc8' }); }
+        return;
+      }
+      if (this.dying) {
+        if (this.dieFx === 'poof') { // held for a beat as a white flash, then gone in a puff
+          if (this.t - this.dieT >= 6) { this.dead = true; J.fx.poof(this.level, this.cx, this.cy, J.clamp(Math.max(this.w, this.h) / 18, 0.6, 2.2), this.poofColor); }
+          return;
+        }
+        this.vy += 0.3; this.y += this.vy; this.x += this.vx;
+        if (this.y > this.level.room.pxH + 40 || this.t - this.dieT > 120) this.dead = true;
+        return;
+      }
+      if (this.spawnT > 0) { this.spawnT--; this.fall(); return; }
       if (this.stunT > 0) { this.stunT--; this.fall(); this.contact(); return; }
+      const wasG = this.onGround, pd = this.dir;
       this.think();
-      if (!this.dead && !this.dying) this.contact();
+      if (this.dead || this.dying) return;
+      // presentation only: a squash on landing, a stretch on take-off, a lean into each turn
+      if (this.gravity && !this.noSquash) {
+        if (this.onGround) {
+          if (!wasG && this.airT > 7) { this.sqx = 1.25; this.sqy = 0.75; if (this.airT > 14 && this.onScreen()) J.fx.dustLand(this.level, this.cx, this.y + this.h, this.w); }
+          else if (this.dir !== pd && this.sqx === 1) { this.sqx = 0.84; this.sqy = 1.1; }
+          this.airT = 0;
+        } else { if (wasG && this.vy < -1.5) { this.sqx = 0.8; this.sqy = 1.22; } this.airT++; }
+      }
+      this.contact();
     }
     think() { this.walk(); }
     fall() { if (!this.gravity) return; this.vy = Math.min(this.vy + 0.32, 6); J.phys.moveY(this, this.level.room, this.level); }
@@ -662,8 +756,8 @@
       const falling = p.vy > 0 || p.poundT > 0;
       const above = p.prevBottom <= this.y + Math.max(6, this.h * 0.45) + Math.max(0, p.vy - 3);
       if (falling && above) {
-        if (this.stompable && (!this.spiky || p.power === 'hardhat' || p.power === 'pogo')) { const pound = p.poundT > 0; stompBounce(p, L, this.cx, this.y); if (pound) p.vy = -3; this.hit(pound ? 'pound' : 'stomp', p); return; }
-        if (this.spiky && (p.power === 'hardhat' || p.power === 'pogo')) { stompBounce(p, L, this.cx, this.y); J.audio.play('bump'); return; }
+        if (this.stompable && (!this.spiky || p.has('hardhat') || p.has('pogo'))) { const pound = p.poundT > 0; stompBounce(p, L, this.cx, this.y); if (pound) p.vy = -3; this.hit(pound ? 'pound' : 'stomp', p); return; }
+        if (this.spiky && (p.has('hardhat') || p.has('pogo'))) { stompBounce(p, L, this.cx, this.y); J.audio.play('bump'); return; }
       }
       if (this.harmful) p.hurt(this);
     }
@@ -678,24 +772,35 @@
       if (this.shieldFront && (kind === 'fire' || kind === 'yoyo') && src && J.sign(src.cx - this.cx) === this.dir) { J.audio.play('bump'); L.particles.burst(this.cx + this.dir * 6, this.cy, 4, { color: ['#ffffff', '#ffd060'], speed: 1.5, life: 10, size: 1 }); return 'block'; }
       if (kind === 'stomp' || kind === 'pound') {
         this.hp--;
-        if (this.hp > 0) { this.flash = 12; J.audio.play('stomp'); this.onHurt && this.onHurt(kind); return 'hit'; }
+        if (this.hp > 0) { this.flash = 12; this.sqx = 1.3; this.sqy = 0.7; J.audio.play('stomp'); this.onHurt && this.onHurt(kind); return 'hit'; }
         J.audio.play('stomp');
-        if (this.flat) { this.flatT = 1; this.harmful = false; L.dust(this.cx, this.y + this.h, 4); this.onDie && this.onDie(kind); return 'hit'; }
+        if (this.flat) { this.flatT = 1; this.harmful = false; L.dust(this.cx, this.y + this.h, 4); J.fx.dustLand(L, this.cx, this.y + this.h, this.w + 4); this.onDie && this.onDie(kind); return 'hit'; }
         this.kill(kind); return 'hit';
       }
       if (kind === 'bump' || kind === 'star' || kind === 'mega' || kind === 'shell' || kind === 'dash' || kind === 'pound') { this.kill(kind); return 'hit'; }
       // fire / yoyo
       this.hp -= kind === 'fire' ? 1 : 1;
-      if (this.hp > 0) { this.flash = 10; J.audio.play('kick'); this.onHurt && this.onHurt(kind); return 'hit'; }
+      if (this.hp > 0) { this.flash = 10; this.sqx = 0.85; this.sqy = 1.15; J.fx.hitSpark(L, src ? (src.cx + this.cx) / 2 : this.cx, src ? (src.cy + this.cy) / 2 : this.cy, kind === 'fire' ? '#ffb040' : '#ffe27a', 0.5); L.hitstop(2); J.audio.play('kick'); this.onHurt && this.onHurt(kind); return 'hit'; }
       this.kill(kind); return 'hit';
     }
+    // Defeat: a white flash and a beat of hit-stop, then either a 'poof' (stomped or burnt: the
+    // foe pops into a smoke puff with stars) or a 'spin' (knocked away: it tumbles off screen in
+    // quarter turns). Set this.deathStyle = 'poof' | 'spin' to force one; this.poofColor tints the puff.
     kill(kind) {
       const L = this.level;
-      this.dying = true; this.dieT = this.t; this.vy = -4.2; this.vx = (kind === 'star' || kind === 'shell' ? J.sign(this.cx - (L.player.cx)) || 1 : 0) * 1.2;
+      const fling = kind === 'star' || kind === 'shell' || kind === 'dash' || kind === 'mega';
+      const away = J.sign(this.cx - L.player.cx) || 1;
+      this.dying = true; this.dieT = this.t; this.dieKind = kind;
+      this.dieFx = this.deathStyle || (kind === 'stomp' || kind === 'pound' || kind === 'fire' ? 'poof' : 'spin');
+      this.dieDir = away;
+      this.vy = fling ? -4.8 : -4.2; this.vx = fling ? away * 2.2 : kind === 'yoyo' ? away * 0.9 : 0;
       J.audio.play(kind === 'star' || kind === 'shell' ? 'kick' : 'kick');
       L.popScore(this.cx, this.y, kind === 'stomp' ? 0 : this.score * 2);
       L.particles.add({ type: 'ring', x: this.cx, y: this.cy, r0: 2, r1: 14, life: 10, color: '#ffffff' });
-      L.particles.burst(this.cx, this.cy, 6, { color: ['#ffffff', '#ffe27a'], speed: 2, life: 16, size: 1, fade: true });
+      if (kind === 'fire') { L.particles.burst(this.cx, this.cy, 6, { type: 'ember', speed: 2, speedMin: 0.6, life: 36, size: 2, g: -0.01, drag: 0.94 }); if (!this.poofColor) this.poofColor = ['#5a4a58', '#3a2c3c', '#ffb040']; }
+      else if (kind !== 'stomp') J.fx.hitSpark(L, this.cx, this.cy, '#ffe27a', fling ? 1 : 0.6);
+      if (kind !== 'star' && kind !== 'mega' && kind !== 'stomp' && kind !== 'pound') L.hitstop(3); // (stomps bring their own; star runs must not stutter)
+      if (fling) L.cam.addTrauma(0.12);
       this.onDie && this.onDie(kind);
     }
     freeze() {
@@ -707,15 +812,27 @@
     drawFrame(ctx, cx, cy, name, o = {}) {
       const flip = this.dir < 0;
       if (this.dying) {
-        const X = Math.round(this.cx - cx), Y = Math.round(this.cy - cy);
-        ctx.save(); ctx.translate(X, Y); ctx.scale(1, -1);
-        const d = A.defs[name]; A.draw(ctx, name, 0, d ? Math.round(d.h / 2) : 0, { flip }); ctx.restore(); return;
+        const d = A.defs[name]; if (!d) return;
+        const dt = this.t - this.dieT, poof = this.dieFx === 'poof';
+        if (!poof && dt > 70 && (dt & 1)) return;
+        // centre the sprite on the body whatever its anchor is, so it can spin in place
+        const kx = poof ? 1 + dt * 0.07 : 1, ky = poof ? Math.max(0.4, 1 - dt * 0.09) : 1;
+        const ax = flip ? d.w - d.ax : d.ax;
+        const X = Math.round(this.cx - cx + (ax - d.w / 2) * kx), Y = Math.round((poof ? this.y + this.h - d.h * ky / 2 : this.cy) - cy + (d.ay - d.h / 2) * ky);
+        const white = poof ? (this.dieKind === 'fire' && dt > 2 ? '#ffb040' : '#ffffff') : dt < 4 ? '#ffffff' : undefined;
+        A.draw(ctx, name, X, Y, { flip, sil: white, sx: kx, sy: ky, rot: poof ? 0 : 90 * ((dt / 4 | 0) % 4) * (this.dieDir || 1) });
+        return;
       }
-      if (this.flash > 0 && this.flash % 4 < 2) { this.spr(ctx, name, cx, cy, Object.assign({ flip, sil: '#ffffff' }, o)); return; }
-      this.spr(ctx, name, cx, cy, Object.assign({ flip }, o));
+      const sq = this.sqx !== 1 || this.sqy !== 1;
+      if (this.flash > 0 && (this.flash % 4 < 2 || this.flash > 8)) { this.spr(ctx, name, cx, cy, Object.assign(sq ? { flip, sil: '#ffffff', sx: this.sqx, sy: this.sqy } : { flip, sil: '#ffffff' }, o)); return; }
+      this.spr(ctx, name, cx, cy, Object.assign(sq ? { flip, sx: this.sqx, sy: this.sqy } : { flip }, o));
     }
     draw(ctx, cx, cy) {
-      if (this.flatT > 0) { if (this.flat) this.spr(ctx, this.flat, cx, cy, { flip: this.dir < 0 }); return; }
+      if (this.flatT > 0) { // squashed flat: splats wide, settles, blinks away
+        if (this.flat && !(this.flatT > 22 && (this.flatT & 1))) { const k = Math.max(0, 1 - this.flatT / 7); this.spr(ctx, this.flat, cx, cy, k > 0 ? { flip: this.dir < 0, sx: 1 + 0.4 * k, sil: this.flatT < 3 ? '#ffffff' : undefined } : { flip: this.dir < 0 }); }
+        return;
+      }
+      if (this.spawnT > 0 && !this.dying) { const k = 1 - this.spawnT / (this.spawnDur || 16); this.spr(ctx, this.frameName(), cx, cy, { flip: this.dir < 0, sx: 0.6 + 0.4 * k, sy: 0.3 + 0.7 * k, sil: this.spawnT % 4 < 2 ? '#ffffff' : undefined }); return; }
       const st = this.stunT > 0 ? { oy: 0 } : {};
       // two-frame walkers get a four-beat cycle: contact, lift, contact, lift (1 px bob between poses)
       if (!this.stunT && this.gravity && this.onGround && this.frames.length === 2 && Math.abs(this.vx) > 0.05 && !this.noBob) st.oy = Math.floor(this.t / Math.max(2, this.animRate / 2)) % 2 ? -1 : 0;
@@ -738,7 +855,7 @@
   class Acorn extends Walker { constructor(l, x, y, o) { super(l, x, y, { kind: 'acorn', w: 14, h: 16, frames: fr('e_acorn1', 'e_acorn2'), flat: has('e_acorn_flat') ? 'e_acorn_flat' : null, speed: 0.55, shieldFront: true, edgeTurn: !!o.edge, score: 200 }); } }
   class Guard extends Walker {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'guard', w: 14, h: 24, frames: fr('e_guard1', 'e_guard2'), flat: has('e_guard_flat') ? 'e_guard_flat' : null, speed: 0.5, hp: 2, edgeTurn: true, score: 300, animRate: 12 }); void o; }
-    onHurt() { this.speed = 0.9; this.animRate = 7; this.level.particles.add({ type: 'sprite', sprite: 'acc_hardhat', x: this.cx, y: this.y, vy: -3, vx: -this.dir, g: 0.25, life: 40, fade: true }); }
+    onHurt() { this.speed = 0.9; this.animRate = 7; if (has('e_guard_bare1')) this.frames = fr('e_guard_bare1', 'e_guard_bare2', 'e_guard_bare3', 'e_guard_bare4'); this.level.particles.add({ type: 'sprite', sprite: 'acc_hardhat', x: this.cx, y: this.y, vy: -3, vx: -this.dir, g: 0.25, life: 40, fade: true }); }
   }
   class Gearbot extends Walker {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'gearbot', w: 14, h: 16, frames: fr('e_gearbot1', 'e_gearbot2'), flat: has('e_gearbot_flat') ? 'e_gearbot_flat' : null, speed: 0.5, edgeTurn: !!o.edge, score: 200 }); this.mode = 0; this.mt = 0; }
@@ -799,7 +916,7 @@
       if (this.throwT < 24 && this.throwT > 0) { this.vx = 0; this.fall(); this.facePlayer(); return; }
       if (this.throwT <= 0) {
         this.throwT = 140;
-        if (Math.abs(p.cx - this.cx) < 220) { const dx = p.cx - this.cx; L.add(new EShot(L, this.cx, this.y - 2, J.clamp(dx / 55, -3, 3), -4.8, { w: 8, h: 8, g: 0.2, sprite: has('e_snowball') ? 'e_snowball' : 'rock', trail: ['#ffffff', '#d6e6ff'] })); J.audio.play('kick'); }
+        if (Math.abs(p.cx - this.cx) < 220) { const dx = p.cx - this.cx; L.add(new EShot(L, this.cx, this.y - 8, J.clamp(dx / 55, -3, 3), -4.8, { w: 8, h: 8, g: 0.2, sprite: has('e_snowball') ? 'e_snowball' : 'rock', trail: ['#ffffff', '#d6e6ff'] })); J.audio.play('kick'); }
       }
       this.walk();
     }
@@ -955,12 +1072,12 @@
       if (this.charge > 0) { this.charge++; if (this.charge > 50) { this.charge = 0; this.cool = 150; L.add(new Bolt(L, this.cx, this.y + this.h)); } }
       else if (this.cool === 0 && Math.abs(p.cx - this.cx) < 24 && p.y > this.y) { this.charge = 1; }
     }
-    frameName() { return this.charge > 0 && (this.charge % 6 < 3) && has('e_nimbo2') ? 'e_nimbo2' : (has('e_nimbo1') ? 'e_nimbo1' : 'bee1'); }
+    frameName() { return this.charge > 0 && (this.charge % 6 < 3) && has('e_nimbo2') ? 'e_nimbo2' : (has('e_nimbo1') ? (Math.floor(this.t / 8) % 24 === 0 && has('e_nimbo3') ? 'e_nimbo3' : 'e_nimbo1') : 'bee1'); }
   }
   class Jelly extends Enemy {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'jelly', w: 12, h: 14, frames: fr('e_jelly1', 'e_jelly2'), animRate: 18, gravity: false, stompable: false, score: 300, light: 30 }); this.oy = this.y; this.range = (+o.args[0] || 3) * TS; }
     think() { const ph = (this.t % 120) / 120; this.y = this.oy - Math.abs(Math.sin(ph * Math.PI)) * this.range; }
-    frameName() { const ph = (this.t % 120) / 120; return ph < 0.3 ? this.frames[1] || this.frames[0] : this.frames[0]; }
+    frameName() { const ph = (this.t % 120) / 120; return ph < 0.15 ? this.frames[1] || this.frames[0] : ph < 0.3 ? this.frames[2] || this.frames[0] : this.frames[0]; }
   }
   class Shade extends Enemy {
     constructor(l, x, y, o) { super(l, x, y, { kind: 'shade', w: 12, h: 14, frames: fr('e_shade1', 'e_shade2'), animRate: 10, gravity: false, score: 400, iceproof: true }); this.ox = this.x; this.oy = this.y; void o; }
@@ -1030,6 +1147,7 @@
     }
     draw(ctx, cx, cy) {
       if (this.inLava) return;
+      if (this.vy > 0 && has('e_magma_fall1')) { this.drawFrame(ctx, cx, cy, Math.floor(this.t / 4) % 2 ? 'e_magma_fall2' : 'e_magma_fall1'); return; } // falls upright, flames trailing up
       const n = this.frameName();
       if (this.vy > 0) { const X = Math.round(this.cx - cx), Y = Math.round(this.cy - cy); ctx.save(); ctx.translate(X, Y); ctx.scale(1, -1); const d = A.defs[n]; A.draw(ctx, n, 0, d ? Math.round(d.h / 2) : 0, {}); ctx.restore(); return; }
       this.drawFrame(ctx, cx, cy, n);
@@ -1242,6 +1360,15 @@
     wisp: Wisp, zap: Zap, magma: Magma, puffer: Puffer, icicle: Icicle, snap: Snap, mole: Mole, snake: Snake, thud: Thud, cannon: Cannon, saw: Saw, devil: Devil,
   };
   J.ENEMY_TYPES = Object.keys(ENEMIES);
+  // ---- registries: other files add enemies and props without editing this one ----
+  J.ENEMIES = ENEMIES;
+  const SPAWNERS = {};
+  J.SPAWNERS = SPAWNERS;
+  // J.registerEnemy('kind', Class)  -> Class is constructed as new Class(level, xPx, yPx, { args, edge })
+  J.registerEnemy = (kind, cls) => { ENEMIES[kind] = cls; if (!J.ENEMY_TYPES.includes(kind)) J.ENEMY_TYPES.push(kind); };
+  // J.registerSpawn('kind', (level, xPx, yPx, args, room) => entity)  for props / gadgets
+  J.registerSpawn = (kind, fn) => { SPAWNERS[kind] = fn; };
+  J.ent = { Ent, Coin, CoinPop, Gem, Item, Checkpoint, Goal, Spring, Bouncer, Fan, Geyser, Door, SecretZone, Platform, VineGrow, Light, Waterfall, Proj, Fireball, IceShard, Yoyo, EShot, Bolt, Shockwave, IceCube, Enemy, Walker, Swooper, stompBounce, playerAlive, has, fr };
 
   J.spawnEntity = (level, room, s) => {
     const parts = s.spec.split(':');
@@ -1249,6 +1376,7 @@
     const x = s.x * TS, y = s.y * TS;
     const opts = { args, edge: args.includes('edge') };
     if (ENEMIES[kind]) { const e = new ENEMIES[kind](level, x, y, opts); if (args.includes('r')) e.dir = 1; return e; }
+    if (SPAWNERS[kind]) return SPAWNERS[kind](level, x, y, args, room);
     switch (kind) {
       case 'coin': return new Coin(level, x, y);
       case 'gem': return new Gem(level, x, y, +args[0] || 0);
@@ -1262,6 +1390,7 @@
       case 'secretzone': return new SecretZone(level, x, y);
       case 'torch': return new Light(level, x, y, 'torch');
       case 'crystal': return new Light(level, x, y, 'crystal');
+      case 'waterfall': return new Waterfall(level, x, y, +args[0] || 6, +args[1] || 2, args[2]);
       case 'plat': {
         // plat:mode:range:w:speed:phase:style   e.g. plat:h:4:3  plat:fall::2  plat:v:5:3:1:0:cloud
         const [mode, range, w, speed, phase, style] = args;

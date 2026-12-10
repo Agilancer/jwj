@@ -11,12 +11,21 @@
     },
     setScene(name, arg) {
       this.sceneName = name;
-      document.body.classList.toggle('menu', name !== 'play');
       this.scene = name === 'play' ? playScene : ui[name];
+      // scenes that are played with the d-pad and buttons set `touch: true` to keep them on screen
+      document.body.classList.toggle('menu', name !== 'play' && !this.scene.touch);
       if (this.scene.enter) this.scene.enter(arg);
       J.input.clear();
     },
+    // start stage i of J.STAGES (a platform level or a shooter stage)
+    startStage(i) {
+      const st = J.STAGES[i - 1]; if (!st) return;
+      this.lastStage = i;
+      if (st.kind === 'level') this.startLevel(st.n);
+      else { J.session.hearts = 3; this.go('shmup', { n: st.n }); }
+    },
     startLevel(i) {
+      if (!J.LEVELS[i - 1]) { console.warn('level ' + i + ' is not built yet'); this.go('map'); return; } // guard: unbuilt levels
       this.levelIndex = i; this.lastLevel = i;
       this.checkpoint = null; this.secrets = [];
       J.session.hearts = 3;
@@ -27,7 +36,7 @@
       this.setScene('play');
       if (document.hidden) this.pause(); // backgrounded during the fade: come back paused
     },
-    restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; this.go('intro', { index: this.levelIndex, retry: true }); },
+    restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; J.session.power2 = null; this.go('intro', { index: this.levelIndex, retry: true }); },
     resume() { this.sceneName = 'play'; this.scene = playScene; document.body.classList.remove('menu'); J.audio.duck(false); J.input.clear(); },
     // fade straight back into play (retry after a miss: no title card, ~1.5 s total)
     retry() { if (this.fade) return; this.fade = { t: 0, dur: 14, then: () => this.beginPlay() }; },
@@ -130,14 +139,34 @@
     const bootEl = document.getElementById('boot'); if (bootEl) bootEl.remove();
     const q = new URLSearchParams(location.search);
     // debug / screenshot hooks: ?level=N&x=tx&y=ty&power=flame
-    if (q.get('level')) {
+    if (q.get('unlock')) { J.save.unlocked = Math.min(J.STAGES.length, +q.get('unlock') || J.STAGES.length); } // ?unlock=45 opens the whole map (not saved until a clear)
+    // ?arena=<boss kind> fights that boss in its J.BOSS_ARENAS room (as level 40 unless &level= says otherwise)
+    if (q.get('arena') && J.BOSS_ARENAS && J.BOSS_ARENAS[q.get('arena')]) {
+      const n = +(q.get('level') || 40), room = J.BOSS_ARENAS[q.get('arena')]();
+      J.addLevel(n, { name: 'ARENA: ' + q.get('arena').toUpperCase(), short: n + ' ARENA', theme: room.theme || 'castle', music: room.music || 'boss', boss: true, rooms: { main: room } });
+      if (!q.get('level')) q.set('level', String(n));
+    }
+    if (q.get('level') && !J.LEVELS[+q.get('level') - 1]) console.warn('?level=' + q.get('level') + ': that level is not built yet'), game.setScene('map');
+    else if (q.get('level')) {
       const i = +q.get('level');
       game.levelIndex = i;
       if (q.get('x')) game.checkpoint = { room: q.get('room') || 'main', x: +q.get('x') * 16 + 8, y: (+q.get('y') + 1) * 16 };
       if (q.get('power')) J.session.power = q.get('power');
+      if (q.get('power2')) J.session.power2 = q.get('power2');
       game.beginPlay();
       if (q.get('room') && !q.get('x')) game.level.enterRoom(q.get('room'));
-    } else if (q.get('scene')) game.setScene(q.get('scene'), { index: +(q.get('i') || 1), level: null });
+      // ?spawn=kind,kind:args,... puts those entities 4+ tiles ahead of Jamie (an enemy zoo for reviews)
+      if (q.get('spawn')) {
+        const list = q.get('spawn').split(',').filter(Boolean), gap = +(q.get('gap') || 3);
+        const put = () => {
+          const L = game.level; if (!L || !L.player || L.t < 2) return setTimeout(put, 50);
+          const r = L.room, tx = Math.floor(L.player.cx / 16), ty = Math.floor((L.player.y + L.player.h - 1) / 16);
+          list.forEach((spec, i) => { const e = J.spawnEntity(L, r, { spec, x: tx + 4 + i * gap, y: ty }); if (e) { e.room = r; r.entities.push(e); } });
+          if (L.refreshSolids) L.refreshSolids();
+        };
+        put();
+      }
+    } else if (q.get('scene')) game.setScene(q.get('scene'), { index: +(q.get('i') || 1), n: +(q.get('i') || 1), id: q.get('i') !== null ? +q.get('i') : undefined, level: null });
     else game.setScene('title');
     requestAnimationFrame(frame);
   }

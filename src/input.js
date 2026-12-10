@@ -1,7 +1,7 @@
 'use strict';
 /* Input: keyboard, multi-touch d-pad + buttons, gamepad. */
 (() => {
-  const BTNS = ['left', 'right', 'up', 'down', 'jump', 'action', 'pause'];
+  const BTNS = ['left', 'right', 'up', 'down', 'jump', 'action', 'action2', 'pause'];
   const input = {
     held: {}, pressed: {}, released: {}, prev: {},
     taps: [], // taps in game-screen coordinates (for menus)
@@ -15,8 +15,9 @@
   const KEYMAP = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-    KeyZ: 'jump', Space: 'jump', KeyK: 'jump', KeyC: 'jump',
-    KeyX: 'action', ShiftLeft: 'action', ShiftRight: 'action', KeyJ: 'action', KeyV: 'action',
+    KeyZ: 'jump', Space: 'jump', KeyK: 'jump',
+    KeyX: 'action', ShiftLeft: 'action', ShiftRight: 'action', KeyJ: 'action',
+    KeyC: 'action2', KeyL: 'action2', KeyV: 'action2',
     Escape: 'pause', KeyP: 'pause', Enter: 'pause',
   };
   window.addEventListener('keydown', (e) => {
@@ -41,6 +42,7 @@
     els.dpad = document.getElementById('dpad');
     els.a = document.getElementById('btnA');
     els.b = document.getElementById('btnB');
+    els.c = document.getElementById('btnC');
     els.pause = document.getElementById('btnPause');
     els.arrows = Array.from(document.querySelectorAll('.dpad [data-d]'));
   };
@@ -71,19 +73,20 @@
     if (ay > dead && dy > 0 && ay > ax * 1.4) out.down = true;
     return out;
   }
+  // which of the three buttons a thumb is on: the nearest one, plus its neighbour when the
+  // thumb is rolling between two (returns a string of the letters pressed, e.g. 'a', 'ab', 'bc')
   function whichButton(x, y) {
-    const a = center(els.a), b = center(els.b);
-    const da = Math.hypot(x - a.x, y - a.y) / a.r;
-    const db = Math.hypot(x - b.x, y - b.y) / b.r;
-    // thumb rolling between both buttons presses both
-    if (da < 1.25 && db < 1.25 && Math.abs(da - db) < 0.35) return 'ab';
-    return da <= db ? 'a' : 'b';
+    const ds = [['a', els.a], ['b', els.b], ['c', els.c]].filter((p) => p[1] && p[1].offsetWidth).map(([k, el]) => { const c = center(el); return [k, Math.hypot(x - c.x, y - c.y) / c.r]; });
+    ds.sort((p, q) => p[1] - q[1]);
+    if (!ds.length) return 'a';
+    if (ds.length > 1 && ds[0][1] < 1.25 && ds[1][1] < 1.25 && ds[1][1] - ds[0][1] < 0.35) return ds[0][0] + ds[1][0];
+    return ds[0][0];
   }
   function recompute() {
-    const s = { left: false, right: false, up: false, down: false, jump: false, action: false, pause: false };
+    const s = { left: false, right: false, up: false, down: false, jump: false, action: false, action2: false, pause: false };
     touches.forEach((t) => {
       if (t.kind === 'dpad') { const d = dirFromDpad(t.x, t.y); s.left ||= d.left; s.right ||= d.right; s.up ||= d.up; s.down ||= d.down; }
-      else if (t.kind === 'buttons') { const w = whichButton(t.x, t.y); if (w === 'a' || w === 'ab') s.jump = true; if (w === 'b' || w === 'ab') s.action = true; }
+      else if (t.kind === 'buttons') { const w = whichButton(t.x, t.y); if (w.includes('a')) s.jump = true; if (w.includes('b')) s.action = true; if (w.includes('c')) s.action2 = true; }
       else if (t.kind === 'pause') s.pause = true;
     });
     BTNS.forEach((b) => { if (s[b] && !touchState[b]) latch[b] = true; touchState[b] = s[b]; });
@@ -94,6 +97,7 @@
     els.arrows.forEach((el) => el.classList.toggle('on', !!touchState[el.dataset.d]));
     els.a.classList.toggle('on', !!touchState.jump);
     els.b.classList.toggle('on', !!touchState.action);
+    if (els.c) els.c.classList.toggle('on', !!touchState.action2);
   }
   function toGame(cx, cy) {
     const dpr = J.view.dpr || window.devicePixelRatio || 1, s = J.view.scale / dpr;
@@ -209,7 +213,7 @@
   function pollPad() {
     const list = listPads();
     const seen = new Set();
-    const s = { left: false, right: false, up: false, down: false, jump: false, action: false, pause: false };
+    const s = { left: false, right: false, up: false, down: false, jump: false, action: false, action2: false, pause: false };
     let active = false;
     for (const p of list) {
       if (!p || p.connected === false) continue;
@@ -233,7 +237,9 @@
       const ps = {
         left: d.left || st.left, right: d.right || st.right, up: d.up || st.up, down: d.down || st.down,
         jump: btn(0) || btn(1),
-        action: btn(2) || btn(3) || btn(4) || btn(5) || btn(6) || btn(7),
+        // West face button / left bumper + trigger = ability 1; North / right bumper + trigger = ability 2
+        action: btn(2) || btn(4) || btn(6),
+        action2: btn(3) || btn(5) || btn(7),
         pause: btn(9) || btn(8),
       };
       let any = false;
@@ -261,15 +267,23 @@
     } catch (e) { /* ignore */ }
   }
   // what the jump / action / pause buttons are called on the pad in use (for prompts)
-  input.padLabel = (what) => {
+  input.padLabel = (what, short) => {
     const f = known.has(activePad) ? known.get(activePad).family : 'generic';
     const L = {
-      xbox: { jump: 'A', action: 'X', pause: 'START' },
-      ps: { jump: 'CROSS', action: 'SQUARE', pause: 'OPTIONS' },
-      switch: { jump: 'B', action: 'Y', pause: '+' },
-      generic: { jump: 'A', action: 'X', pause: 'START' },
+      xbox: { jump: 'A', action: 'X', action2: 'Y', pause: 'START' },
+      ps: { jump: 'CROSS', action: 'SQUARE', action2: 'TRIANGLE', pause: 'OPTIONS' },
+      switch: { jump: 'B', action: 'Y', action2: 'X', pause: '+' },
+      generic: { jump: 'A', action: 'X', action2: 'Y', pause: 'START' },
     }[f];
+    if (short && f === 'ps') return { jump: 'X', action: 'SQ', action2: 'TR', pause: 'OPT' }[what];
     return L[what];
+  };
+  // short name of a button on the device in use (HUD slot tags, ability hints)
+  input.label = (what) => {
+    const d = input.lastDevice;
+    if (d === 'pad') return input.padLabel(what, true);
+    if (d === 'keys') return { jump: 'Z', action: 'X', action2: 'C', pause: 'ESC' }[what];
+    return { jump: 'A', action: 'B', action2: 'C', pause: 'II' }[what];
   };
   input.padCount = () => known.size;
 
@@ -306,13 +320,14 @@
     const now = performance.now();
     if (now - rectsAt > 1000) {
       rectsAt = now; rDpad = els.dpad.getBoundingClientRect();
-      const a = els.a.getBoundingClientRect(), b = els.b.getBoundingClientRect();
-      rBtns = { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+      const a = els.a.getBoundingClientRect(), b = els.b.getBoundingClientRect(), c = els.c && els.c.offsetWidth ? els.c.getBoundingClientRect() : b;
+      rBtns = { left: Math.min(a.left, b.left, c.left), right: Math.max(a.right, b.right, c.right), top: Math.min(a.top, b.top, c.top), bottom: Math.max(a.bottom, b.bottom, c.bottom) };
+      rBtns.width = rBtns.right - rBtns.left;
     }
     const hit = (r) => !!r && r.width !== 0 && x < r.right && x + w > r.left && y < r.bottom && y + h > r.top;
     const d = hit(rDpad), bb = hit(rBtns);
     if (d !== dimD) { dimD = d; els.dpad.classList.toggle('dim', d); }
-    if (bb !== dimB) { dimB = bb; els.a.classList.toggle('dim', bb); els.b.classList.toggle('dim', bb); }
+    if (bb !== dimB) { dimB = bb; els.a.classList.toggle('dim', bb); els.b.classList.toggle('dim', bb); if (els.c) els.c.classList.toggle('dim', bb); }
   };
   window.addEventListener('resize', () => { rectsAt = -1e9; });
   input.consumeTaps = () => { const t = input.taps; input.taps = []; return t; };

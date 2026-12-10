@@ -5,7 +5,9 @@
    - spring: ~8 tiles up (~13 with JUMP held), bouncer cap: ~6 (~10 held)
    Rows: 0 = top. Standard rooms are 17 tall with the ground surface on row 14. */
 (() => {
-  const POOL = 'adegijlmnpqrtuyzABGHJKLMNOPQRVWYZ4567890&%;"/`'.split('');
+  // entity spec characters: anything the tile CHARMAP and DEFAULT_LEGEND don't use (Latin-1 letters
+  // extend the pool so a busy room can hold well over a hundred different specs)
+  const POOL = ('adegijlmnpqrtuyzABGHJKLMNOPQRVWYZ4567890&%;"/`' + 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ').split('');
   class R {
     constructor(w, h = 17, opts = {}) {
       this.w = w; this.h = h; this.g = Array.from({ length: h }, () => Array(w).fill('.'));
@@ -42,6 +44,8 @@
   J.RoomBuilder = R;
   J.LEVELS = [];
   const add = (def) => { J.LEVELS.push(def); };
+  // levels 11+ live in their own files and register by number, so load order never matters
+  J.addLevel = (n, def) => { J.LEVELS[n - 1] = def; };
 
   // Bonus rooms: a shared shell (ceiling, floor, side walls, exit door at the left) with a
   // per-world layout. Each layout parks the gem where only that world's mechanic reaches it.
@@ -515,7 +519,7 @@
     m.coins(52, 8, 4, -1);
     m.set(65, 13, 'k');
     m.e(70, 13, 'cannon');
-    m.lucky(74, 10, 'flame');
+    m.lucky(74, 10, 'bomb');
     m.e(78, 13, 'bug'); m.e(81, 13, 'bug'); m.e(86, 13, 'guard');
     m.str(83, 9, 'bbbbb'); m.e(85, 8, 'cannon');
     // the vault door hides in a torch-flanked buttress; the coin trail runs into its soft face
