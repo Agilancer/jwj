@@ -776,7 +776,7 @@
     resumeAt() { const cp = this.level.checkpoint; return cp && cp.velStage && cp.room === this.level.room.name ? cp.velStage : 0; }
     checkpoint(stage) {
       const L = this.level, room = L.room, d = room.doors && room.doors[0];
-      L.checkpoint = { room: room.name, x: d ? d.x * TS + 8 : TS * 2.5, y: d ? (d.y + 1) * TS : this.floorY, velStage: stage };
+      L.checkpoint = { room: room.name, x: d ? d.x * TS + 8 : TS * 2.5, y: d ? (d.y + 1) * TS : this.floorY, fight: true, velStage: stage };
     }
     // a retry: no long intro, a 1 s "he rises again" sting, and the fight picks up at the stage reached
     resume(stage) {
@@ -920,20 +920,19 @@
           this.intangible = true; this.facePlayer();
           const st = this.stage;
           if (mt === 1) {
-            snd('warp'); snd('laugh'); L.shake(4, 24); this.screenFlash = 8;
-            L.add(new Caption(L, 'HE RISES AGAIN', st === 3 ? 'THE TRUE DEMON' : st === 2 ? 'THE WINGS OF RUIN' : 'THE DEMON LORD', 72));
+            // a retry: no caption card and no laugh or roar; he is fighting again 36 frames later
+            snd('warp'); L.shake(4, 24); this.screenFlash = 8;
             if (st < 3) { J.fx.explosion(L, this.cx, this.cy, 0.8, { colors: ['#ffffff', C.sh4, C.sh3, C.sh2], quiet: true }); L.particles.burst(this.cx, this.cy, 24, { color: SHADOW, speed: 3, life: 26, size: 2, fade: true, glow: true }); }
           }
           if (st < 3) {
-            R.set(mt < 30 ? 'spread' : 'laugh'); this.alpha = Math.min(1, mt / 14);
-            if (mt < 30 && mt % 2 === 0) { const a = J.rr(0, TAU), r = J.rr(30, 60); L.particles.add({ x: this.cx + Math.cos(a) * r, y: this.cy + Math.sin(a) * r, vx: -Math.cos(a) * r / 16, vy: -Math.sin(a) * r / 16, life: 16, color: J.pick(SHADOW), size: 2, fade: true, glow: true }); }
-            if (mt > 30) R.hdy += Math.sin(mt * 0.6) * 1.2;
+            R.set(mt < 24 ? 'spread' : 'laugh'); this.alpha = Math.min(1, mt / 14);
+            if (mt < 24 && mt % 2 === 0) { const a = J.rr(0, TAU), r = J.rr(30, 60); L.particles.add({ x: this.cx + Math.cos(a) * r, y: this.cy + Math.sin(a) * r, vx: -Math.cos(a) * r / 16, vy: -Math.sin(a) * r / 16, life: 16, color: J.pick(SHADOW), size: 2, fade: true, glow: true }); }
+            if (mt > 24) R.hdy += Math.sin(mt * 0.6) * 1.2;
           } else {
-            this.demonRise = Math.max(0, 1 - mt / 44); this.jawT = mt > 28 ? 16 : 0;
-            if (mt % 8 === 0 && mt < 44) { L.shake(3, 10); snd('crumble'); }
-            if (mt === 36) { snd('roar'); snd('roar2'); L.shake(6, 30); }
+            this.demonRise = Math.max(0, 1 - mt / 30); this.jawT = mt > 22 ? 16 : 0;
+            if (mt % 8 === 0 && mt < 30) { L.shake(3, 10); snd('crumble'); }
           }
-          if (mt > 60) { this.seq = 0; this.jawT = 0; this.setMode(st === 1 ? 'idle1' : st === 2 ? 'hover2' : 'idle3'); }
+          if (mt > 36) { this.seq = 0; this.jawT = 0; this.setMode(st === 1 ? 'idle1' : st === 2 ? 'hover2' : 'idle3'); }
           break;
         }
         // ============ stage 1: the lord ============

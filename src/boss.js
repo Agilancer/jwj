@@ -68,19 +68,37 @@
     setMode(m) { this.mode = m; this.mt = 0; }
     facePlayer() { this.dir = this.p.cx < this.cx ? -1 : 1; }
     fall() { this.vy = Math.min(this.vy + 0.35, 7); J.phys.moveY(this, this.level.room, this.level); }
+    // A retry (the 2nd and later attempts in one level visit) respawns Jamie by the arena door: the
+    // level checkpoint the fight left in this room (fight: true) marks it. A retry gets no name
+    // card and no roar, and the boss is active within 40 frames of the respawn: the wait ends at
+    // once and every intro checks this.retry to cut itself short. Read before the first startIntro.
+    get retry() {
+      if (this._retry === undefined) { const c = this.level.checkpoint, r = this.room || this.level.room; this._retry = !!(c && c.fight && r && c.room === r.name); }
+      return this._retry;
+    }
+    // the checkpoint a fight sets when it begins (and at each phase): by the arena door
+    arenaCheckpoint(extra) {
+      const L = this.level, room = this.room || L.room, d = room.doors && room.doors[0];
+      const at = d ? { x: d.x * TS + 8 + 22, y: (d.y + 1) * TS } : { x: TS * 3 + 8, y: this.y + this.h };
+      L.checkpoint = Object.assign({ room: room.name, x: at.x, y: at.y, fight: true }, extra || {});
+      return L.checkpoint;
+    }
     startIntro() {
       const L = this.level;
       L.boss = this; L.bossMode = true;
-      if (!this.cardAt) L.bossCard = { name: this.name, sub: this.sub, t: 0 };
-      if (!this.fx) { this.fx = new BossFx(L, this); L.add(this.fx); }
+      if (!this.cardAt && !this.retry) L.bossCard = { name: this.name, sub: this.sub, t: 0 };
+      // (bfx, not fx: Phantasmo and Velscour use fx for a position of their own; a number there
+      // used to crash every hit and defeat with 'fx.flash is not a function')
+      if (!this.bfx) { this.bfx = new BossFx(L, this); L.add(this.bfx); }
       J.audio.playSong('boss');
       this.setMode('intro');
     }
     // the name card slams in on the boss's roar (subclasses set cardAt)
     showCard() {
       const L = this.level;
+      if (this.retry) return;
       L.bossCard = { name: this.name, sub: this.sub, t: 8 };
-      if (this.fx) this.fx.flash('#ffffff', 0.35);
+      if (this.bfx) this.bfx.flash('#ffffff', 0.35);
     }
     // generic per-frame flow; subclasses implement act() and contact()
     update() {
@@ -91,7 +109,12 @@
       const L = this.level;
       if (L.bossCard) { L.bossCard.t++; if (L.bossCard.t > 150) L.bossCard = null; }
       this.cinematic = this.mode === 'intro' || this.mode === 'dead';
-      if (this.mode === 'wait') { this.fall(); if (this.p.cx > this.level.room.pxW * 0.12 || this.t > 40) this.startIntro(); return; }
+      if (this.mode === 'wait') {
+        this.fall();
+        if (this.retry && this.level.checkpoint.beaten) { this.dead = true; this.spawnGoal(); return; } // beaten already, Jamie died before the bell
+        if (this.retry || this.p.cx > this.level.room.pxW * 0.12 || this.t > 40) this.startIntro();
+        return;
+      }
       if (this.mode === 'intro' && this.cardAt && this.mt === this.cardAt && L.boss === this) this.showCard();
       if (this.mode === 'dead') { this.updateDeath(); return; }
       this.act();
@@ -149,7 +172,7 @@
       L.particles.add({ type: 'ring', x, y, r0: 4, r1: 34, life: 16, color: '#ffffff' });
       L.particles.add({ type: 'ring', x, y, r0: 2, r1: 20, life: 12, color: this.hurtColor || '#d6a8ff' });
       for (let i = 0; i < 5; i++) L.particles.add({ type: 'sprite', sprite: 'boss_star2', x: x + J.rr(-6, 6), y: y - 2, vx: J.rr(-2.2, 2.2), vy: J.rr(-3.5, -1.5), g: 0.18, life: 26, fade: true });
-      if (this.fx) this.fx.flash('#ffffff', 0.2);
+      if (this.bfx) this.bfx.flash('#ffffff', 0.2);
       if (this.hp <= 0) this.defeat(); else this.onHit(kind);
     }
     onHit() {}
@@ -178,7 +201,7 @@
     phaseBeat(msg, color = '#ff4a5a', x = this.cx, y = this.cy) {
       const L = this.level;
       J.audio.play('roar'); L.shake(6, 40); L.hitstop(6);
-      if (this.fx) this.fx.flash(color, 0.45);
+      if (this.bfx) this.bfx.flash(color, 0.45);
       for (let i = 0; i < 3; i++) L.particles.add({ type: 'ring', x, y, r0: 4 + i * 8, r1: 70 + i * 34, life: 22 + i * 8, color: i ? color : '#ffffff' });
       L.particles.burst(x, y, 24, { color: ['#ffffff', color, '#ffe27a'], speed: 4, life: 30, size: 2, fade: true, drag: 0.92 });
       if (msg) L.flashMessage(msg);
@@ -188,10 +211,15 @@
       this.setMode('dead'); this.dying = true; this.cinematic = true;
       J.audio.stopSong(); J.audio.play('bosshit'); L.hitstop(30); L.shake(6, 40);
       L.popScore(this.cx, this.y, 10000, '#ffe27a');
-      if (this.fx) this.fx.flash('#ffffff', 0.7);
-      // the fight is over: every boss shot, wave and falling rock still in the air goes poof
+      if (this.bfx) this.bfx.flash('#ffffff', 0.7);
+      // the win counts from this hit: a death during the defeat scene respawns Jamie at the goal
+      // (not into the fight again), and nothing the boss left behind hurts him any more
+      const c = L.checkpoint, room = this.room || L.room;
+      if (c && c.fight && c.room === room.name) { c.beaten = true; if (c.boss) c.boss.beaten = true; }
+      L.bossBeaten = true;
+      // the fight is over: every boss shot, wave, falling rock and hazard (e.bossHazard) goes poof
       for (const e of L.room.entities) {
-        if (e.dead || !(e.enemyShot || e instanceof J.Shockwave || e instanceof RockDrop)) continue;
+        if (e.dead || !(e.enemyShot || e.bossHazard || e instanceof J.Shockwave || e instanceof RockDrop)) continue;
         e.dead = true;
         L.particles.burst(e.cx, e.cy, 6, { color: ['#ffffff', '#ffe27a'], speed: 1.5, life: 16, size: 2, fade: true });
       }
@@ -222,7 +250,7 @@
       const gap = mt < 60 ? 10 : mt < 100 ? 6 : 4;
       if (mt > 20 && mt < 130 && mt % gap === 0) this.blast(this.x + Math.random() * this.w, this.y + Math.random() * this.h, mt > 100);
       this.deathAlpha = mt > 100 && mt % 4 < 2 ? 0.5 : 1;
-      if (mt === 128 && this.fx) this.fx.flash('#ffffff', 0.8);
+      if (mt === 128 && this.bfx) this.bfx.flash('#ffffff', 0.8);
       if (mt === 130) this.finishDeath();
     }
     // the end of every defeat: the final big burst (flash, slow motion, shockwave, a spray of
@@ -230,7 +258,7 @@
     finishDeath() {
       const L = this.level, cx = this.cx, cy = this.cy;
       J.audio.play('secret'); J.audio.play('boom');
-      if (this.fx) this.fx.flash('#ffffff', 0.9);
+      if (this.bfx) this.bfx.flash('#ffffff', 0.9);
       J.fx.slowmo(L, 48); L.hitstop(6); L.cam.addTrauma(0.6);
       J.fx.explosion(L, cx, cy, 1.4, { colors: ['#ffffff', '#ffe27a', '#ff9a3c', this.hurtColor || '#ff7a1e'], quiet: true });
       J.fx.shockwave(L, cx, cy, 120, '#ffffff', '#ffe27a');
@@ -243,6 +271,7 @@
       this.spawnGoal();
       this.dead = true;
       L.bossMode = false; L.boss = null;
+      const c = L.checkpoint; if (c && c.fight && c.room === L.room.name) c.beaten = true;
       J.audio.playSong(this.level.def.music);
     }
     spawnGoal() {
@@ -618,6 +647,8 @@
       this.debris = ['bdeb_shell1', 'bdeb_shell2', 'bdeb_shell3', 'bdeb_leg', 'bdeb_gem'];
     }
     get rage() { return this.maxHp - this.hp; } // 0..2
+    // the first attempt sets the arena checkpoint; a retry skips the roar and walks 30 frames later
+    startIntro() { super.startIntro(); if (this.retry) this.mt = 100; else this.arenaCheckpoint(); }
     update() {
       super.update();
       if (this.mode === 'wait') this.pickFrame();
@@ -667,10 +698,12 @@
             if (this.mt === 2) { const h = this.markPos(this.frame, 'horn'); if (h) this.glint(h.x, h.y); }
             break;
           }
-          if (this.mt === KING_HOP) { this.vy = -7.2; this.vx = J.clamp((p.cx - this.cx) / 48, -2.8, 2.8); this.onGround = false; J.audio.play('jump2'); L.dust(this.x + 8, this.y + this.h, 4, -1); L.dust(this.x + this.w - 8, this.y + this.h, 4, 1); }
+          // he drops through the one-way ledges: a hop that ended on a ledge lost its floor waves and
+          // turned the next charge into a fall onto Jamie's jump
+          if (this.mt === KING_HOP) { this.vy = -7.2; this.vx = J.clamp((p.cx - this.cx) / 48, -2.8, 2.8); this.onGround = false; this.dropThrough = true; J.audio.play('jump2'); L.dust(this.x + 8, this.y + this.h, 4, -1); L.dust(this.x + this.w - 8, this.y + this.h, 4, 1); }
           J.phys.moveX(this, L.room, L); this.fall();
           if (this.onGround && this.mt > KING_HOP + 6) {
-            this.vx = 0; L.shake(7, 22); J.audio.play('pound'); L.hitstop(4);
+            this.vx = 0; this.dropThrough = false; L.shake(7, 22); J.audio.play('pound'); L.hitstop(4);
             L.dust(this.x, this.y + this.h, 8, -1); L.dust(this.x + this.w, this.y + this.h, 8, 1);
             L.particles.add({ type: 'ring', x: this.cx, y: this.y + this.h, r0: 8, r1: 50, life: 14, color: '#fff6e0' });
             this.waves = 8; this.crown.hop(4);
@@ -812,7 +845,7 @@
       const gap = mt < 90 ? 9 : mt < 120 ? 6 : 4;
       if (mt > 60 && mt < 140 && mt % gap === 0) this.blast(this.x + 6 + Math.random() * (this.w - 12), this.y + 4 + Math.random() * (this.h - 8), mt > 118, ['#ffffff', '#ffe27a', '#c597f8', '#9763e0']);
       this.deathAlpha = mt > 120 && mt % 4 < 2 ? 0.4 : 1;
-      if (mt === 138 && this.fx) this.fx.flash('#ffffff', 0.85);
+      if (mt === 138 && this.bfx) this.bfx.flash('#ffffff', 0.85);
       if (mt === 140) {
         for (let i = 0; i < 10; i++) L.particles.add({ type: 'debris', x: this.cx + J.rr(-24, 24), y: this.cy + J.rr(-12, 12), vx: J.rr(-4, 4), vy: J.rr(-6, -2), g: 0.25, life: 60, color: J.pick(['#9763e0', '#6a3cba', '#c597f8']), color2: '#27174f' });
         L.shake(8, 30);
@@ -861,6 +894,8 @@
       return super.hitByPower(kind, dmg, src);
     }
     update() { super.update(); if (this.mode === 'wait') this.pickFrame(); }
+    // the first attempt sets the arena checkpoint; a retry skips the roar and walks 28 frames later
+    startIntro() { super.startIntro(); if (this.retry) this.mt = 112; else this.arenaCheckpoint(); }
     immuneTo(kind) { return kind === 'fire'; } // he is made of the stuff: fireballs only feed his glow
     deflect(kind, immune) {
       super.deflect(kind, immune);
@@ -1127,7 +1162,7 @@
         if (mt % 10 === 0) { J.audio.play('crumble'); L.shake(2, 8); }
       }
       this.deathJit = mt > 72 && mt < 172 ? Math.round(J.rr(-1, 1)) : 0;
-      if (mt === 170 && this.fx) this.fx.flash('#fff0c0', 0.8);
+      if (mt === 170 && this.bfx) this.bfx.flash('#fff0c0', 0.8);
       if (mt === 172) this.finishDeath();
       this.pickFrame();
     }
