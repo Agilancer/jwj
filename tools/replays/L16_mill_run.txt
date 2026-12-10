@@ -1,0 +1,15 @@
+# Level 16 main, route [192,13,229,11] (demo: reach.js finds it without a hint now): the cider mill run. M1-M2 auto, M3 aim fired RIGHT, M4-M6 auto, M7 hold.
+# run: node tools/drive.js "level=16&x=191&y=13" .scratch/r16j @tools/replays/L16_mill_run.txt
+# __aim(tx,dir) taps jump the moment the aim barrel in column tx points at dir (0 up, 1 up-right, 2 right): keyboard events only.
+# expect ["main",226..233,11,...]
+eval:window.__aim=(tx,dir)=>{const t=setInterval(()=>{const L=J.game.level;const b=L.room.entities.find(e=>e.kind==="barrel"&&Math.floor(e.bx/16)===tx&&e.phase===1);if(b&&b.dir===dir&&b.t-b.t0>5){window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyZ"}));setTimeout(()=>window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyZ"})),60);clearInterval(t)}},4)}
+wait:700
+eval:__aim(200,2)
+down:ArrowRight
+wait:300
+up:ArrowRight
+wait:4500
+tap:KeyZ
+wait:1500
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun,L.secretsFound.size]})()

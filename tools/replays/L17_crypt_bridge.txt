@@ -1,0 +1,33 @@
+# Level 17 crypt, route [15,12,27,12] (demo: reach.js finds it without a hint now): ring the red bell (the red ghost wall fades and the red
+# ghost bridge over the spikes appears), hop onto the bridge, ring the blue bell from it (the blue
+# wall fades) and drop off the far end in front of the gem cage.
+# run: node tools/drive.js "level=17&room=crypt&x=9&y=12" .scratch/r17h @tools/replays/L17_crypt_bridge.txt
+# expect ["crypt",27..30,12,...] with 3 hearts
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{clearInterval(window.__wt);const t=window.__wt=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+wait:700
+eval:__walkTo(9*16+8)
+wait:400
+down:KeyZ
+wait:300
+up:KeyZ
+wait:700
+eval:__walkTo(15*16+8)
+wait:900
+down:KeyZ
+wait:240
+down:ArrowRight
+wait:200
+up:KeyZ
+up:ArrowRight
+wait:500
+eval:__walkTo(21*16+8)
+wait:900
+down:KeyZ
+wait:300
+up:KeyZ
+wait:700
+eval:__walkTo(27*16+8)
+wait:1200
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),p.hearts]})()

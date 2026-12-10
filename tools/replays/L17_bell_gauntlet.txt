@@ -1,0 +1,39 @@
+# Level 17 main, route [205,13,226,13] (demo: reach.js finds it without a hint now): the bell gauntlet. Hop onto the first ghost platform, then on
+# each platform stand under the bell at its right end, jump to ring it, and steer right onto the platform
+# that just appeared (the one behind fades).
+# run: node tools/drive.js "level=17&x=204&y=13" .scratch/r17g @tools/replays/L17_bell_gauntlet.txt
+# __bell(bx) walks under the bell in column bx, jumps, then holds right until Jamie lands.
+# expect ["main",222..228,13,...]
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{const t=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+eval:window.__bell=(bx)=>{__walkTo(bx*16+7);setTimeout(()=>{__key("KeyZ",1);setTimeout(()=>{__key("KeyZ",0);__key("ArrowRight",1);const t=setInterval(()=>{const p=J.game.level.player;if(p.onGround){__key("ArrowRight",0);clearInterval(t)}},4)},110)},500)}
+wait:700
+eval:__walkTo(205*16+8)
+wait:400
+down:ArrowRight
+down:KeyZ
+wait:300
+up:KeyZ
+wait:200
+up:ArrowRight
+wait:500
+eval:(()=>{const L=J.game.level,p=L.player;return ["on P1",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+eval:__bell(211)
+wait:1300
+eval:(()=>{const L=J.game.level,p=L.player;return ["on P2",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+eval:__bell(214)
+wait:1300
+eval:__bell(217)
+wait:1300
+eval:(()=>{const L=J.game.level,p=L.player;return ["on P4",Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+eval:__walkTo(219*16+8)
+wait:900
+down:ArrowRight
+down:KeyZ
+wait:300
+up:KeyZ
+wait:500
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun,L.secretsFound.size]})()
