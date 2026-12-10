@@ -285,7 +285,7 @@
     b.e(19, 30, 'lavajet:3:140:0:40'); b.coins(18, 29, 1); b.coins(20, 29, 1);
     J.addLevel(36, {
       name: 'Ashen Wastes', short: '36 ASHEN WASTES', theme: 'ashen', music: 'dominion', tagline: 'LEAN INTO THE STORM!', secrets: 4, par: 240,
-      rooms: { main, shaft: b.room({ reachHints: [[13, 30, 8, 5], [13, 30, 18, 5], [13, 30, 8, 25], [13, 30, 18, 20], [13, 30, 8, 15], [13, 30, 18, 10]] }) },
+      rooms: { main, shaft: b.room({ reachHints: [[13, 30, 8, 5]] }) },
     });
   })();
 
@@ -399,7 +399,11 @@
     for (let x = 264; x <= 270; x++) m.e(x, 10, x === 270 ? 'domino:a:heart' : 'domino:a');
     m.coins(265, 12, 3);
     m.set(281, 13, 'E');
-    const main = m.room(); // reach.js models boost pads, donuts and ropes: no hints needed
+    const main = m.room({
+      // reach.js models the boost pads cautiously and not the hidden step: the gem-1 step and the
+      // two boosted gem jumps are proven by L37_gem1, L37_river and L37_collapse
+      reachHints: [[40, 13, 43, 7], [171, 13, 180, 8], [253, 13, 259, 9]],
+    });
 
     // bonus: the ossuary, a red-coin ring. Through the ring, eight red coins on the rib ledges and the
     // floor; a boost pad starts the run. Fifteen seconds.
@@ -602,7 +606,7 @@
     m.fill(28, 14, 31, 14, '#'); m.fill(27, 10, 31, 10, '#');
     m.set(29, 13, '+'); m.e(31, 13, 'chest:coins30'); m.coins(28, 12, 3);
     const main = m.room({
-      reachHints: [[10, 59, 16, 45], [9, 34, 16, 25], [9, 34, 3, 25]], // the updraft (wind) and the balloon block ride: not simulated by reach.js
+      reachHints: [[10, 59, 16, 45], [9, 34, 16, 25]], // the updraft (wind is not simulated) and the balloon ride that rises before it steers east (L39_balloon)
     });
     // the moon (World 5's low gravity): long floaty leaps over a void, copycat moon rabbits, a quake
     // block to flip them, gem 1 floating high over the second gap
