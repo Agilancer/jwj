@@ -1,11 +1,26 @@
-# L22 hint [182,13 -> 187,5] (Fondue Geysers): the second geyser erupts on its own beat (fizz first,
-# then an 80-frame column). From the wafer post Jamie jumps into the column, rides it up, drifts onto
-# the donut bridge and runs and jumps from it to the far bank. A human watches for the fizz; the replay
-# waits for the column with an eval that resolves once the geyser is fully up.
-# run: node tools/drive.js "level=22&x=178&y=10" .scratch/L22_geysers @tools/replays/L22_geysers.txt
-# expect: "geyser up ...", then x 184..188 / y 4..5 (over or on the donut), then x >= 192 / y 9
+# L22 hints [167,10 -> 173,5] and [179,10 -> 185,5] (Fondue Geysers): each geyser erupts on its own
+# beat (fizz first, then an 80-frame column). From the wafer post Jamie jumps into the column, rides it
+# up and drifts onto the donut bridge; from bridge 2 he runs and jumps to the far bank. A human watches
+# for the fizz; the replay waits for each column with an eval that resolves once the geyser is fully up.
+# run: node tools/drive.js "level=22&x=166&y=10" .scratch/L22_geysers @tools/replays/L22_geysers.txt
+# expect: "geyser up ...", x 172..176 / y 3..5 (over or on donut bridge 1), then "geyser up ...",
+# x 184..188 / y 3..5, and last x >= 192 / y 9; all "normal" with 3 hearts
 wait:600
+# part 1: post 1 -> geyser 1 -> donut bridge 1
+eval:(() => { const p = J.game.level.player; p.x = 167.3 * 16 - p.w / 2; p.vx = 0; })()
+eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const g = J.game.level.entities.find((e) => e.hT && e.period && Math.floor(e.x / 16) === 170); if (!g) { clearInterval(iv); r('no geyser'); return; } const ph = g.t % g.period; if ((g.active && ph > g.period - 70 && ph < g.period - 50) || Date.now() - t0 > 8000) { clearInterval(iv); r('geyser up ' + ph); } }, 10); })
+down:ArrowRight
+down:z
+wait:250
+up:z
+wait:150
+up:ArrowRight
+wait:700
+eval:(() => { const p = J.game.level.player; return [+(p.cx / 16).toFixed(1), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+# part 2 (the drop from donut bridge 1 to post 2 is a plain fall): post 2 -> geyser 2 -> donut bridge 2
+wait:300
 eval:(() => { const p = J.game.level.player; p.x = 179.3 * 16 - p.w / 2; p.vx = 0; })()
+wait:200
 eval:new Promise((r) => { const t0 = Date.now(); const iv = setInterval(() => { const g = J.game.level.entities.find((e) => e.hT && e.period && Math.floor(e.x / 16) === 182); if (!g) { clearInterval(iv); r('no geyser'); return; } const ph = g.t % g.period; if ((g.active && ph > g.period - 70 && ph < g.period - 50) || Date.now() - t0 > 8000) { clearInterval(iv); r('geyser up ' + ph); } }, 10); })
 down:ArrowRight
 down:z

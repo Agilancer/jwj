@@ -130,18 +130,12 @@
     m.coins(270, 6, 4);
     m.set(276, 6, 'E');
     const main = m.room({
+      // reach.js simulates the note blocks, gumdrop caps and the hidden-block steps; it does not
+      // simulate the bubble wand's bounce (blow a bubble while rising, land on it), so:
       reachHints: [
-        [44, 13, 47, 7],      // held note bounce onto the first hill            (L21_note_hill)
         [61, 13, 64, 5],      // bubble double jump onto the gem shelf           (L21_bubble_shelf)
         [17, 13, 14, 6],      // bubble double jump onto the cellar roof         (L21_sugar_loft)
         [80, 13, 89, 10],     // bubble bounce over the Fizz Gap                  (L21_fizz_gap)
-        [98, 13, 108, 13],    // notes over the candy spikes                      (L21_spike_notes)
-        [123, 13, 138, 13],   // notes over the soda                              (L21_soda_notes)
-        [151, 13, 154, 4],    // held bounce on the pedestal note onto the roof   (L21_roof)
-        [153, 13, 167, 11],   // tap notes under the roof to the islet            (L21_corridor)
-        [168, 11, 181, 13],   // ...and on to the far bank                        (L21_corridor)
-        [217, 11, 233, 11],   // Sugar Rush: cap 217 -> held bounce on the note pair -> cap 233 (L21_sugar_rush)
-        [254, 13, 268, 6],    // note staircase to the summit                     (L21_summit)
       ],
     });
 
@@ -162,7 +156,7 @@
     g.coins(7, 24, 9);
     g.lucky(12, 22, 'shield'); g.e(14, 22, 'slotblock'); // the gumball machine itself: a one-pull prize reel
     // the floor note -> shelf A step needs no hint (the shield block is a step up to shelf A too)
-    const gumball = g.room({ reachHints: [[8, 18, 12, 11], [13, 11, 9, 4]] }); // (L21_gumball)
+    const gumball = g.room(); // the note ladder needs no hints (reach.js simulates note blocks; L21_gumball plays it)
 
     J.addLevel(21, {
       name: 'Gumdrop Hills', short: '21 GUMDROP HILLS', theme: 'gumdrop', music: 'candy', tagline: 'HOLD JUMP TO BOUNCE HIGH!', secrets: 5, par: 240,
@@ -266,16 +260,13 @@
     m.set(232, 13, 'E');
     const main = m.room({
       liquid: 'choco',
+      // reach.js simulates the duckies, donuts, chimney vents and hook rings. These hints keep the
+      // no-ability route provable (node tools/reach.js 22 --no-pickups), past what it can't model:
       reachHints: [
         [22, 13, 24, 7],      // hidden block step up to the gem-1 ledge        (L22_gem1)
-        [9, 13, 17, 13],      // ducky across the pond (the fudge strip slows Jamie too much to
-                              //   jump it; reach models sand as a plain ledge) (L22_pond)
-        [101, 7, 110, 7],     // high road: the taffy bridge                    (L22_high)
-        [124, 7, 127, 7],     // high road: onto the gem-2 donut                (L22_high)
-        [71, 13, 90, 13],     // low road: ducky ferry 1                        (L22_low)
-        [93, 13, 114, 13],    // low road: ducky ferry 2 (to the chimney door)  (L22_low)
-        [182, 13, 187, 5],    // Fondue Geysers: geyser 2 up onto the donut bridge (L22_geysers)
-        [213, 13, 221, 13],   // last ducky pond (fudge strip again)            (L22_pond)
+        [101, 7, 110, 7],     // high road: the taffy bridge (gem 2 without the grapple) (L22_high)
+        [167, 10, 173, 5],    // Fondue Geysers: from post 1 up geyser 1 onto donut bridge 1 (L22_geysers)
+        [179, 10, 185, 5],    // ...and from post 2 up geyser 2 onto donut bridge 2          (L22_geysers)
       ],
     });
 
@@ -295,12 +286,7 @@
     c.e(7, 4, 'pinatablock:5:1up');                                     // the party: 5 bonks, coins each, a 1UP
     c.coinCol(5, 20, 5); c.coinCol(9, 15, 5); c.coinCol(5, 10, 5); c.coinCol(9, 5, 5);
     for (const [y, xs] of [[21, [7, 11]], [16, [3, 7]], [11, [7, 11]]]) for (const x of xs) c.set(x, y, 'o');
-    const chimney = c.room({ reachHints: [
-      [5, 26, 8, 21],      // vent 1 bubble: floor up to ledge 1      (L22_chimney)
-      [9, 21, 6, 16],      // vent 2 bubble: ledge 1 up to ledge 2    (L22_chimney)
-      [5, 16, 8, 11],      // vent 3 bubble: ledge 2 up to ledge 3    (L22_chimney)
-      [9, 11, 6, 6],       // vent 4 bubble: ledge 3 up to the top    (L22_chimney)
-    ] });
+    const chimney = c.room(); // no reachHints: reach.js simulates the bubble vents (L22_chimney plays the climb)
 
     J.addLevel(22, {
       name: 'Chocolate River', short: '22 CHOCOLATE RIVER', theme: 'choco', music: 'candy', tagline: 'RIDE THE RIVER OR RISE ABOVE IT!', secrets: 5, par: 260,
@@ -376,13 +362,10 @@
     for (let x = 211; x <= 218; x++) m.e(x, 10, x === 218 ? 'domino:a:1up' : 'domino:a');
     m.set(225, 13, 'E');
     const main = m.room({
+      // reach.js simulates the crate, TNT, bomb block, key and locks (the bomb from the gallery's
+      // block opens the brick walls); it does not simulate the taffy bridge:
       reachHints: [
         [109, 13, 119, 13],   // over the pit on the taffy bridge              (L23_taffy)
-        [144, 13, 148, 13],   // TNT opens brick wall 1                        (L23_demolition)
-        [153, 13, 157, 13],   // TNT opens brick wall 2                        (L23_demolition)
-        [162, 13, 166, 13],   // TNT opens brick wall 3                        (L23_demolition)
-        [182, 13, 185, 8],    // the crate as a step up to the gem-3 block      (L23_crate)
-        [197, 13, 201, 12],   // the bomb block opens the cracked wall          (L23_toychest)
       ],
     });
 
