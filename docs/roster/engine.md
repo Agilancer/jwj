@@ -105,17 +105,18 @@ The checker runs a BFS over the places Jamie can stand, climb, swim, cling (geck
 simulating every jump frame by frame with the player's real constants. Defaults: what it prints is
 what it always printed (`ok  GOAL @ main x,y`, `ok  door main x,y -> room`, the `COMPLETABLE` /
 `BLOCKED` line), plus `secret` lines for `+` secret zones and `!!` warnings for rising rooms.
-About 0.3 s per level.
+About 0.3-0.5 s per level.
 
 Flags
 - `N` or `N-M`: only those levels.
 - `--power a[,b]`: carry one or two abilities in (older first, as the HUD slots). Any ability name
-  is accepted; abilities with no movement effect change nothing.
+  is accepted; abilities with no movement effect and no lock to open change nothing.
 - `--all-powers`: for each level a bare run (no ability at all, no power-ups) names the marks
-  that need one, and every simulated ability carried in alone shows which open them
+  that need one, and every simulated ability carried in alone (plus `cloak`, `thunder`, `gale`,
+  `buddy`, `boomerang` when one of the level's locks takes it) shows which open them
   (`needs rocket|gecko`, and `(a power-up in the level gives it)` when the level's own power-ups
   reach it). Ends with the exit check: every level must be finishable with no ability carried in
-  (its own power-ups allowed). Slow (about 2 s per level).
+  (its own power-ups allowed). Slow (2-4 s per level).
 - `--no-pickups`: ignore abilities found in the level (`!`/hidden blocks with an ability, `$`,
   `item:<ability>`, `chest:<ability>`). Pickups are on by default; Jamie may always skip one.
 - `--strict`, `--no-geyser`, `--breakable`, `--map`: unchanged. `--time` prints the run time.
@@ -148,6 +149,39 @@ Abilities it simulates (always a little more cautious than the game):
   faces ahead), `dash` (cracked), `stone`/`drill` dive (down). Whole runs of breakable tiles open
   as the ability is repeated. An opened tile becomes a one-way floor (passable, and still a floor
   for a player who chose not to break it).
+
+Blocks (`src/blocks.js`): all 14 are solid 16x16 tiles Jamie can stand on. A block is hit by a
+head bonk from 2-5 tiles below, a pound from on top (`hardhat`, `stone`, `drill`) or a side hit from
+the next tile (`hammer`, `dash`, `drill`, `bomb`, `thunder`, `boomerang`).
+- `bridgeblock`: once hit (the next BFS pass), `r`/`l` lays a one-way walkway of `len` tiles along
+  the block's top row, stopping at the first solid tile; `u` grows a ladder `len` tiles up over the
+  block through empty tiles. It is then there for the whole run (the game's 7 s is not timed).
+- `bombblock`: once hit, the block is gone and the 3x3 around it opens bricks and cracked tiles,
+  chaining to bomb blocks next to it.
+- `balloonblock`: from each tile it can be bumped from, the ride is flown frame by frame (4 s,
+  steering left, right or not at all, ceilings push down) with a JUMP release every 20 frames and
+  the drop at the end.
+- `liftblock`: a pound while standing on it rides it up `tiles` (to the first ceiling).
+- `frostblock` is solid only (named once: its ice-cube stepping stones need reachHints). Clock,
+  slot, quake, magnet, heart, seer, pinata, domino and disco blocks are solid and change no route.
+
+Ability locks (`src/locks.js`): each is shut (solid, or a hazard Jamie can't stand in) until its
+ability is in hand, carried in or picked up in the level.
+- `bigrock` (drill bores it, sideways or diving), `bombwall` (bomb), `peg` (hammer): solid, opened
+  like bricks by that ability.
+- `glasswall`: solid; `blink` crosses glass of any thickness within its 64 px.
+- `lasergrid`: a solid, unstandable column; open while `cloak` is held.
+- `current`: a surface and liquid rows with no swimming; `surf` rides its surface.
+- `soil`: `seed` from up to 3 tiles away grows a 10-tile stalk on it.
+- `hookring`: the grapple takes the nearest ring in reach (124 px, above, ahead, in sight) instead
+  of a tile; the swing is pumped from a dead hang for 10 s with a JUMP release at every new point
+  of the arc (the game's release speeds).
+- `gate:id`: `u`/`d` gates are solid until an opener with the same id in the room has its ability
+  in hand (`conduit` thunder, `pinwheel` gale, `plate` stone, `birdslot` buddy, `cornerswitch`
+  boomerang); where it is is not checked. A `lift` gate is a platform that, opened, carries Jamie
+  up `h` tiles. A gate with no opener stays shut (named once).
+- `conduit` is solid; the other openers are not. Lock abilities picked up in a level count only
+  when a lock there takes them.
 
 Rising rooms: the route the BFS finds to the room's goal or exit door sums its idle time below
 `to` (moving platform: half its swing cycle; lift: its range; tplat/swingplat/scale/turtle: 90;
