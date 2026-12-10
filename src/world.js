@@ -201,19 +201,51 @@
   J.phys = P;
 
   // ======================= CAMERA =======================
+  // Touch: the d-pad covers the bottom-left corner of the screen. touchGuard() is the game-px x
+  // of its right edge (0 when the on-screen controls are off); near a room's left edge the frame
+  // may run past the edge (into the dark margin) so Jamie always stands right of the d-pad,
+  // including at the start of a level. Read from the page about once a second.
+  let guardAt = -1e9, guardX = 0, guardW = 0, guardS = 0;
+  const touchGuard = () => {
+    if (!J.isTouch) return 0;
+    const cl = document.body.classList;
+    if (!cl.contains('touch') || cl.contains('hide-touch')) return 0;
+    const now = performance.now();
+    if (now - guardAt < 1000 && guardW === J.view.w && guardS === J.view.scale) return guardX;
+    guardAt = now; guardW = J.view.w; guardS = J.view.scale;
+    const el = document.getElementById('dpad'), dpr = J.view.dpr || 1;
+    let right = 0; // CSS px
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.width) right = r.right;
+      else { // hidden (a menu is up while the level is built): where it will be, from its CSS
+        const cs = getComputedStyle(document.documentElement), sl = J.safeProbe ? parseFloat(getComputedStyle(J.safeProbe).paddingLeft) || 0 : 0;
+        right = 14 + sl + (parseFloat(cs.getPropertyValue('--dpad')) || 150);
+      }
+    }
+    guardX = right ? Math.ceil((right * dpr - (J.view.letterbox || 0)) / J.view.scale) + 4 : 0;
+    return guardX;
+  };
   class Camera {
     constructor() { this.x = 0; this.y = 0; this.focus = 1; this.look = 0; this.groundY = null; this.shake = 0; this.shakeT = 0; this.sx = 0; this.sy = 0; this.trauma = 0; this.px = 0; this.py = 0; this.fallT = 0; this.lookY = 0; this.nt = 0; }
     snap(level, p) {
       this.focus = p.facing; this.look = this.focus * J.view.w * 0.1;
       this.groundY = p.y + p.h; this.fallT = 0; this.lookY = 0;
+      this.mx = this.leftLimit(level, p); this.zx = undefined;
       this.x = this.clampX(level, level.lockX !== undefined ? level.lockX : p.x + p.w / 2 - J.view.w / 2 + this.look);
       this.fr = Camera.frame();
       this.y = this.clampY(level, level.lockY !== undefined ? level.lockY : this.groundY - J.view.h * this.fr);
     }
-    clampX(level, x) { const W = level.room.pxW; if (W <= J.view.w) return Math.round((W - J.view.w) / 2); return J.clamp(x, 0, W - J.view.w); }
+    clampX(level, x) { const W = level.room.pxW; if (W <= J.view.w) return Math.round((W - J.view.w) / 2); return J.clamp(x, Math.min(0, this.mx || 0), W - J.view.w); }
+    // lowest camera x: 0, or less on touch so Jamie stays clear of the d-pad (never with a locked frame)
+    leftLimit(level, p) { if (level.lockX !== undefined || !p) return 0; const g = touchGuard(); return g ? Math.min(0, Math.floor(p.x - g)) : 0; }
     clampY(level, y) { const r = level.room; return J.clamp(y, Math.min(-(r.headroom || 0), r.pxH - J.view.h), Math.max(0, r.pxH - J.view.h)); }
     update(level, p) {
+      if (level.closeUp) { this.closeUp(level, p); return; }
       const vw = J.view.w, vh = J.view.h;
+      // the left limit follows Jamie down at once, and eases back up (a pad taking over, say)
+      const mx = this.leftLimit(level, p);
+      this.mx = this.mx === undefined || mx < this.mx ? mx : Math.min(mx, this.mx + 4);
       // dual forward focus: flip look-ahead only after moving clearly in the new direction
       if (p.vx > 1 && this.focus < 0) { this.turnAcc = (this.turnAcc || 0) + p.vx; if (this.turnAcc > 30) { this.focus = 1; this.turnAcc = 0; } }
       else if (p.vx < -1 && this.focus > 0) { this.turnAcc = (this.turnAcc || 0) - p.vx; if (this.turnAcc > 30) { this.focus = -1; this.turnAcc = 0; } }
@@ -249,6 +281,25 @@
       this.y = this.clampY(level, this.y);
       this.updateShake();
     }
+    // Level-clear close-up: the frame eases to centre Jamie (feet at 70 % of its height) and is
+    // zoomed by level.zoom around him. (zx, zy) is the top-left of the zoomed frame (vw/z x vh/z
+    // world px, kept inside the room; Level.drawZoom shows it). The camera itself sits where a plain
+    // render puts Jamie at the same screen point as the zoomed one, so code that reads Jamie's
+    // screen position from the camera (the closing iris, the touch-control fade) still finds him.
+    closeUp(level, p) {
+      const vw = J.view.w, vh = J.view.h, z = level.zoom || 1, room = level.room;
+      const zw = vw / z, zh = vh / z, jx = p.x + p.w / 2, jy = p.y + p.h / 2;
+      if (this.zx === undefined) { this.fcx = this.x + vw / 2; this.fcy = this.y + vh / 2; }
+      // ease the frame's centre; the zoom shrinks the frame around it
+      const cxT = jx, cyT = p.y + p.h - zh * 0.2;
+      this.fcx += (cxT - this.fcx) * 0.18; this.fcy += (cyT - this.fcy) * 0.18;
+      const W = room.pxW, H = room.pxH, top = -(room.headroom || 0);
+      this.fcx = W <= zw ? W / 2 : J.clamp(this.fcx, zw / 2, W - zw / 2);
+      this.fcy = H - top <= zh ? H - zh / 2 : J.clamp(this.fcy, top + zh / 2, H - zh / 2);
+      this.zx = this.fcx - zw / 2; this.zy = this.fcy - zh / 2;
+      this.x = z * this.zx - (z - 1) * jx; this.y = z * this.zy - (z - 1) * jy;
+      this.updateShake();
+    }
     // Shake = the classic timed kick (amount px for N frames, squared fall-off) plus a trauma
     // pool (0..1, shake grows with its square and drains steadily) plus a directional punch
     // that springs back. Offsets are whole pixels. Honours the "screen shake" option.
@@ -282,7 +333,7 @@
   // Pooled: particle objects are recycled, so bursts cost no garbage once the pool is warm.
   // Fields: x y vx vy g life color size drag fade shrink type (+ per-type extras, see docs/roster/fx.md)
   // Types: (none)=square · sprite · ring · text · debris · spark · smoke · star · leaf · petal · shard ·
-  //        bubble · confetti · ember · glow · ghost · shock · pow · ripple · fly
+  //        bubble · confetti · ember · glow · ghost · shock · pow · ripple · fly · glint
   const PMAX = 600;
   const PKEYS = ['type', 'x', 'y', 'vx', 'vy', 'g', 'life', 't', 'size', 'drag', 'color', 'color2', 'fade', 'shrink', 'glow', 'wob', 'sprite', 'text', 'r0', 'r1', 'ph', 'len', 'flip', 'tx', 'ty', 'lay', 'scale', 'variant', 'wind', 'alpha', 'rot', 'delay', 'onDone'];
   const PDEF = { type: undefined, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 30, t: 0, size: 1, drag: 1, color: '#ffffff', color2: null, fade: false, shrink: false, glow: false, wob: false, sprite: null, text: null, r0: 0, r1: 0, ph: 0, len: 0, flip: false, tx: 0, ty: 0, lay: null, scale: 1, variant: '', wind: 0, alpha: 1, rot: 0, delay: 0, onDone: null };
@@ -435,6 +486,15 @@
             if (r) { ctx.fillRect(x - r, y, r * 2 + 1, 1); ctx.fillRect(x, y - r, 1, r * 2 + 1); }
             if (r > 1) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
             else { ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1); }
+            break;
+          }
+          case 'glint': { // a gleam: four-point star that snaps open, holds, then closes (J.fx.glint)
+            const t = p.t, s = p.size || 1, r = Math.round((t < 2 ? 2 : t < 4 ? 4 : t < 9 ? 6 : t < 12 ? 3 : 1) * s);
+            ctx.fillStyle = p.color; ctx.fillRect(x - r, y, r * 2 + 1, 1); ctx.fillRect(x, y - r, 1, r * 2 + 1);
+            ctx.fillStyle = '#ffffff';
+            if (r > 2) { const q = r >> 1; ctx.fillRect(x - q, y, q * 2 + 1, 1); ctx.fillRect(x, y - q, 1, q * 2 + 1); ctx.fillRect(x - 1, y - 1, 3, 3); }
+            else ctx.fillRect(x, y, 1, 1);
+            if (r >= 5) { const d = Math.round(2 * s) + 1; ctx.fillStyle = p.color; ctx.fillRect(x - d, y - d, 1, 1); ctx.fillRect(x + d, y - d, 1, 1); ctx.fillRect(x - d, y + d, 1, 1); ctx.fillRect(x + d, y + d, 1, 1); }
             break;
           }
           case 'leaf': case 'petal': { // flutters through four attitudes, showing its light and dark side
@@ -699,7 +759,10 @@
         }
       }
       if (!back && this.fog) this.drawFog(ctx, cx);
-      if (!back && this.bolt > 12) { ctx.fillStyle = this.bolt > 14 ? 'rgba(255,255,255,0.55)' : 'rgba(220,230,255,0.25)'; ctx.fillRect(0, 0, vw, vh); }
+      if (!back && this.bolt > 12) { // sky lightning lights the whole screen (honours the FLASHES option)
+        ctx.globalAlpha = (this.bolt > 14 ? 0.55 : 0.25) * J.flashK(); ctx.fillStyle = this.bolt > 14 ? '#ffffff' : '#dce6ff';
+        ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1;
+      }
     }
     drawFog(ctx, cx) {
       const f = fogTile(), vw = J.view.w, vh = J.view.h, t = this.t;
@@ -863,6 +926,27 @@
   J.shadowSprite = shadowSprite;
 
   // ======================= LEVEL =======================
+  // The level-clear close-up fades the HUD out (L.hudA: 1 = normal, 0 = gone). ui.drawHUD draws at
+  // full strength, so it is wrapped once (on the first Level): while fading it is drawn through a
+  // cached layer at a stepped alpha; at 0 it is skipped. A drawHUD that handles L.hudA itself can
+  // set `drawHUD.honoursHudA = true` and is left alone.
+  let hudLayer = null;
+  function hookHud() {
+    const ui = J.ui, draw = ui && ui.drawHUD;
+    if (!draw || draw.honoursHudA) return;
+    const wrapped = (ctx, L) => {
+      const a = L && L.hudA < 1 ? Math.ceil(L.hudA * 4) / 4 : 1;
+      if (a >= 1) return draw(ctx, L);
+      if (a <= 0) return;
+      const vw = J.view.w, vh = J.view.h;
+      if (!hudLayer || hudLayer.width !== vw || hudLayer.height !== vh) hudLayer = J.makeCanvas(vw, vh);
+      hudLayer.ctx.clearRect(0, 0, vw, vh);
+      draw(hudLayer.ctx, L);
+      ctx.globalAlpha = a; ctx.drawImage(hudLayer, 0, 0); ctx.globalAlpha = 1;
+    };
+    wrapped.honoursHudA = true;
+    ui.drawHUD = wrapped;
+  }
   class Level {
     constructor(index, opts = {}) {
       this.index = index;
@@ -871,6 +955,8 @@
       this.particles = new Particles(this);
       this.amb = new Ambient(this);
       this.wind = 0; this.flashFx = null; this.slowT = 0;
+      this.hudA = 1; this.zoom = 1; this.zoomT = 0; this.closeUp = false; // level-clear close-up (updateClear)
+      hookHud();
       this.coinArrive = (q) => { this.particles.add({ type: 'star', x: q.x, y: q.y - 3, life: 10, color: '#ffe27a', size: 2 }); };
       this.cam = new Camera();
       this.t = 0;
@@ -930,8 +1016,10 @@
     shake(a, f) { this.cam.kick(a, f); }
     hitstop(n) { this.freeze = Math.max(this.freeze, n); }
     popScore(x, y, amount, color = '#fff6d0') { if (!amount) return; this.score += amount; J.session.score += amount; this.particles.add({ type: 'text', text: String(amount), x, y, life: 40, color }); }
-    // full-screen impact flash: colour, frames, peak alpha (steps down, never a smooth fade)
-    flash(color = '#ffffff', frames = 6, alpha = 0.6) { if (!this.flashFx || this.flashFx.t >= this.flashFx.dur || alpha >= this.flashFx.a) this.flashFx = { color, t: 0, dur: frames, a: alpha }; }
+    // full-screen impact flash: colour, frames, peak alpha (steps down, never a smooth fade).
+    // Every flash through here (J.fx.flash, explosions, gems, bell, death...) honours the
+    // FLASHES option: alpha x J.flashK() (0.3 when reduced). Callers pass the full-strength alpha.
+    flash(color = '#ffffff', frames = 6, alpha = 0.6) { alpha *= J.flashK ? J.flashK() : 1; if (!this.flashFx || this.flashFx.t >= this.flashFx.dur || alpha >= this.flashFx.a) this.flashFx = { color, t: 0, dur: frames, a: alpha }; }
     // brief global slow motion (half speed) for big moments
     slowMotion(frames) { this.slowT = Math.max(this.slowT, frames); }
     popText(x, y, text, color = '#ffe27a') { this.particles.add({ type: 'text', text, x, y, life: 60, color }); }
@@ -943,7 +1031,7 @@
     }
     addCoin(x, y, n = 1) {
       this.coins += n; J.session.coins += n;
-      this.popScore(x, y - 8, 10 * n);
+      this.score += 10 * n; J.session.score += 10 * n; // no floating "10": the coin itself flies to the HUD
       J.audio.play('coin');
       // the coin itself flies up to the HUD counter
       this.particles.add({ type: 'fly', sprite: 'coin_s', x: x - 3, y: y + 4, vx: J.rr(-2.5, 2.5), vy: J.rr(-3.5, -1.5), tx: (J.view.safeL || 0) + 38, ty: (J.view.safeT || 0) + 13, life: 70, onDone: this.coinArrive });
@@ -1049,14 +1137,34 @@
       p.state = 'win'; p.stateT = 0; p.vx = 0; p.vy = Math.max(p.vy, 0); p.invincible = 0; p.mega = 0; p.iframes = 0;
       if (goal) { p.x = goal.x - p.w - 1; }
       J.audio.stopSong(); J.audio.setRate(1); J.audio.play('bell');
-      setTimeout(() => J.audio.playSong('clear'), 600);
-      this.state = 'win'; this.stateT = 0;
+      this.state = 'win'; this.stateT = 0; // the clear jingle starts at frame 36 (update), in step with the dance
       this.shake(2, 10);
       this.particles.burst(p.cx, p.y, 16, { color: ['#ffe27a', '#ffffff', '#ff9ad8', '#8ee0ff'], speed: 3.5, life: 50, size: 2, fade: true, drag: 0.95 });
       this.particles.burst(p.cx, p.y, 14, { type: 'star', color: ['#ffe27a', '#ffffff', '#ff9ad8', '#8ee0ff'], speed: 3, life: 44, size: 2, fade: true, drag: 0.94 });
       this.flash('#fff6d0', 5, 0.35);
     }
     onPlayerDeath() { if (!this.over) { this.over = 'dead'; } }
+    // Level-clear close-up: when Jamie turns to the camera ('front') the HUD fades out (stepped) and the
+    // camera centres him; on the thumbs-up the view punches in to 2x (eased over 10 frames, then exact)
+    updateClear(p) {
+      const ph = p.win && p.win.phase;
+      if (ph !== 'front' && ph !== 'thumb') return;
+      this.closeUp = true;
+      this.hudA = Math.max(0, this.hudA - 1 / 12);
+      if (ph === 'thumb' && this.zoomT < 10) { this.zoomT++; const u = this.zoomT / 10; this.zoom = 2 - (1 - u) * (1 - u) * (1 - u); }
+    }
+    // the close-up's zoomed frame (camera.zx/zy, see Camera.closeUp) blown up to fill the view, nearest-neighbour
+    drawZoom(ctx) {
+      const z = this.zoom, cam = this.cam, vw = J.view.w, vh = J.view.h;
+      const sw = vw / z, sh = vh / z, cw = Math.ceil(sw), ch = Math.ceil(sh);
+      const sx = J.clamp(Math.round(cam.zx) - Math.round(cam.x), 0, vw - cw), sy = J.clamp(Math.round(cam.zy) - Math.round(cam.y), 0, vh - ch);
+      let c = this.zoomCanvas;
+      if (!c || c.width !== vw || c.height !== vh) c = this.zoomCanvas = J.makeCanvas(vw, vh);
+      c.ctx.clearRect(0, 0, cw, ch);
+      c.ctx.drawImage(ctx.canvas, sx, sy, cw, ch, 0, 0, cw, ch);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(c, 0, 0, sw, sh, 0, 0, vw, vh);
+    }
     // ----- main update -----
     update() {
       // global slow motion: every other tick is skipped (button presses on a skipped tick are kept)
@@ -1074,12 +1182,19 @@
       for (const m of this.messages) m.t++;
       if (this.messages.length && this.messages[0].t >= 120) this.messages = this.messages.filter((m) => m.t < 120); // (no new array on quiet frames)
       if (this.freeze > 0) { this.freeze--; if (this.player) this.watchPlayer(this.player); this.particles.update(); this.cam.updateShake(); if (J.input.pressed.jump && this.player) this.player.buffer = J.PHYS.BUFFER; return; } // keep jump presses during hit-stop
-      if (this.state === 'win') { this.stateT++; if (this.stateT > 336 && !this.over) this.over = 'win'; } // the thumbs-up (frame ~228) holds ~1.8 s before the fade
+      if (this.state === 'win') {
+        this.stateT++;
+        // the dance (player.updateScripted) counts its beats from frame 36: the jingle starts on that
+        // frame, so hit-stop, slow motion or a hitch can never pull the two apart
+        if (this.stateT === 36) J.audio.playSong('clear');
+        if (this.stateT > 336 && !this.over) this.over = 'win'; // the thumbs-up (frame 228) holds ~1.8 s before the fade
+      }
       if (this.transition) { this.updateTransition(); this.particles.update(); this.cam.update(this, this.player); return; }
       const room = this.room;
       const p = this.player;
       if (this.slowmo > 0) this.slowmo--;
       p.update();
+      if (this.state === 'win') this.updateClear(p);
       this.wetCheck(p, room);
       const slow = this.slowmo > 0;
       for (const e of room.entities) {
@@ -1275,6 +1390,7 @@
         ctx.globalAlpha = fl.a * (u < 0.34 ? 1 : u < 0.67 ? 0.55 : 0.25);
         ctx.fillStyle = fl.color; ctx.fillRect(0, 0, J.view.w, J.view.h); ctx.globalAlpha = 1;
       }
+      if (this.zoom > 1 && this.cam.zx !== undefined) this.drawZoom(ctx);
     }
     // Heat shimmer: rows y0..y1 of what is on screen so far are re-drawn a pixel left or right in a
     // rolling wave. One copy of the band to a scratch canvas, then cheap row blits from it.
