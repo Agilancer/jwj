@@ -1,0 +1,19 @@
+# L11 reachHint [153,13,156,6]: stand under the coin column and fire the Grapple Hook (block right before the cliff) straight UP at the bamboo overhang.
+# run: node tools/drive.js "level=11&x=150&y=13&power=grapple" /tmp/replay @tools/replays/L11_grapple_cliff.txt
+wait:1500
+eval:(()=>{const p=J.game.level.player;p.x=155*16-6;p.vx=0;p.facing=1;})()
+wait:100
+down:ArrowUp
+wait:60
+tap:x
+wait:120
+up:ArrowUp
+wait:900
+tap:z
+wait:200
+down:ArrowRight
+wait:500
+up:ArrowRight
+wait:600
+shot
+eval:(()=>{const p=J.game.level.player;const x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),state:p.state,ok:x>154&&f<7.5}})()

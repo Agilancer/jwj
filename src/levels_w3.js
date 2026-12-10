@@ -31,7 +31,7 @@
     river(m, 77, 84);                             // first river: the first lethal swing
     river(m, 114, 131);                           // rope pair over the river
     river(m, 181, 183);                           // gorge stream under a perch (low road, jumpable)
-    river(m, 207, 240);                           // the Great River (set piece)
+    river(m, 207, 240, 14);                       // the Great River (set piece), brim-full so it shows from the tower
     m.pit(249, 256);                              // the last pit
 
     // ---- [A] a secret to the LEFT of the start: the trunk's base is soft ----
@@ -131,10 +131,10 @@
     // coins sit on the measured flight paths between the vines (see the replay)
     for (const [x, y] of [[207, 5], [208, 6], [213, 7], [214, 6], [215, 5], [216, 5], [220, 6], [221, 4], [222, 4], [223, 5],
       [229, 7], [230, 6], [231, 6], [232, 5], [237, 5], [238, 4], [239, 5], [240, 6], [241, 8], [242, 10]]) m.set(x, y, 'o');
-    // the canopy shelf over the landing hides the hollow's door (a lone coin trail climbs to it)
-    m.fill(243, 7, 247, 8, '#');
-    m.door(245, 6, { to: 'hollow', door: 0, secret: true, hidden: true });
-    m.set(242, 5, 'o'); m.set(243, 5, 'o');     // the high trail splits off toward the shelf
+    // a bamboo perch high over the landing hides the hollow's door: only a high release lands on it
+    m.str(241, 6, '-----');
+    m.door(244, 5, { to: 'hollow', door: 0, secret: true, hidden: true });
+    m.set(240, 4, 'o'); m.set(241, 4, 'o'); m.set(242, 5, 'o'); // the high trail splits off toward the perch
     m.door(259, 13, { hidden: true });
 
     // ---- [O] CONCLUDE: one last vine over a pit, a fuzzpede, a cocomonk, the bell ----
@@ -147,13 +147,15 @@
     m.set(268, 13, 'E');
 
     const main = m.room({
-      // ropes are not simulated by tools/reach.js; each hint is backed by tools/replays/L11_*.txt
+      // ropes and the hook are not simulated by tools/reach.js; each hint is backed by tools/replays/L11_*.txt
       reachHints: [
         [75, 13, 87, 13],   // first river
+        [75, 13, 90, 6],    // ...or a late release onto the gem-1 perch
+        [139, 13, 141, 4],  // gem 2: Grapple Hook straight up into the canopy nest (block at 138)
         [112, 13, 133, 13], // rope pair
         [153, 13, 156, 6],  // grapple the cliff overhang (block right before it)
         [206, 6, 242, 13],  // the Great River
-        [206, 6, 245, 6],   // ...or a high release from the last vine onto the canopy shelf (secret door)
+        [206, 6, 243, 5],   // ...or a high release from the last vine onto the bamboo perch (secret door)
         [247, 13, 258, 13], // the last pit
       ],
     });

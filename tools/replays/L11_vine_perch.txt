@@ -1,0 +1,41 @@
+# L11 reachHint [206,6,243,5]: climb down the last Great River vine and release late onto the bamboo perch (secret door).
+# run: node tools/drive.js "level=11&x=203&y=6" /tmp/replay @tools/replays/L11_vine_perch.txt
+# The eval puts Jamie on the take-off spot and syncs every vine's swing so key timing is repeatable.
+wait:1500
+eval:(()=>{const L=J.game.level,p=L.player;p.x=3304;p.vx=0;for(const r of L.room.entities)if(r.kind==='rope')r.t=91;})()
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:1517
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:1266
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:1267
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:167
+down:ArrowDown
+wait:500
+up:ArrowDown
+wait:716
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:1200
+shot
+eval:(()=>{const p=J.game.level.player;const x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),room:J.game.level.room.name,state:p.state,ok:x>241&&f<6.5&&p.state!=='dead'}})()

@@ -1,0 +1,19 @@
+# L11 reachHint [139,13,141,4]: secret only the Grapple Hook opens - fire it straight UP from under the canopy nest (star gem 2).
+# run: node tools/drive.js "level=11&x=139&y=13&power=grapple" /tmp/replay @tools/replays/L11_grapple_cliff.txt
+wait:1500
+eval:(()=>{const p=J.game.level.player;p.x=141*16-2;p.vx=0;p.facing=1;})()
+wait:100
+down:ArrowUp
+wait:60
+tap:x
+wait:120
+up:ArrowUp
+wait:900
+tap:z
+wait:200
+down:ArrowRight
+wait:500
+up:ArrowRight
+wait:600
+shot
+eval:(()=>{const p=J.game.level.player;const x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),state:p.state,ok:J.game.level.gemsThisRun[1]===1}})()

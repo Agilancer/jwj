@@ -1,0 +1,25 @@
+# L11 reachHint [112,13,133,13]: two vines with opposite swings over the wide river.
+# run: node tools/drive.js "level=11&x=110&y=13" /tmp/l11 @tools/replays/L11_rope_pair.txt
+# The eval puts Jamie on the take-off spot and syncs every vine's swing so key timing is repeatable.
+wait:1500
+eval:(()=>{const L=J.game.level,p=L.player;p.x=1800;p.vx=0;for(const r of L.room.entities)if(r.kind==='rope')r.t=98;})()
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:1400
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:1267
+down:ArrowRight
+down:z
+wait:300
+up:z
+up:ArrowRight
+wait:1200
+shot
+eval:(()=>{const p=J.game.level.player;const x=p.cx/16,f=p.bottom/16;return {x:+x.toFixed(1),feet:+f.toFixed(1),state:p.state,ok:x>133&&p.state!=='dead'}})()
