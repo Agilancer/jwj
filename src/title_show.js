@@ -604,18 +604,22 @@
     dawn: { c: '#ffd0e0', a: 0.3 }, deep: { c: '#3a6ab8', a: 0.5 }, autumn: { c: '#ffc890', a: 0.3 }, gloom: { c: '#6a4a8a', a: 0.5 },
   };
   const WATER = { sea: ['#0e3a6a', '#1e6ab0', '#3aa0e0', '#c8f0ff'], lagoon: ['#0a4a5a', '#128a8a', '#28c0b8', '#c0fff0'], night: ['#0a1430', '#16305a', '#2a5a8a', '#a8d8ff'], lava: ['#7a1a0a', '#c8401a', '#ff8a2a', '#fff0a0'] };
-  const mkVis = () => ({ bg: 'meadow', ground: 'meadow', water: '', tint: '', scroll: 0, sv: 0, gx: 0, gv: 0 });
+  const mkVis = () => ({ bg: 'meadow', ground: 'meadow', water: '', tint: '', scroll: 0, sv: 0, gx: 0, gv: 0, gap0: 0, gap1: 0 });
   const VIS = mkVis(), PREV = mkVis();
-  const copyVis = (d, s) => { d.bg = s.bg; d.ground = s.ground; d.water = s.water; d.tint = s.tint; d.scroll = s.scroll; d.sv = s.sv; d.gx = s.gx; d.gv = s.gv; };
+  const copyVis = (d, s) => { d.bg = s.bg; d.ground = s.ground; d.water = s.water; d.tint = s.tint; d.scroll = s.scroll; d.sv = s.sv; d.gx = s.gx; d.gv = s.gv; d.gap0 = s.gap0; d.gap1 = s.gap1; };
   function drawBackdrop(ctx, v) { J.bg.draw(ctx, v.bg, Math.round(v.scroll), 0, 0, W.t / 60); }
   function drawGround(ctx, v) {
     const vw = S.vw, vh = S.vh, GY = S.GY;
+    const pit = v.gap1 > v.gap0;
     if (v.ground) {
+      // a pit (v.gap0..v.gap1) is cut out of the strip; water / lava, if any, fills it
+      if (pit) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.gap0, vh); ctx.rect(v.gap1, 0, vw - v.gap1, vh); ctx.clip(); }
       const c = groundStrip(v.ground), off = ((Math.round(v.gx) % c.width) + c.width) % c.width;
       for (let x = -off; x < vw; x += c.width) ctx.drawImage(c, x, GY - 16);
       if (GY + 48 < vh) { ctx.drawImage(c, 0, c.height - 1, c.width, 1, 0, GY + 48, vw, vh - GY - 48); }
+      if (pit) ctx.restore();
     }
-    if (v.water) drawWater(ctx, v.water, v.ground ? S.gap0 : 0, v.ground ? S.gap1 : vw, GY + (v.ground ? 6 : 4));
+    if (v.water) drawWater(ctx, v.water, v.ground ? v.gap0 : 0, v.ground ? v.gap1 : vw, GY + (v.ground ? 6 : 4));
   }
   function drawWater(ctx, key, x0, x1, wy) {
     const P = WATER[key] || WATER.sea, vh = S.vh, t = W.t;
@@ -1916,25 +1920,25 @@
     );
   });
 
-  // 56. FROST MINT: freezes a crab solid and kicks the ice block into a line of foes
-  vig('Ice block kick', 'Jamie freezes a crab into a block of ice with a Frost Mint, then kicks the block skidding along the ground to bowl over a line of foes.', { bg: 'snow', ground: 'snow', amb: 'snow' }, () => {
+  // 56. FROST MINT: freezes a crab solid, hops on and rides the skidding ice block through a line of foes
+  vig('Ice block ride', 'Jamie freezes a crab into a block of ice with a Frost Mint, hops on top and rides the skidding ice block straight through a line of foes.', { bg: 'snow', ground: 'snow', amb: 'snow' }, () => {
     const line = [0, 1, 2].map((i) => S.foe(i === 1 ? 'e_penguin' : 'e_tot', Math.round(S.vw * 0.72) + i * 24, undefined, { rate: 10, anim: 2, flip: true }));
     const crab = S.foe('e_crab', Math.round(S.vw * 0.42), undefined, { rate: 8 });
     const j = S.jamie(-20, { variant: 'frost' });
     let cube = null;
-    const ICEO = { sx: 1.4, sy: 1 };
-    const freeze = (b) => { b.cmd = null; b.vx = 0; b.anim = 0; b.stompable = false; cube = b; b.gearF = (ctx, o, X, Y) => spr(ctx, 'icecube', X, Y + 1, false, 0.75, ICEO); W.sparkle(b.x, b.y - 8, 8, ['#ffffff', '#8ee0ff']); sfx('freeze', 2); };
+    const ICEO = { sx: 1.4, sy: 1.1 };
+    const freeze = (b) => { b.cmd = null; b.vx = 0; b.anim = 0; b.stompable = false; b.solid = true; b.w = 20; b.h = 16; cube = b; b.gearF = (ctx, o, X, Y) => spr(ctx, 'icecube', X, Y + 1, false, 0.75, ICEO); W.sparkle(b.x, b.y - 8, 8, ['#ffffff', '#8ee0ff']); sfx('freeze', 2); };
     S.run(
       on(crab, forever(seq(walk(Math.round(S.vw * 0.38), 0.5), walk(Math.round(S.vw * 0.46), 0.5)))),
       on(j, seq(walk(Math.round(S.vw * 0.2)), face(1), wait(20), pose('throw', 10), call((a) => { missile(a.x + 8, a.y - 12, { name: 'iceshard', vx: 3, hit: freeze, cols: ['#ffffff', '#8ee0ff'] }); sfx('ice', 3); }))),
-      until(() => cube), wait(30), on(j, seq(walk(() => cube.x - 14), wait(10), pose('throw', 8), call(() => {
-        cube.vx = 3.2; sfx('kick', 2);
+      until(() => cube), wait(30), on(j, seq(walk(() => cube.x - 30), wait(10), jump(() => cube.x, () => cube, 14), wait(16), set({ pose: 'surf' }), call(() => {
+        cube.vx = 2.2; sfx('kick', 2); W.dust(cube.x - 10, cube.y, 4, -1);
         cube.upd = (a) => {
           for (let i = 0; i < line.length; i++) { const f = line[i]; if (f && f.active && !f.dying && Math.abs(f.x - a.x) < 16) { killActor(f, 'spin', 1); a.chain = (a.chain | 0) + 1; W.popScore(f.x, f.y - f.h, CHAIN[a.chain - 1]); sfx('kick', 2); } }
-          if (a.x > S.vw + 20) despawn(a);
+          if (a.x > S.vw + 40) despawn(a);
           if ((W.t & 3) === 0) W.particles.add({ type: 'star', x: a.x - 10, y: a.y - 2, life: 10, color: '#c8f0ff', fade: true });
         };
-      }), wait(60), pose('win', 30), thumbs(40), exit(1))),
+      }), wait(40), emote('ts_heart', 60), until((a) => a.x > S.vw + 24), remove())),
       waitFor(j), wait(10),
     );
   });
@@ -1948,6 +1952,251 @@
       on(j, seq(walk(Math.round(S.vw * 0.14)), face(1), until(() => foes[0].x < S.vw * 0.84), rep(8, shot), until(() => !anyAlive(foes) || anyNear(foes, j.x, 30)), wait(20), pose('win', 30), thumbs(40), exit(1))),
       waitFor(j), wait(10),
     );
+  });
+
+  // a command built when it starts (for targets that only exist once the vignette is running)
+  const lazy = (fn) => ({ s(a) { this.c = fn(); this.c.s(a); }, u(a) { return this.c.u(a); } });
+  // walk to each loose pickup on the ground (items with physics) until none are left
+  const fetchItems = (sp = 1.6) => ({ s() {}, u(a) {
+    let best = null;
+    for (let i = 0; i < LIST.length; i++) { const c = LIST[i]; if (c.active && c.kind === 'item' && c.phys && !c.noGet && (!best || Math.abs(c.x - a.x) < Math.abs(best.x - a.x))) best = c; }
+    if (!best) { a.vx = 0; return true; }
+    a.vx = best.x > a.x ? sp : -sp; a.flip = a.vx < 0;
+    return false;
+  } });
+
+  // 58. VANISHING BRIDGE: a bridge builds itself under his feet over a lava pit and crumbles behind him
+  vig('Vanishing bridge', 'Jamie strolls out over a lava pit on a bridge that builds itself one block ahead of his feet and crumbles away behind him, hopping a leaping lava bubble halfway.', { bg: 'ashen', ground: 'ashen', water: 'lava', amb: 'embers' }, () => {
+    const GY = S.GY, g0 = Math.round(S.vw * 0.26), g1 = Math.round(S.vw * 0.74), mid = Math.round((g0 + g1) / 2);
+    S.gap0 = g0; S.gap1 = g1;
+    S.coinArc(g0 + 30, GY - 14, mid - 40, GY - 14, 3, 0); S.coinArc(mid + 34, GY - 14, g1 - 24, GY - 14, 3, 0);
+    const j = S.jamie(-20);
+    const blocks = []; let nx = g0 + 8;
+    S.task({ s() {}, u() {
+      if (nx < g1 && j.x + 34 > nx - 8) { const b = fadeBlock(nx, GY + 16, 'hard', 6); if (b) { b.theme = 'obsidian'; blocks.push(b); } nx += 16; }
+      for (let i = 0; i < blocks.length; i++) { const b = blocks[i]; if (!b.k1 && b.alpha >= 1 && b.x < j.x - 30) { b.k1 = 1; vanish(b, 12); W.particles.burst(b.x, b.y - 4, 3, { type: 'ember', color: ['#ff8a2a', '#ffe070'], speed: 0.8, angle: Math.PI / 2, spread: 1, life: 30 }); } }
+      return false;
+    } });
+    const pod = S.prop('fireball0', mid + 20, GY + 24, { frames: ['fireball0', 'fireball1'], frame: '', rate: 3, anim: 2, hide: true, scale: 2, logo: false, plat: false, lands: false });
+    const leap = seq(call((a) => { a.hide = false; a.y = GY + 24; a.phys = true; a.gm = 0.5; a.vy = -4.2; a.trail = 'fire'; J.fx.splash(W, a.x, GY + 6, 'lava', 0.6); sfx('fire', 4); }),
+      until((a) => a.vy > 0 && a.y > GY + 20), call((a) => { a.hide = true; a.phys = false; a.vy = 0; a.trail = ''; J.fx.splash(W, a.x, GY + 6, 'lava', 0.5); }));
+    S.run(
+      on(j, seq(walk(mid - 34, 0.9), face(1))), waitFor(j), on(pod, leap), on(j, emote('ts_bang', 30)), waitFor(pod), wait(20),
+      on(j, seq(jump(mid + 30, GY, 18), walk(g1 + 30, 0.9), face(-1), wait(30), emote('ts_drop', 40), wait(30), face(1), exit(1))),
+      wait(60), on(pod, leap), waitFor(j), wait(10),
+    );
+  });
+
+  // 59. BLOCK RHYTHM: two sets of blocks blink in and out on the beat over a gap; he hops across in time
+  vig('Block rhythm', 'Over a bottomless gap two sets of blocks blink in and out on the beat; Jamie waits for the rhythm and hops across in time, grabbing the coin above each block.', { bg: 'mothership', ground: 'mothership' }, () => {
+    const GY = S.GY, n = 6, sp = 34, g0 = Math.round(S.vw * 0.2), xs = [], blocks = [];
+    for (let k = 0; k < n; k++) xs.push(g0 + 20 + k * sp);
+    const g1 = xs[n - 1] + 24;
+    S.gap0 = g0; S.gap1 = g1;
+    for (let k = 0; k < n; k++) { const on = (k & 1) === 0; blocks.push(S.block(xs[k], GY + 16, 'p2_note', { alpha: on ? 1 : 0, solid: on })); S.coin(xs[k], GY - 18, { k0: k * 5 }); }
+    let ph = 0;
+    const beat = { k: 0, s() {}, u() {
+      if (++this.k >= 48) {
+        this.k = 0; ph ^= 1;
+        for (let k = 0; k < n; k++) { const b = blocks[k]; if ((k & 1) === ph) { b.fadeV = 1 / 5; b.solid = true; W.sparkle(b.x, b.y - 8, 3); } else b.fadeV = -1 / 5; }
+        sfx('click', 4);
+      }
+      return false;
+    } };
+    S.task(beat);
+    const j = S.jamie(-20);
+    // hop onto block k just as the next beat brings it in
+    const hopTo = (k) => seq(until(() => beat.k === 40 && ph === ((k & 1) ^ 1)), jump(xs[k], GY, 10));
+    const hops = []; for (let k = 0; k < n; k++) hops.push(hopTo(k));
+    S.run(
+      on(j, seq(walk(g0 - 10), wait(10), emote('ts_note', 40), ...hops, until(() => beat.k === 40), jump(g1 + 20, GY, 10), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 60. METEOR SHOWER: meteor critters streak down and thud in, dizzy; he stomps along the dazed line
+  vig('Meteor shower', 'Meteor critters streak down out of the night sky and thud into the ground, dizzy; Jamie stomps along the whole dazed line, and each one pops a coin.', { bg: 'comet', ground: 'comet' }, () => {
+    const GY = S.GY, XS = [0.34, 0.48, 0.62, 0.76, 0.9], mets = [];
+    const j = S.jamie(-20);
+    const coinPop = (f) => { const c = S.coin(f.x, f.y - 16, { phys: true, lands: false, vy: -4.6, popT: 26 }); if (c) c.gm = 0.75; S.coins++; };
+    const drop = (x, d) => seq(wait(d), call(() => {
+      const m = S.foe('ed_meteor', Math.round(x + 46), -30, { phys: true, on: null, lands: true, logo: false, frames: null, frame: 'ed_meteor_fall', vx: -1.3, vy: 2.5, autoL: 1, trail: 'fire', stompable: false, flip: true, h: 20 });
+      if (!m) return;
+      m.onLand = (a) => { a.vx = 0; a.trail = ''; a.frame = 'ed_meteor_dizzy'; a.stompable = true; a.emote('ts_star', 9999); cam.addTrauma(0.18); J.fx.shockwave(W, a.x, GY - 2, 16); W.dust(a.x, GY, 6); sfx('thud', 4); };
+      m.onStomp = coinPop;
+      mets.push(m);
+    }));
+    const drops = []; for (let i = 0; i < XS.length; i++) drops.push(drop(S.vw * XS[i], i ? 26 : 30));
+    const landed = () => { if (mets.length < XS.length) return false; for (let i = 0; i < mets.length; i++) if (!mets[i].stompable) return false; return true; };
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.16)), face(1))), ...drops, until(landed), wait(20), on(j, seq(emote('ts_bang', 30), wait(20),
+        run(Math.round(S.vw * 0.22)), ...XS.map((x, i) => lazy(() => stomp(mets[i], i ? 10 : 14))), fall(), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 61. POPCORN RAIN: popcorn puffs pour down and bounce; he chains stomps across them up to a 1UP
+  vig('Popcorn rain', 'A shower of popcorn puffs pours down from the sky and bounces all over the ground; Jamie stomps from one to the next without touching down until the combo tops out in a 1UP.', { bg: 'choco', ground: 'choco' }, () => {
+    const GY = S.GY, N = 9, pops = [];
+    for (let i = 0; i < N; i++) {
+      const x = Math.round(S.vw * (0.3 + i * 0.068));
+      const p = S.foe('ts_pop', x, -20 - i * 26, { phys: true, on: null, lands: true, logo: false, rate: 10, autoL: 1, w: 12, h: 12, flat: 'ts_pop_flat', flip: (i & 1) === 1 });
+      if (!p) continue;
+      p.onLand = (a, w, v) => { if (v > 3) { W.dust(a.x, GY, 2); sfx('pop', 6); } a.vy = -(1.6 + S.r(0, 1.4)); a.on = null; a.vx = 0; };
+      pops.push(p);
+    }
+    const j = S.jamie(-20);
+    const chain = pops.map((p) => stomp(p, 10));
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.17)), face(1))), wait(150), on(j, seq(emote('ts_bang', 30), wait(20), ...chain, fall(), pose('win', 40), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 62. SHELL SHOWER: shells rain down and clatter; he hops on one, then kicks it skidding into the rest
+  vig('Shell shower', 'Shells rain out of the sky and clatter onto the sea floor; Jamie hops onto one, then kicks it skidding along to bowl over the rest (and a crab) for a big combo.', { bg: 'coral', ground: 'coral', amb: 'bubbles' }, () => {
+    const GY = S.GY, shells = [];
+    const XS = [0.42, 0.56, 0.68, 0.8, 0.9];
+    for (let i = 0; i < XS.length; i++) {
+      const s = S.prop('ts_shell1', Math.round(S.vw * XS[i]), -20 - i * 30, { frames: ['ts_shell1', 'ts_shell2'], frame: '', rate: 3, anim: 2, phys: true, on: null, lands: true, logo: false, autoL: 1, w: 16, h: 11 });
+      if (!s) continue;
+      s.onLand = (a, w, v) => { if (v > 2) { a.vy = -2; a.on = null; W.dust(a.x, GY, 3); sfx('bump', 6); } else { a.anim = 0; a.frames = null; a.frame = 'ts_shell1'; } };
+      shells.push(s);
+    }
+    const crab = S.foe('e_crab', Math.round(S.vw * 0.74), undefined, { rate: 8 });
+    crab.run(forever(seq(walk(Math.round(S.vw * 0.7), 0.4), walk(Math.round(S.vw * 0.78), 0.4))));
+    const j = S.jamie(-20);
+    const k0 = shells[0];
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.22)), face(1))), wait(150), call(() => { k0.solid = true; }),
+      on(j, seq(run(k0.x - 40), jump(() => k0.x, k0, 16), wait(24), jump(k0.x - 18, 'floor', 8), face(1), wait(10), pose('throw', 8), call(() => {
+        k0.solid = false; k0.frames = ['ts_shell1', 'ts_shell2']; k0.frame = ''; k0.anim = 2; k0.rate = 2; k0.vx = 3.6; sfx('kick', 2); W.particles.add({ type: 'pow', x: k0.x - 6, y: k0.y - 6, size: 2, color: '#ffffff' });
+        k0.upd = (a) => {
+          for (let i = 0; i < LIST.length; i++) { const b = LIST[i]; if (b === a || !b.active || b.dying || (b !== crab && shells.indexOf(b) < 0) || Math.abs(b.x - a.x) > 14) continue; killActor(b, 'spin', 1); a.chain++; W.popScore(b.x, b.y - b.h, CHAIN[Math.min(7, a.chain - 1)]); sfx('kick', 2); const c = S.coin(b.x, b.y - 16, { phys: true, lands: false, vy: -4.6, popT: 26 }); if (c) c.gm = 0.75; }
+          if (a.x > S.vw + 30) despawn(a);
+        };
+      }), wait(70), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 63. GEM HUNT: faint glints mark four hidden gems; he finds each a different way
+  vig('Gem hunt', 'Four gems are hidden around a gloomy lair, each marked by a faint glint: Jamie bonks a block for one, digs one out of the ground, stomps a guard for another and leaps for the last, then they circle him in triumph.', { bg: 'lair', ground: 'lair' }, () => {
+    const GY = S.GY, X1 = Math.round(S.vw * 0.24), X2 = Math.round(S.vw * 0.42), X4 = Math.round(S.vw * 0.86);
+    const got = [];
+    const gemGet = (g) => { got.push(g.frame); sfx('gem', 2); };
+    const blk = S.block(X1, GY - 36, 'lucky');
+    blk.onBump = (b) => { S.item('gem1', b.x, b.y - 16, { vy: -4, vx: 1, lands: true, logo: false, onGet: gemGet, cols: ['#ffffff', '#9be466', '#4cb43a'] }); };
+    const high = S.item('gem3', X4, GY - 52, { phys: false, autoL: 1, onGet: gemGet, cols: ['#ffffff', '#ff9ad8', '#d84a9a'] });
+    const guard = S.foe('e_wisp', Math.round(S.vw * 0.68), undefined, { rate: 8 });
+    guard.run(forever(seq(walk(Math.round(S.vw * 0.62), 0.5), walk(Math.round(S.vw * 0.74), 0.5))));
+    guard.onStomp = (f) => { S.item('gem2', f.x, f.y - 12, { vy: -3.4, lands: true, logo: false, onGet: gemGet, cols: ['#ffffff', '#ffe27a', '#ff9a2a'] }); };
+    // glints over the hiding places
+    const spots = [[X1, GY - 60], [X2, GY - 4], [0, 0], [X4, GY - 60]];
+    S.task(forever(seq(wait(30), call(() => { for (let i = 0; i < 4; i++) { const p = spots[i]; if (i === 2) { if (guard.active && !guard.dying) J.fx.glint(W, guard.x, guard.y - 20, 0.6); } else if ((i === 0 && blk.look === 'lucky') || (i === 1 && !S.sig.dug) || (i === 3 && high.active)) J.fx.glint(W, p[0], p[1], 0.6); } }))));
+    const j = S.jamie(-20);
+    const dig = seq(face(1), pose('crouch', 6), call(() => { W.dust(X2 + 4, GY, 4, 1); sfx('step', 4); }), pose('crouch', 10), call(() => { W.dust(X2 + 4, GY, 4, 1); }), pose('crouch', 10),
+      call(() => { S.sig.dug = 1; J.fx.poof(W, X2 + 6, GY - 2, 0.6, ['#8a7a6a', '#c8b8a8']); S.item('gem0', X2 + 6, GY - 2, { vy: -3.6, lands: true, logo: false, onGet: gemGet }); sfx('pop', 3); }), wait(20));
+    // the four gems in a little crown circling over his head
+    const crown = S.fn((ctx, a) => {
+      if (!a.k0 || !j.active) return;
+      for (let i = 0; i < got.length; i++) { const an = W.t * 0.08 + i * Math.PI / 2; spr(ctx, got[i], Math.round(j.x + Math.cos(an) * 16), Math.round(j.y - 34 + Math.sin(an) * 5)); }
+    }, { layer: 2 });
+    S.run(
+      on(j, seq(walk(X1), face(1), emote('ts_q', 30), wait(20), bump(blk), wait(30), fetchItems(), walk(X2 - 6), emote('ts_q', 30), wait(20), dig, fetchItems(),
+        run(Math.round(S.vw * 0.5)), stomp(guard, 14), fall(), wait(10), fetchItems(),
+        run(X4), wait(10), hop(36), fall(), wait(10), call(() => { crown.k0 = 1; W.sparkle(j.x, j.y - 34, 12); sfx('powerup', 2); }), pose('win', 60), thumbs(40), call(() => { crown.k0 = 0; }), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 64. TUG OF WAR: Jamie vs three acorn soldiers; back and forth, until he lets go
+  vig('Tug of war', 'Jamie and a team of three acorn soldiers heave on a rope over a marker flag, back and forth, until Jamie gets an idea and simply lets go: they tumble away head over heels.', { bg: 'bone', ground: 'bone' }, () => {
+    const GY = S.GY, cx = Math.round(S.vw * 0.5);
+    const acorns = [0, 1, 2].map((i) => S.foe('e_acorn', cx + 36 + i * 18, undefined, { rate: 6, anim: 2, flip: true }));
+    const AX = [cx + 36, cx + 54, cx + 72];
+    const j = S.jamie(cx - 40, { pose: 'skid' });
+    let pull = 0, slack = 0;
+    // the rope: from his hands to the last soldier, sagging a little, with the marker flag at the middle
+    S.fn((ctx) => {
+      if (!j.active || slack > 30) return;
+      const x0 = Math.round(j.x + 6), x1 = Math.round(acorns[2].x), y0 = Math.round(j.y - 12), y1 = GY - 10, sag = slack ? 3 + slack : 1;
+      ctx.fillStyle = '#c8955a';
+      for (let x = x0; x <= x1; x++) { const u = (x - x0) / Math.max(1, x1 - x0); ctx.fillRect(x, Math.round(y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag), 1, 1); }
+      const mx = Math.round((x0 + x1) / 2); spr(ctx, 'ts_flag', mx, Math.round((y0 + y1) / 2 + sag) + 18);
+    }, { layer: 2 });
+    // positions follow the tug; whoever is being dragged kicks up dust
+    S.task({ s() {}, u() {
+      if (!slack) { j.x = cx - 40 + pull; for (let i = 0; i < 3; i++) if (acorns[i].active && !acorns[i].dying) acorns[i].x = AX[i] + pull; }
+      else slack++;
+      return false;
+    } });
+    const tug = (to, n) => ({ k: 0, s() { this.k = 0; this.p0 = pull; }, u() { this.k++; const np = this.p0 + (to - this.p0) * J.ease.inOutSine(Math.min(1, this.k / n)); if ((W.t & 3) === 0 && Math.abs(np - pull) > 0.05) W.dust(np > pull ? j.x + 4 : acorns[2].x + 6, GY, 1, np > pull ? 1 : -1); pull = np; return this.k >= n; } });
+    S.run(
+      wait(30), tug(14, 60), on(j, emote('ts_drop', 40)), tug(18, 30), tug(-10, 50), tug(-6, 20), tug(-14, 40), tug(10, 40), tug(6, 16), tug(12, 20), on(j, emote('ts_bang', 30)), wait(30),
+      call(() => { slack = 1; j.pose = 'hurt'; j.vy = -2; j.vx = -0.8; j.on = null; sfx('whoosh', 2); for (let i = 0; i < 3; i++) { const a = acorns[i]; killActor(a, 'spin', 1); W.popScore(a.x, a.y - a.h, CHAIN[i]); } }),
+      wait(30), on(j, seq(set({ pose: '', vx: 0 }), wait(10), pose('win', 30), thumbs(40), exit(-1))), waitFor(j), wait(10),
+    );
+  });
+
+  // 65. ENEMY TOWER: a wobbling tower of foes waddles in; he stomps it from the top down
+  vig('Enemy tower', 'A wobbling tower of four mushroom foes waddles in; Jamie leaps to the top and stomps his way down it, bouncing off each in turn for a rising combo.', { bg: 'graveyard', ground: 'graveyard', tint: 'dusk' }, () => {
+    const GY = S.GY, H = 17;
+    const base = S.foe('e_tot', S.vw + 20, undefined, { rate: 9 });
+    base.run(walk(Math.round(S.vw * 0.74), 0.6));
+    const tower = [base];
+    for (let i = 1; i < 4; i++) {
+      const f = S.foe('e_tot', S.vw + 20, GY - i * H, { follow: base, fox: 0, foy: -i * H, rate: 9, anim: 2, flip: true });
+      if (f) { const k = i; f.upd = (a) => { a.fox = Math.round(Math.sin(W.t * 0.09 + k) * k * 0.8); }; tower.push(f); }
+    }
+    const j = S.jamie(-20);
+    const down = []; for (let i = tower.length - 1; i >= 0; i--) down.push(stomp(tower[i], i === tower.length - 1 ? 12 : 6));
+    S.run(
+      on(j, seq(walk(Math.round(S.vw * 0.24)), face(1))), waitFor(base), wait(10), on(j, seq(emote('ts_q', 40), wait(30), run(() => base.x - 44), ...down, fall(), pose('win', 30), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 66. SECRET BLOCK: a jump at thin air reveals a hidden block and a 1UP that he chases down
+  vig('Secret block', 'Jamie stops at an empty-looking spot and jumps at thin air: the first try finds nothing, the second reveals a hidden block that pops a 1UP mushroom, and he chases it down.', { bg: 'jungle', ground: 'jungle', tint: 'dawn' }, () => {
+    const GY = S.GY, bx = Math.round(S.vw * 0.3);
+    const hb = S.block(bx, GY - 36, 'lucky', { alpha: 0, solid: false });
+    let it = null;
+    hb.onBump = (b) => {
+      b.alpha = 1; b.solid = true; W.sparkle(b.x, b.y - 8, 10); sfx('secret', 2);
+      it = S.item('pu_1up', b.x, b.y, { phys: false, noGet: true, layer: 1 });
+      if (it) it.run(glide(b.x, b.y - 16, 24, 0), call((a) => { a.layer = 2; a.phys = true; a.on = null; a.lands = true; a.logo = false; a.noGet = false; a.vx = 1.6; }));
+    };
+    const chase = { s() {}, u(a) { if (!it || !it.active) { a.vx = 0; return true; } a.vx = it.x > a.x ? 2.4 : -2.4; a.flip = a.vx < 0; return false; } };
+    const j = S.jamie(-20);
+    S.run(
+      on(j, seq(walk(bx - 40), wait(20), emote('ts_q', 40), wait(20), hop(26), wait(16), emote('ts_dots', 40), wait(30), walk(bx, 0.7), wait(16), face(-1), wait(16), face(1), wait(10), bump(hb), emote('ts_bang', 24), wait(36), chase,
+        call((a) => { W.popText(a.x, a.y - 36, '1UP', '#9be466'); sfx('oneup', 2); }), pose('win', 40), thumbs(40), exit(1))),
+      waitFor(j), wait(10),
+    );
+  });
+
+  // 67. COIN RAIN: coins pour from the sky; he dashes back and forth catching them; a 10-coin streak is a 1UP
+  vig('Coin rain', 'Coins pour out of the sky; Jamie dashes back and forth to catch each one before it lands, and a ten-coin streak earns a 1UP.', { bg: 'throne', ground: 'throne' }, () => {
+    const GY = S.GY, N = 12;
+    let streak = 0, spawned = 0;
+    const onGet = (c) => { streak++; W.popScore(c.x, c.y - 16, streak); if (streak === 10) { W.popText(c.x, c.y - 30, '1UP', '#9be466'); sfx('oneup', 2); } };
+    const XS = [0.42, 0.5, 0.45, 0.55, 0.48, 0.58, 0.52, 0.6, 0.54, 0.62, 0.86, 0.3];
+    S.task(seq(wait(60), rep(N, seq(wait(28), call(() => {
+      const c = S.coin(Math.round(S.vw * XS[spawned]), -12, { phys: true, on: null, lands: true, logo: false, gm: 0.35, maxf: 2.2, autoL: 1, onGet });
+      if (c) c.onLand = (a) => { W.sparkle(a.x, a.y - 7, 4, ['#ffe27a', '#c0701c']); despawn(a); streak = 0; };
+      spawned++;
+    })))));
+    const j = S.jamie(-20);
+    // chase the coin that is lowest (closest to landing)
+    const catcher = { s() {}, u(a) {
+      let best = null;
+      for (let i = 0; i < LIST.length; i++) { const c = LIST[i]; if (c.active && c.kind === 'coin' && c.phys && (!best || c.y > best.y)) best = c; }
+      if (!best) { a.vx = 0; return spawned >= N; }
+      const d = best.x - a.x; a.vx = Math.abs(d) < 2 ? 0 : d > 0 ? 2.4 : -2.4; if (a.vx) a.flip = a.vx < 0;
+      return false;
+    } };
+    S.run(on(j, seq(walk(Math.round(S.vw * 0.3)), catcher, wait(10), pose('win', 30), thumbs(40), exit(1))), waitFor(j), wait(10));
   });
 
   // @@MORE@@
@@ -1994,6 +2243,8 @@
     void bgDef;
     ROOT.reset(); ROOT.active = true;
     v.setup(S);
+    VIS.gap0 = S.gap0; VIS.gap1 = S.gap1;
+    if (D.count > 0 && (PREV.gap0 !== VIS.gap0 || PREV.gap1 !== VIS.gap1)) D.fade = D.fadeN;
     D.mode = 'play'; D.count++;
     return true;
   }

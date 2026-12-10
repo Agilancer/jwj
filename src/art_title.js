@@ -1,6 +1,6 @@
 'use strict';
 /* Art for the title show (src/title_show.js): emotes, parachute, sailboat, snowman parts, campfire,
-   fishing bobber, leaf pile, spotlight lamp, marshmallow stick, dolphin, stage lift.
+   fishing bobber, leaf pile, spotlight lamp, marshmallow stick, dolphin, stage lift, popcorn puffs, shells.
    Every sprite is authored here with a tiny raster helper (or a text grid) and then outlined in the
    game's dark plum, so the set matches the rest of the roster. All names start with 'ts_'. */
 (() => {
@@ -157,4 +157,32 @@
   raster(26, 5).rect(3, 1, 20, 3, 'B').rect(1, 2, 24, 1, 'B').rect(5, 1, 6, 1, 'b').outline('D').def('ts_puddle', 13, 3);
   // a little banner flag on a stick for the parade
   raster(14, 20).rect(1, 0, 1, 20, 'M').rect(2, 1, 10, 7, 'e').rect(2, 1, 10, 2, 'r').glyph(4, 3, ['#.#.#', '.#.#.'], 'y').outline().def('ts_flag', 1, 19);
+
+  // ================= POPCORN PUFFS (bouncy little sky-fallers) =================
+  // a lumpy white kernel cloud with a golden husk at the base and two beady eyes
+  const popcorn = (name, squash, blink) => {
+    const R = raster(14, 13), top = squash ? 4 : 1;
+    R.disc(4, top + 4, 3, 'W').disc(9, top + 4, 3, 'W').disc(7, top + 2, 3, 'w').disc(7, top + 6, 4, 'W');
+    R.px(5, top + 1, 'w').px(6, top + 1, 'w').px(10, top + 3, 'l').px(3, top + 7, 'l').px(11, top + 6, 'l');
+    R.rect(5, 10, 5, 2, 'Y').rect(6, 10, 3, 1, 'y').px(4, 11, 'O').px(10, 11, 'O');
+    if (blink) R.rect(5, top + 5, 2, 1, 'k').rect(8, top + 5, 2, 1, 'k');
+    else R.rect(5, top + 4, 1, 2, 'k').rect(9, top + 4, 1, 2, 'k').px(7, top + 7, 'e');
+    R.outline().def(name, 7, 13);
+  };
+  popcorn('ts_pop1', false, false); popcorn('ts_pop2', true, false); popcorn('ts_pop_flat', true, true);
+
+  // ================= SHELL (a spinning shell that rains from the sky and gets kicked) =================
+  const shell = (name, turn) => {
+    const R = raster(16, 12);
+    for (let y = 0; y < 9; y++) {
+      const hw = Math.round(Math.sqrt(Math.max(0, 1 - Math.pow((8.5 - y) / 9, 2))) * 7);
+      for (let x = -hw; x < hw; x++) R.px(8 + x, y + 1, (x + y) < -3 ? 'g' : (x + y) > 5 ? 'H' : 'G');
+    }
+    // plates: a ring of lighter seams that shifts as it spins
+    const o = turn ? 2 : 0;
+    R.line(4 + o, 3, 6 + o, 7, 'H').line(10 + o, 3, 9 + o, 7, 'H').rect(5 + o, 2, 4, 1, 'w');
+    R.rect(1, 9, 14, 2, 'l').rect(1, 10, 14, 1, 'L').px(4 + o * 2, 9, 'W').px(10 + o, 9, 'W');
+    R.outline().def(name, 8, 12);
+  };
+  shell('ts_shell1', false); shell('ts_shell2', true);
 })();
