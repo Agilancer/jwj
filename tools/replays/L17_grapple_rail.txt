@@ -1,0 +1,20 @@
+# Level 17 main, reachHint [141,13,142,5]: Grapple Hook straight up (hold UP + action) under the first
+# hanging rail; the reel flings Jamie up through it. Then the high road to the gatehouse roof.
+# run: node tools/drive.js "level=17&x=140&y=13&power=grapple" .scratch/r17e @tools/replays/L17_grapple_rail.txt
+# __hop(edges) runs right and jumps as Jamie passes each edge (px), landing between jumps.
+# expect ["main",140..145,5,...] after the hook, then ["main",181..186,5,...] on the gatehouse roof
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__walkTo=(px)=>{const t=setInterval(()=>{const p=J.game.level.player;const dx=px-p.cx;if(Math.abs(dx)<3){__key("ArrowRight",0);__key("ArrowLeft",0);clearInterval(t)}else{__key(dx>0?"ArrowRight":"ArrowLeft",1);__key(dx>0?"ArrowLeft":"ArrowRight",0)}},4)}
+wait:700
+eval:__walkTo(142*16+8)
+wait:400
+down:ArrowUp
+tap:KeyX
+up:ArrowUp
+wait:1500
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16)]})()
+eval:window.__hop=(edges)=>{let i=0,air=0;__key("ArrowRight",1);const t=setInterval(()=>{const p=J.game.level.player;if(i>=edges.length){if(p.onGround){__key("ArrowRight",0);clearInterval(t)}return}if(!air&&p.onGround&&p.cx>edges[i]){__key("KeyZ",1);air=1;setTimeout(()=>__key("KeyZ",0),300)}else if(air&&p.onGround&&p.cx>edges[i]+40){air=0;i++}},4)}
+eval:__hop([145*16+12,153*16+12,161*16+12,169*16+12,177*16+12])
+wait:6000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun,L.secretsFound.size]})()

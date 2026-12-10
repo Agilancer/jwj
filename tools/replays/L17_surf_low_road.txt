@@ -1,0 +1,12 @@
+# Level 17 main, reachHints [143,13,161,13] and [143,13,180,13]: the Surf Board low road across the
+# Drowned Graves: hop the gravestones, skim under the sunken crypt roof (gem 2), out onto the far bank.
+# run: node tools/drive.js "level=17&x=141&y=13&power=surf" .scratch/r17f @tools/replays/L17_surf_low_road.txt
+# __hop(edges) runs right and jumps as Jamie passes each edge (px), landing between jumps.
+# expect ["main",181..190,13,[0,1,0],...]
+eval:window.__key=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?"keydown":"keyup",{code:c}))
+eval:window.__hop=(edges)=>{let i=0,air=0;__key("ArrowRight",1);const t=setInterval(()=>{const p=J.game.level.player;if(i>=edges.length){if(p.onGround&&p.cx>edges[edges.length-1]+60){__key("ArrowRight",0);clearInterval(t)}return}if(!air&&p.onGround&&p.cx>edges[i]){__key("KeyZ",1);air=1;setTimeout(()=>__key("KeyZ",0),300)}else if(air&&p.onGround&&p.cx>edges[i]+40){air=0;i++}},4)}
+wait:700
+eval:__hop([150*16,170*16+4,178*16])
+wait:5000
+shot
+eval:(()=>{const L=J.game.level,p=L.player;return [L.room.name,Math.floor(p.cx/16),Math.floor((p.y+p.h-1)/16),L.gemsThisRun,L.secretsFound.size]})()

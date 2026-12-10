@@ -80,10 +80,10 @@
     m.coins(183, 10, 3);
     // -- set piece: the cider mill run. Barrels relay Jamie through the mill over the mill race
     //    (30 tiles of bog under a roof). The aim barrel's up-right shot finds the attic coins.
+    m.pit(196, 225); m.liquid(196, 225); // the mill race (dug first: pit() clears whole columns)
     m.fill(190, 0, 229, 3, '#');
     m.fill(202, 2, 207, 3, '.');
     m.fill(190, 4, 190, 10, '#');
-    m.pit(196, 225); m.liquid(196, 225);
     m.e(193, 12, 'barrel:r:auto:7');
     m.e(200, 12, 'barrel:u:auto:5');
     m.e(200, 7, 'barrel:r:aim:6:u');
@@ -101,14 +101,13 @@
     m.e(235, 10, 'barrel:u:aim:7:r');
     m.str(239, 6, '-----'); m.set(241, 5, '3'); m.set(240, 5, 'o');
     m.ground(242, 253, 12);
-    m.e(249, 11, 'jacko:edge');
     m.set(251, 11, 'E');
     const main = m.room({
       reachHints: [
         [51, 13, 53, 6], // intro barrel to the hay bank
         [75, 12, 76, 6], // Seed Pouch beanstalk on the stump, up through the loft floor
         [86, 13, 98, 13], [101, 13, 108, 8], [114, 9, 131, 13], // develop chains
-        [143, 13, 160, 12], [161, 12, 180, 13], [161, 12, 164, 4], // twist; the cellar ledge
+        [143, 12, 160, 12], [161, 12, 180, 13], [161, 12, 164, 4], // twist; the cellar ledge
         [192, 13, 229, 11], // mill run
         [233, 11, 244, 11], [233, 11, 241, 5], // the last ditch; the moon ledge
       ],
@@ -129,6 +128,120 @@
     J.addLevel(16, {
       name: 'Pumpkin Hollow', short: '16 PUMPKIN HOLLOW', theme: 'pumpkin', music: 'spooky', tagline: 'RIDE THE CIDER BARRELS!', secrets: 4, par: 240,
       rooms: { main, cellar },
+    });
+  })();
+
+  // ============================================================
+  // LEVEL 17 - GRAVESTONE GROVE (ring the spirit bells to swap which ghost platforms are solid)
+  // Bells are `switch` props, ghost platforms are `sblock`s. Colour state is per room, so each
+  // colour gets one job at a time: blue = first bridge and the final gauntlet (which has its own
+  // bell to fix the state), yellow = ghost stair, red = the tomb secret, green = the crypt gate.
+  // Branching: after the gate, Grapple Hook (high road) or Surf Board (low road).
+  // ============================================================
+  (() => {
+    const m = new R(250);
+    m.ground(0, 249);
+    // -- calm: the lych gate, then a Grave Grabber alone on open ground
+    m.set(3, 13, '@');
+    m.coins(7, 11, 4, -1);
+    m.str(12, 10, 'b?b');
+    m.e(22, 13, 'grabber:4');
+    m.coins(19, 10, 5, -1);
+    // -- intro: ring the blue bell and a ghost bridge appears (and the ghost wall beyond fades)
+    m.e(33, 10, 'switch:blue');
+    m.pit(36, 43); m.liquid(36, 43);
+    for (let x = 36; x <= 43; x++) m.e(x, 14, 'sblock:blue:off');
+    m.coins(37, 11, 6, -1);
+    for (let y = 11; y <= 13; y++) m.e(46, y, 'sblock:blue');
+    // -- develop: the ghost stair. Stand under the yellow bell and ring it: the step you stand on
+    //    fades and the one above you appears.
+    m.e(52, 13, 'grabber:3');
+    for (let x = 61; x <= 63; x++) m.e(x, 11, 'sblock:yellow');
+    m.e(63, 7, 'switch:yellow');
+    for (let x = 62; x <= 65; x++) m.e(x, 10, 'sblock:yellow:off');
+    m.coins(56, 12, 3);
+    m.ground(70, 101, 8); // Chapel Hill
+    // -- Chapel Hill: the Boomerang debut, first used on a Jack-o'-Trot. Below the hill's far face
+    //    is a tomb: the red bell sits at the end of a slit too low for Jamie. Only a thrown
+    //    boomerang rings it, and the ghost seal over the gem alcove fades (corner-switch lock spot).
+    m.str(74, 4, 'b'); m.lucky(75, 4, 'boomerang'); m.str(76, 4, 'b');
+    m.coins(78, 6, 3);
+    m.e(85, 7, 'jacko:edge');
+    m.coins(92, 6, 4);
+    m.fill(97, 10, 100, 11, '.'); m.fill(98, 13, 101, 13, '.'); // the gem alcove and the slit
+    m.e(101, 10, 'sblock:red'); m.e(101, 11, 'sblock:red');
+    m.set(98, 11, '1'); m.set(99, 11, 'o'); m.set(100, 11, 'o'); m.set(97, 10, '+');
+    m.e(98, 13, 'switch:red');
+    // -- the crypt gate: a mausoleum to the sky, its door a ghost wall three blocks thick. The
+    //    green bell is inside; throw the boomerang through the ghost wall to ring it.
+    m.set(104, 13, 'k');
+    m.str(113, 10, 'b'); m.lucky(114, 10, 'boomerang'); m.str(115, 10, 'b'); // refill beside the gate
+    m.fill(118, 0, 128, 9, '#');
+    for (let x = 118; x <= 120; x++) for (let y = 10; y <= 13; y++) m.e(x, y, 'sblock:green');
+    m.e(123, 13, 'switch:green'); m.set(124, 13, '#');
+    m.coins(125, 12, 3);
+    // -- the fork: second bell, then two blocks. Grapple Hook = the high road along the hanging
+    //    rails (hook-ring lock spot: the first rail); Surf Board = the low road across the
+    //    Drowned Graves (long-current-river lock spot). Each road hides one prize.
+    m.set(131, 13, 'k');
+    m.str(134, 10, 'b'); m.lucky(135, 10, 'grapple'); m.str(136, 10, 'bb'); m.lucky(138, 10, 'surf'); m.str(139, 10, 'b');
+    m.pit(144, 179); m.liquid(144, 179, 14);
+    m.str(140, 6, '------'); m.col(140, 3, ':::'); m.col(145, 3, ':::');
+    for (const [a, b] of [[150, 153], [158, 161], [166, 169], [174, 177]]) { m.str(a, 6, '-'.repeat(b - a + 1)); m.col(a, 3, ':::'); m.col(b, 3, ':::'); }
+    m.coins(147, 4, 2); m.coins(150, 5, 4); m.coins(155, 4, 2); m.coins(163, 4, 2); m.coins(166, 5, 4); m.coins(171, 4, 2);
+    m.set(152, 13, 'X'); m.set(172, 13, 'X');
+    m.fill(157, 9, 163, 9, '#'); m.set(161, 13, '2'); m.coins(158, 12, 3); // the sunken crypt roof: gem 2 under it
+    m.set(166, 9, 'o'); m.set(167, 9, 'o'); m.hidden(168, 9, '1up'); m.set(169, 9, 'o');
+    m.coins(146, 12, 4); m.coins(174, 11, 3, -1);
+    // -- the far bank: the bell tower gatehouse. Its roof is the end of the high road, and the
+    //    crypt door up there is the high road's prize. The low road comes out underneath.
+    m.fill(181, 6, 186, 9, '#');
+    m.door(184, 5, { to: 'crypt', door: 0, secret: true });
+    m.door(189, 13, { hidden: true }); // the crypt's way out
+    m.e(184, 10, 'bat'); // hangs under the gatehouse
+    m.e(197, 13, 'grabber:4');
+    m.coins(192, 11, 4);
+    // -- conclusion: the bell gauntlet. Ghost platforms over the pit swap every time a bell is
+    //    rung, so ring each bell in mid-jump. The bank bell sets the first platform.
+    m.e(203, 10, 'switch:blue');
+    m.pit(207, 221); m.liquid(207, 221);
+    for (const [x0, y, col, by] of [[209, 12, 'blue', 8], [212, 11, 'blue:off', 7], [215, 12, 'blue', 8], [218, 11, 'blue:off', 0]]) {
+      for (let x = x0; x <= x0 + 2; x++) m.e(x, y, 'sblock:' + col);
+      if (by) m.e(x0 + 2, by, 'switch:blue'); // each bell hangs over the right end of its platform
+    }
+    m.coins(209, 9, 2); m.set(213, 8, 'o'); m.set(216, 9, 'o'); m.set(219, 8, 'o');
+    // -- home: the Shygeist, alone on safe ground at the end (it follows whoever turns their back,
+    //    so it must not meet Jamie before the gauntlet)
+    m.e(238, 8, 'shygeist');
+    m.coins(235, 11, 5, -1);
+    m.set(247, 13, 'E');
+    const main = m.room({
+      reachHints: [
+        [35, 13, 44, 13], // the blue ghost bridge
+        [61, 13, 70, 7], // the ghost stair
+        [141, 13, 142, 5], // Grapple Hook straight up onto the first rail
+        [143, 13, 161, 13], [143, 13, 180, 13], // Surf Board: gem 2 under the sunken roof; the far bank
+        [205, 13, 223, 13], // the bell gauntlet
+      ],
+    });
+    // -- bonus: the Crypt. Its bells only ring in here (colour state is per room).
+    const c = new R(44, 15, { theme: 'graveyard', indoor: true, bgwall: 'all', music: 'spooky' });
+    c.fill(0, 0, 43, 5, '#'); c.ground(0, 43, 13); c.fill(0, 0, 0, 14, '#'); c.fill(43, 0, 43, 14, '#');
+    c.door(2, 12, { to: 'main', door: 1 });
+    c.e(9, 8, 'switch:red'); c.e(5, 8, 'switch:yellow');
+    for (let y = 6; y <= 12; y++) c.e(14, y, 'sblock:red');
+    c.fill(17, 12, 25, 12, '^');
+    for (let x = 16; x <= 26; x++) c.e(x, 10, 'sblock:red:off');
+    c.e(21, 6, 'switch:blue');
+    for (let y = 6; y <= 12; y++) c.e(28, y, 'sblock:blue');
+    c.set(38, 12, '3');
+    for (const [x, y] of [[37, 11], [37, 12], [39, 11], [39, 12], [38, 10]]) c.e(x, y, 'sblock:yellow');
+    c.coins(17, 9, 9); c.coins(31, 12, 5); c.coins(6, 12, 6);
+    c.set(12, 9, 'T'); c.set(33, 9, 'T');
+    const crypt = c.room({ reachHints: [[15, 12, 27, 12]] });
+    J.addLevel(17, {
+      name: 'Gravestone Grove', short: '17 GRAVESTONE GROVE', theme: 'graveyard', music: 'spooky', tagline: 'RING THE SPIRIT BELLS!', secrets: 3, par: 260,
+      rooms: { main, crypt },
     });
   })();
 })();
