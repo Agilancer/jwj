@@ -168,4 +168,136 @@
       rooms: { main, gumball },
     });
   })();
+
+  // ============================================================
+  // LEVEL 22 - CHOCOLATE RIVER (BRANCHING; the world's ability fork: SURF or GRAPPLE)
+  // One idea: the river runs through everything - ride it (rubber duckies, surf) or stay above it
+  // (donuts that sag and fall, grapple hooks). At the fork two power blocks offer the two routes.
+  // ============================================================
+  (() => {
+    const m = new R(236);
+    m.ground(0, 235);
+    // ---- A. INTRO: a rubber ducky in a small pond (step on, it paddles you over; every ducky dock
+    //      has a strip of sticky fudge that slows Jamie so he steps on gently), a gummy,
+    //      and gem 1 on a fudge ledge: a hidden block under the coin arc is the step up.
+    m.set(3, 13, '@');
+    pool(m, 10, 16); m.e(11, 14, 'ducky'); m.e(6, 13, 'signpost:HOP_ON_THE_DUCKY|THEN_STAND_STILL!'); m.fill(8, 13, 9, 13, 's');
+    m.coins(11, 12, 5);
+    m.e(27, 13, 'gummy:red');
+    m.fill(24, 8, 26, 8, '#');
+    m.set(25, 7, '1'); m.set(24, 7, 'o'); m.set(26, 7, 'o');
+    m.hidden(22, 11); arc(m, 21, 9, 24, 6, 1, 4);
+    // ---- B. DONUTS: a donut bridge over a small pit (they sag, shake and drop if you dawdle),
+    //      a bee, then a staggered donut climb over a second pit. Bell 1.
+    pool(m, 30, 35);
+    m.e(31, 13, 'donut:2'); m.e(34, 13, 'donut:1');
+    m.coins(31, 12, 2); m.set(34, 12, 'o');
+    m.e(40, 10, 'bee:h:3');
+    pool(m, 44, 49);
+    m.e(45, 12, 'donut:2'); m.e(48, 11, 'donut:1');
+    m.coins(45, 11, 2); m.set(48, 10, 'o');
+    m.set(51, 13, 'k');
+    // ---- C. THE FORK: two power blocks and a sign. Up the wafer steps = the HIGH road (donut
+    //      bridges, hook blocks for the grapple); straight on under the wafer = the LOW road
+    //      (ducky ferries along the river; the surf board skims it).
+    m.lucky(55, 10, 'surf'); m.lucky(59, 10, 'grapple');
+    m.e(57, 13, 'signpost:SURF_THE_RIVER|OR_HOOK_THE_WAFERS!');
+    m.str(61, 11, '---');
+    // ---- D-LOW: the river under the wafer (built first: pools clear whole columns): three ducky
+    //      ferries between islands; a low bee over the second reach; the middle island hides the
+    //      door to the cocoa chimney.
+    pool(m, 72, 89); m.e(73, 14, 'ducky'); m.fill(70, 13, 71, 13, 's');
+    m.coins(76, 12, 10);
+    m.ground(90, 93, 14); m.fill(92, 13, 93, 13, 's');
+    pool(m, 94, 113); m.e(95, 14, 'ducky');
+    m.e(103, 12, 'bee:h:2');
+    m.coins(97, 12, 4); m.coins(108, 12, 4);
+    m.ground(114, 118, 14);
+    m.door(116, 13, { to: 'chimney', door: 0, secret: true, hidden: true });
+    pool(m, 119, 137); m.e(120, 14, 'ducky'); m.fill(117, 13, 118, 13, 's');
+    m.coins(123, 12, 10);
+    // ---- D-HIGH: the wafer road (stand on row 7), gaps over the river bridged by donuts; a hook
+    //      block over each gap for the grapple. Gem 2 rides a lone donut in the last gap.
+    m.fill(65, 8, 79, 9, '#');
+    m.e(81, 8, 'donut:2'); m.e(84, 8, 'donut:1'); m.set(83, 4, 'X');
+    m.coins(81, 7, 2); m.set(84, 7, 'o');
+    m.fill(86, 8, 101, 9, '#');
+    m.e(93, 7, 'gummy:grn');
+    m.coins(88, 7, 3);
+    m.e(103, 7, 'donut:2'); m.e(107, 7, 'donut:2'); m.set(105, 3, 'X');
+    m.coins(103, 6, 2); m.coins(107, 6, 2);
+    m.fill(110, 8, 124, 9, '#');
+    m.e(117, 4, 'bee:h:3');
+    m.e(127, 8, 'donut:1'); m.e(130, 8, 'donut:1'); m.set(128, 4, 'X');
+    m.set(127, 7, '2'); m.set(130, 7, 'o');
+    m.fill(133, 8, 148, 9, '#');
+    m.coins(136, 7, 4);
+    //      grapple-only secret: hook the block past the wafer's end, swing to the floating island
+    m.set(153, 3, 'X');
+    m.fill(156, 5, 158, 5, '#'); m.set(157, 4, '+'); m.coins(156, 3, 3);
+    // ---- E. THE ROADS MEET (the chimney lets out here). Bell 2.
+    m.door(150, 13, { hidden: true });
+    m.set(154, 13, 'k');
+    m.str(157, 10, '?!?'); m.items.push({ x: 158, y: 10, item: 'heart' });
+    // ---- F. SET PIECE "FONDUE GEYSERS": a 30-tile chocolate lake. Fudge geysers erupt on a beat
+    //      (the fizz warns first): wait on a wafer post, ride a geyser up, cross the donut bridge
+    //      before it drops, down to the next post, again. The far bank hides a surf-only tunnel.
+    pool(m, 162, 198);
+    m.ground(166, 167, 11);
+    m.e(170, 14, 'geyser:6:150:0');
+    m.e(172, 6, 'donut:4');
+    m.ground(178, 179, 11);
+    m.e(182, 14, 'geyser:6:150:75');
+    m.e(184, 6, 'donut:4');
+    m.coinCol(170, 6, 6); m.coinCol(182, 6, 6); m.coins(172, 5, 4); m.coins(184, 5, 4);
+    m.fill(192, 10, 200, 12, '#'); m.fill(199, 13, 200, 16, '#');
+    m.fill(197, 14, 198, 16, '#'); m.set(197, 13, '+'); m.e(198, 13, 'chest:1up');
+    m.coins(192, 13, 5);
+    // ---- G. CONCLUDE: off the bank (gem 3 sits in a pocket inside it: the coins at its foot run
+    //      into a soft wall), a last ducky pond, a blue gummy, a hidden 1UP, and the goal.
+    m.ground(201, 205, 10);
+    m.fill(202, 11, 204, 13, '.'); m.fill(205, 11, 205, 13, 'f');
+    m.set(203, 13, '3'); m.set(202, 13, 'o'); m.set(204, 13, 'o');
+    m.coins(206, 13, 3);
+
+    pool(m, 214, 220); m.e(215, 14, 'ducky'); m.fill(212, 13, 213, 13, 's');
+    m.e(225, 13, 'gummy:blu'); m.e(229, 13, 'bogglob');
+    m.set(223, 10, 'o'); m.hidden(224, 10, '1up'); m.set(225, 10, 'o');
+    m.set(232, 13, 'E');
+    const main = m.room({
+      liquid: 'choco',
+      reachHints: [
+        [22, 13, 24, 7],      // hidden block step up to the gem-1 ledge        (L22_gem1)
+        [9, 13, 17, 13],      // ducky across the pond                          (L22_pond)
+        [29, 13, 36, 13],     // donut bridge                                   (L22_donuts)
+        [43, 13, 50, 13],     // staggered donuts                               (L22_donuts)
+        [79, 7, 86, 7],       // high road: donuts over gap 1                   (L22_high)
+        [101, 7, 110, 7],     // high road: donuts over gap 2                   (L22_high)
+        [124, 7, 127, 7],     // high road: the gem-2 donut...                  (L22_high)
+        [127, 7, 133, 7],     // ...and on                                      (L22_high)
+        [71, 13, 90, 13],     // low road: ducky ferry 1                        (L22_low)
+        [93, 13, 114, 13],    // low road: ducky ferry 2                        (L22_low)
+        [118, 13, 138, 13],   // low road: ducky ferry 3                        (L22_low)
+        [182, 13, 187, 5],    // Fondue Geysers: geyser 2 up onto the donut bridge (L22_geysers)
+        [213, 13, 221, 13],   // last ducky pond                                (L22_pond)
+      ],
+    });
+
+    // ---- the COCOA CHIMNEY: a vertical coin shaft. Bubble vents float Jamie up between wafer
+    //      ledges past columns of coins; the top door lets out where the two roads meet.
+    const c = new R(14, 30, { theme: 'choco', indoor: true, music: 'candy', bgwall: 'all', ambient: 'embers' });
+    c.fill(0, 0, 13, 1, '#'); c.ground(0, 13, 29); c.fill(0, 0, 0, 29, '#'); c.fill(13, 0, 13, 29, '#');
+    c.door(2, 28, { to: 'main', door: 0 });
+    c.e(6, 28, 'bubblespawner:110:9');
+    c.str(9, 21, '----'); c.e(10, 20, 'bubblespawner:110:9:55');
+    c.str(1, 13, '----'); c.e(3, 12, 'bubblespawner:110:9');
+    c.str(7, 5, '------'); c.door(11, 4, { to: 'main', door: 1 });
+    c.coinCol(6, 19, 8); c.coinCol(10, 12, 7); c.coinCol(3, 5, 7); c.coins(7, 4, 3);
+    const chimney = c.room({ reachHints: [] });
+
+    J.addLevel(22, {
+      name: 'Chocolate River', short: '22 CHOCOLATE RIVER', theme: 'choco', music: 'candy', tagline: 'RIDE THE RIVER OR RISE ABOVE IT!', secrets: 5, par: 260,
+      rooms: { main, chimney },
+    });
+  })();
 })();

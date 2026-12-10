@@ -1,0 +1,19 @@
+# L22 hints [9,13 -> 17,13] and [213,13 -> 221,13]: a rubber ducky ferries Jamie over a choco pond.
+# Walk over the sticky fudge onto the ducky, stand still while it paddles, hop off at the far bank.
+# run: node tools/drive.js "level=22&x=7&y=13" .scratch/L22_pond @tools/replays/L22_pond.txt
+#  (and the same script with "level=22&x=211&y=13" for the last pond)
+# expect the eval to print a tile x >= 17 (or >= 221), tile y 13, state "normal"
+wait:1200
+down:ArrowRight
+wait:730
+up:ArrowRight
+wait:1250
+down:ArrowRight
+down:z
+wait:200
+up:z
+wait:300
+up:ArrowRight
+wait:200
+eval:(() => { const p = J.game.level.player; return [Math.floor(p.cx / 16), Math.floor(p.bottom / 16) - 1, p.state, J.session.hearts]; })()
+shot
