@@ -1,0 +1,19 @@
+# L33 shaft reachHint [3,57 -> 16,7]: in the blowhole bonus room, walk into the updraft; it carries Jamie up the coin shaft.
+# At the top, steer right onto the shelf with gem 3.
+# run: node tools/drive.js "level=33&room=shaft&x=3&y=57" .scratch/r33g3 @tools/replays/L33_gem3_blowhole.txt
+wait:400
+down:ArrowRight
+wait:400
+up:ArrowRight
+down:z
+wait:200
+up:z
+wait:2600
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0}})()
+shot
+down:ArrowRight
+wait:900
+up:ArrowRight
+wait:300
+shot
+eval:(()=>{const p=J.game.level.player;return {x:p.x/16|0,y:p.y/16|0,onGround:p.onGround,gems:J.game.level.gems}})()

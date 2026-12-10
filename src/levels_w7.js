@@ -317,4 +317,131 @@
       rooms: { main, ghost, hold },
     });
   })();
+
+  // ============================================================
+  // LEVEL 33 - STORMBREAK CLIFFS (vertical, two routes)
+  // Idea: climb a sea cliff while the gale switches direction in gusts.
+  // The gale: calm, then a light breeze (the tell: streaks and a whistle), then a hard gust, then calm;
+  // each gust blows the other way from the last. It blows everywhere outside the cliff.
+  // Fork at the cliff foot: UMBRELLA (the outer face, with an updraft column) or GRAPPLE (the sheltered
+  // inner chimney). Both routes climb without any ability. Conclude: the ridge to the lighthouse.
+  // ============================================================
+  (() => {
+    const W = 80, H = 145;
+    const m = new R(W, H);
+    m.liquid(0, W - 1, 142);
+    // the cliff: x 0-41, top row 40 (the ridge side) and row 25 (the summit plateau)
+    m.fill(0, 40, 41, H - 1, '#');
+    m.fill(30, 25, 41, 39, '#');
+
+    // ---------- the base (row 135): start on the right, walk left ----------
+    m.fill(42, 135, W - 1, H - 1, '#');
+    m.set(78, 134, '@');
+    m.e(66, 130, 'gusty:6'); // Gusty alone over flat rock: it only shoves
+    m.coins(68, 133, 6);
+    // the tide cave (gem 1): a hole in the rock with a vine back out
+    m.fill(68, 137, 76, 140, '.'); m.fill(74, 135, 75, 136, '.'); m.fill(75, 135, 75, 140, '|');
+    m.set(69, 140, '1'); m.set(70, 140, '+'); m.coins(71, 140, 3);
+    // tide pools: stepping stones over the sea, an inkling below
+    m.fill(54, 135, 62, 141, '.');
+    m.fill(57, 134, 58, 141, '#'); m.fill(60, 133, 61, 141, '#');
+    m.e(59, 143, 'inkling:8');
+    m.coins(55, 132, 2); m.coins(59, 131, 1);
+    // the cliff foot: CP1 and the fork (GRAPPLE by the chimney mouth, UMBRELLA by the open face)
+    m.set(50, 134, 'k');
+    m.lucky(44, 131, 'grapple'); m.lucky(52, 131, 'umbrella');
+    m.coins(43, 128, 3); m.coins(51, 128, 3);
+
+    // ---------- route 1: the outer face (exposed to the gale) ----------
+    const SPOT = [[42, 46], [49, 53], [56, 60], [63, 67]];
+    const ORDER = [0, 1, 2, 3, 2, 1];
+    let i = 1; // the fork blocks (row 131) are the first step
+    for (let y = 128; y >= 29; y -= 3, i++) {
+      const k = ORDER[i % 6]; let [a, b] = SPOT[k];
+      if (y <= 64 && y >= 52 && k === 3) continue; // a swing platform takes this spot (below)
+      if (y <= 49 && y >= 37 && k === 3) b = 65; // keep the eyrie out of reach
+      const ch = k === 0 ? '#' : y <= 106 && y >= 91 && k >= 2 ? '=' : '-'; // crumbling slate in the middle stretch
+      if (y <= 88 && y >= 70 && k > 0) { a += 1; b -= 1; } // the gust gauntlet: narrow footholds
+      m.fill(a, y, b, y, ch);
+      if (i % 2 === 0) m.coins(a + 1, y - 1, Math.min(3, b - a));
+    }
+    m.e(65, 59, 'swingplat:4:40:1:3:0'); m.e(65, 50, 'swingplat:4:40:1:3:180');
+    m.e(60, 112, 'gull');
+    m.e(57, 95, 'nimbo');
+    m.e(45, 80, 'gusty:7:r'); // blows outward across the gauntlet
+    // the eyrie (gem 2, the umbrella's reward): an updraft hangs 8 tiles out from the face. A jump only
+    // reaches it falling, and falling through it just slows you; a floating umbrella rises in it to the perch.
+    current(m, 75, 20, 5, 53, 0, -12);
+    m.coinCol(77, 24, 3); m.coinCol(77, 44, 2); m.coinCol(77, 64, 2);
+    m.fill(72, 21, 74, 21, '#'); m.set(73, 20, '2'); m.set(72, 20, '+');
+    // the summit shelf (kept short of the updraft)
+    m.fill(42, 26, 66, 26, '-');
+    m.coins(58, 25, 6);
+
+    // ---------- route 2: the inner chimney (no wind; bats; the grapple's ladder of ledges) ----------
+    m.fill(31, 26, 39, 133, '.'); m.fill(33, 25, 36, 25, '.'); // open at the top onto the plateau
+    m.fill(40, 130, 41, 133, '.'); // the mouth, beside the grapple block
+    let j = 0;
+    for (let y = 131; y >= 29; y -= 3, j++) {
+      const left = j % 2 === 0;
+      if (y <= 100 && y >= 85 && !left) { m.fill(36, y, 37, y, '='); continue; } // crumbling steps
+      if (left) m.fill(31, y, 33, y, '#'); else m.fill(37, y, 39, y, '#');
+      if (j % 3 === 0) m.coins(left ? 31 : 37, y - 1, 3);
+    }
+    m.e(35, 104, 'bat'); m.e(35, 68, 'bat'); m.e(35, 44, 'bat');
+    // the bonus door: an alcove cut into the west wall, coins pointing in
+    m.fill(27, 70, 30, 72, '.'); m.fill(27, 73, 30, 73, '#');
+    m.door(28, 72, { to: 'shaft', door: 0, secret: true, hidden: true });
+    m.coins(29, 69, 2);
+
+    // ---------- the summit plateau: CP2 ----------
+    m.set(39, 24, 'k');
+    m.lucky(36, 21, 'heart');
+
+    // ---------- the ridge: pinnacles, swing platforms, a thundercloud, the lighthouse ----------
+    m.fill(25, 28, 27, 39, '#'); m.fill(28, 28, 28, 39, '|');
+    m.fill(15, 27, 17, 39, '#'); m.fill(18, 27, 18, 39, '|');
+    m.fill(3, 26, 7, 39, '#'); m.fill(8, 26, 8, 39, '|');
+    m.e(21, 21, 'swingplat:5:45:1:3:0');
+    m.e(11, 21, 'swingplat:5:45:1:3:90');
+    m.e(16, 22, 'nimbo');
+    m.hidden(16, 23, '1up');
+    m.coins(20, 25, 3); m.coins(10, 25, 3);
+    m.set(5, 25, 'E');
+
+    const main = m.room({
+      bgRects: [[31, 26, 39, 133], [40, 130, 41, 133], [27, 70, 30, 72], [68, 137, 76, 140]],
+      reachHints: [[67, 49, 73, 20], [25, 27, 17, 26], [15, 26, 6, 25]],
+    });
+    // the gale: a getter, so the player, the streaks and the debris all read the same gust
+    const CYCLE = 420;
+    Object.defineProperty(main, 'wind', {
+      enumerable: true,
+      get() {
+        const L = J.game && J.game.level;
+        if (!L || !L.player || !L.room || L.room.def !== this) return 0;
+        const p = L.player, tx = p.cx / 16, ty = p.cy / 16;
+        if (tx >= 26 && tx < 42 && ty > 25 && ty < 134) return 0; // inside the cliff
+        const t = L.t % CYCLE, n = Math.floor(L.t / CYCLE), dir = n % 2 ? 1 : -1;
+        if (t === 150 && this._cue !== n) { this._cue = n; if (J.audio) J.audio.play('gust'); }
+        return dir * (t < 150 ? 0 : t < 210 ? 0.3 : t < 330 ? 1 : t < 360 ? 0.5 : 0);
+      },
+    });
+
+    // ---------- bonus: the blowhole (a vertical coin shaft up an updraft) ----------
+    const s = new R(20, 60);
+    s.fill(0, 0, 19, 1, '#'); s.fill(0, 58, 19, 59, '#'); s.fill(0, 0, 0, 59, '#'); s.fill(19, 0, 19, 59, '#');
+    s.door(3, 57, { to: 'main', door: 0 });
+    s.fill(6, 4, 6, 55, '#'); s.fill(13, 8, 13, 55, '#'); // the blowhole's walls (open at the bottom)
+    current(s, 7, 4, 6, 53, 0, -20);
+    for (let y = 8; y <= 54; y += 2) s.coins(8, y, 4);
+    s.fill(14, 8, 18, 8, '#'); s.set(17, 7, '3'); s.set(16, 7, '+');
+    s.coins(14, 20, 5); s.coins(14, 35, 5);
+    const shaft = s.room({ theme: 'storm', indoor: true, bgwall: 'all', reachHints: [[3, 57, 16, 7]] });
+
+    J.addLevel(33, {
+      name: 'Stormbreak Cliffs', short: '33 STORMBREAK CLIFFS', theme: 'storm', music: 'abyss', tagline: 'MIND THE GALE!', secrets: 3, par: 320,
+      rooms: { main, shaft },
+    });
+  })();
 })();
