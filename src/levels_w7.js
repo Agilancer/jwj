@@ -32,6 +32,7 @@
     m.set(3, 6, '@');
     m.str(7, 3, '?'); m.lucky(9, 3, 'boomerang'); m.str(11, 3, '?');
     m.coins(13, 6, 3);
+    m.e(13, 3, 'magnetblock:10'); // the reef's coins swim to you for a while
     m.coins(16, 7, 4, -1); // dive arc
     // key chamber hollowed out of the islet (visited on the way back, from below)
     m.fill(2, 8, 13, 17, '.');
@@ -41,7 +42,8 @@
     m.e(8, 11, 'key'); m.e(6, 11, 'chest:coins12');
     m.coinCol(3, 11, 4);
     m.set(11, 17, 'k'); // checkpoint 2: before the Rip
-    m.coins(11, 13, 2);
+    m.e(12, 14, 'heartblock'); // HEART BLOCK debut: a top-up before the Rip (stays put at full health)
+    m.coins(10, 13, 2);
 
     // ---------- intro: the reef arch (forced, harmless current) ----------
     m.fill(26, 4, 33, 11, '#');
@@ -197,6 +199,7 @@
     // ---------- wreck 1 (deck row 11) ----------
     m.fill(34, 11, 58, 16, '#');
     m.str(40, 7, '?'); m.lucky(41, 7, 'flame'); m.str(42, 7, '?');
+    m.e(44, 7, 'slotblock'); // the pirates' one-armed bandit
     m.e(46, 10, 'crate');
     m.fill(47, 7, 52, 7, '-'); m.coins(47, 6, 6); // a fallen yardarm (the crate is the easy step)
     m.hidden(50, 3, '1up');
@@ -207,11 +210,12 @@
     m.coins(63, 13, 11);
     m.fill(77, 13, 80, 16, '#'); // sandbar
 
-    // ---------- wreck 2 (deck row 10): crab, gull, a cannon at the bow ----------
+    // ---------- wreck 2 (deck row 10): a crab deck, a cannon at the bow ----------
     m.fill(81, 10, 104, 16, '#');
     m.str(86, 6, '?c?');
-    m.e(92, 4, 'gull');
-    m.e(96, 9, 'crab:edge');
+    // QUAKE BLOCK debut: two charges for a deck of crabs
+    m.e(83, 6, 'quakeblock:2');
+    m.e(92, 9, 'crab:edge'); m.e(97, 9, 'crab:edge');
     m.e(101, 9, 'cannon:l');
     m.coins(84, 9, 4);
 
@@ -292,7 +296,7 @@
     gh.e(28, 9, 'switch:red'); gh.coins(26, 12, 5);
     gh.fill(32, 3, 33, 10, '#'); for (let y = 11; y <= 13; y++) gh.e(33, y, 'sblock:red:off');
     // chamber 3: the bosun's shelf hides the hold door
-    gh.lucky(39, 9, 'heart');
+    gh.e(39, 9, 'heartblock');
     gh.e(44, 13, 'crab:edge');
     gh.fill(46, 11, 50, 11, '#'); gh.coins(42, 10, 3, -1);
     gh.door(48, 10, { to: 'hold', door: 0, secret: true, hidden: true });
@@ -393,10 +397,11 @@
     m.fill(27, 70, 30, 72, '.'); m.fill(27, 73, 30, 73, '#');
     m.door(28, 72, { to: 'shaft', door: 0, secret: true, hidden: true });
     m.coins(29, 69, 2);
+    m.e(32, 78, 'seerblock:12'); // an idol's eye in the chimney wall: it peeks toward the alcove
 
     // ---------- the summit plateau: CP2 ----------
     m.set(39, 24, 'k');
-    m.lucky(36, 21, 'heart');
+    m.e(36, 21, 'heartblock');
 
     // ---------- the ridge: pinnacles, swing platforms, a thundercloud, the lighthouse ----------
     m.fill(25, 28, 27, 39, '#'); m.fill(28, 28, 28, 39, '|');
@@ -442,6 +447,120 @@
     J.addLevel(33, {
       name: 'Stormbreak Cliffs', short: '33 STORMBREAK CLIFFS', theme: 'storm', music: 'abyss', tagline: 'MIND THE GALE!', secrets: 3, par: 320,
       rooms: { main, shaft },
+    });
+  })();
+
+  // ============================================================
+  // LEVEL 34 - TITAN'S SPINE
+  // Idea: swing across a fallen titan's broken spine on ropes over the void.
+  // Intro: one rope over a pit with a rib to catch a fall. Develop: a rope pair (gem 1 islet off the
+  // second rope's high swing), crumbling vertebrae and donuts. BUDDY BIRD debut on CP1's ledge, the
+  // Slingstar's trench, then the set piece: two track rides between pendulums (gem 2 over the
+  // second track). Conclude: CP2, three ropes over the great drop to the tail.
+  // ============================================================
+  (() => {
+    const W = 244, H = 22;
+    const m = new R(W, H);
+    const rock = (x0, top, x1) => m.fill(x0, top, x1, H - 1, '#'); // a vertebra standing out of the void
+
+    // ---------- the skull ----------
+    rock(0, 14, 16);
+    m.set(2, 13, '@');
+    m.str(5, 10, '?'); m.lucky(7, 10, 'muffin'); m.str(9, 10, '?');
+    for (const cx of [10, 11, 12, 14, 15]) m.set(cx, 9, 'o');
+    m.hidden(13, 9, '1up'); // the gap in the coin row
+    m.coins(11, 13, 4);
+
+    // ---------- rope 1 (intro): a fallen rib catches a miss, a vine climbs back ----------
+    m.fill(20, 5, 22, 5, '#'); m.e(21, 6, 'rope:6:45'); // ropes hang from floating slabs of the titan's ribs
+    m.fill(17, 19, 25, 19, '#'); m.fill(17, 13, 17, 18, '|');
+    m.coins(19, 18, 5);
+    m.set(18, 11, 'o'); m.set(24, 9, 'o'); m.set(26, 10, 'o');
+
+    // ---------- the sentinel's terrace (Ruin Sentinel alone) ----------
+    rock(27, 14, 50);
+    m.coins(29, 13, 4);
+    m.e(36, 7, 'sentinel'); // stone while you face it: a step up to the high shelf
+    m.fill(31, 5, 34, 5, '-'); m.coins(31, 4, 4);
+    // the vault: a lintel with no wall under it at the terrace's end (press UP beneath it)
+    m.fill(46, 9, 50, 9, '#');
+    m.door(48, 13, { to: 'vault', door: 0, secret: true, hidden: true });
+    m.coins(42, 13, 3);
+
+    // ---------- the rope pair (opposite phases); gem 1 on an islet off the second rope ----------
+    m.fill(54, 4, 56, 4, '#'); m.e(55, 5, 'rope:6:50:0');
+    m.fill(62, 4, 64, 4, '#'); m.e(63, 5, 'rope:6:50:180');
+    m.set(55, 12, 'o'); m.set(59, 10, 'o'); m.set(63, 12, 'o');
+    m.fill(70, 7, 73, 7, '#'); m.set(72, 6, '1'); m.set(71, 6, '+');
+    m.set(66, 5, 'o'); m.set(68, 4, 'o'); // the high release
+    rock(67, 14, 80);
+    m.coins(68, 13, 4);
+    m.e(77, 9, 'shade');
+
+    // ---------- crumbling vertebrae and donuts ----------
+    m.fill(81, 14, 90, 14, '='); m.coins(82, 13, 8);
+    m.e(93, 14, 'donut:2'); m.e(97, 13, 'donut:2'); m.e(101, 12, 'donut:2');
+    m.set(93, 12, 'o'); m.set(94, 12, 'o'); m.set(97, 11, 'o'); m.set(98, 11, 'o'); m.set(101, 10, 'o'); m.set(102, 10, 'o');
+    m.e(98, 8, 'bee:h:3');
+
+    // ---------- CP1 and the BUDDY BIRD (debut) ----------
+    rock(105, 12, 118);
+    m.set(107, 11, 'k');
+    m.lucky(110, 8, 'buddy'); m.lucky(112, 8, 'buddy'); // the debut block and its refill
+    // safe first use: coins hang in the void, out of reach; the bird fetches them
+    for (const [cx, cy] of [[119, 14], [120, 13], [120, 15], [121, 14]]) m.set(cx, cy, 'o');
+    // secret only the bird opens: a 1UP sealed in a pocket of the vertebra
+    m.e(116, 14, 'item:1up');
+
+    // ---------- the Slingstar's trench (Slingstar alone) ----------
+    // bird-slot lock spot: the trench mouth (x 124-126, rows 13-15), slot on the bank at (122, 9)
+    rock(122, 13, 123);
+    rock(124, 16, 137);
+    m.e(137, 15, 'star:16'); // clings to the east wall; drop in and it flings across: jump it
+    m.coins(127, 13, 3);
+    rock(138, 13, 150);
+    m.pillar(144, 10, 12); m.e(144, 9, 'owl');
+    m.coins(139, 12, 3);
+    m.e(148, 9, 'clockblock:10'); // slows the pendulums (and the rides) for a while
+
+    // ---------- the set piece: track rides between pendulums ----------
+    m.e(152, 13, 'tplat:r16:3:1:wait');
+    m.coins(156, 11, 10);
+    rock(171, 13, 178);
+    m.fill(172, 5, 177, 5, '#'); m.e(174, 6, 'pendulum:6:60'); // go when it swings away
+    m.e(180, 13, 'tplat:r14u4:3:1:wait');
+    m.fill(186, 10, 188, 10, '#'); m.set(187, 9, '2'); m.coins(182, 11, 3); // gem 2: hop off the ride
+    rock(197, 9, 210);
+    m.fill(200, 3, 204, 3, '#'); m.e(202, 4, 'pendulum:4:60');
+    m.set(207, 8, 'k');
+
+    // ---------- the great drop: three ropes to the tail ----------
+    for (const [rx, ph] of [[214, 0], [222, 180], [230, 0]]) { m.fill(rx - 1, 2, rx + 1, 2, '#'); m.e(rx, 3, `rope:6:50:${ph}`); m.set(rx, 10, 'o'); }
+    m.set(218, 7, 'o'); m.set(226, 7, 'o');
+    rock(236, 11, W - 1);
+    m.coins(237, 10, 2);
+    m.set(240, 10, 'E');
+
+    const main = m.room({
+      reachHints: [[16, 13, 27, 13], [50, 13, 67, 13], [50, 13, 72, 6], [90, 13, 105, 11], [150, 12, 171, 12], [178, 12, 197, 8], [178, 12, 187, 9], [210, 8, 236, 10]],
+    });
+
+    // ---------- bonus: the Sentinel's Vault (lure the sentinel into a step; dominoes up to gem 3) ----------
+    const v = new R(34, 16);
+    v.fill(0, 0, 33, 1, '#'); v.fill(0, 0, 0, 15, '#'); v.fill(33, 0, 33, 15, '#');
+    v.fill(0, 13, 8, 15, '#'); v.door(3, 12, { to: 'main', door: 0 });
+    v.fill(20, 13, 32, 15, '#');
+    v.e(15, 7, 'sentinel'); // too high to reach: turn your back and it comes down to you
+    v.coins(10, 11, 9);
+    for (const [dx, dy] of [[21, 10], [23, 9], [25, 8], [27, 7]]) v.e(dx, dy, 'domino:a');
+    v.e(29, 6, 'domino:a:8');
+    v.fill(30, 6, 32, 6, '#'); v.set(31, 5, '3');
+    v.coins(22, 12, 8);
+    const vault = v.room({ theme: 'ruins', indoor: true, bgwall: 'all', reachHints: [[8, 12, 21, 12], [21, 12, 31, 5]] });
+
+    J.addLevel(34, {
+      name: "Titan's Spine", short: "34 TITAN'S SPINE", theme: 'ruins', music: 'abyss', tagline: "DON'T LOOK DOWN!", secrets: 3, par: 300,
+      rooms: { main, vault },
     });
   })();
 })();
