@@ -621,6 +621,8 @@
       super(level, x + 8 - w / 2, y + 16 - h, w, h);
       this.enemy = true; this.kindE = cfg.kind;
       Object.assign(this, { frames: ['bug1'], animRate: 10, speed: 0.5, stompable: true, spiky: false, hp: 1, fireproof: false, iceproof: false, yoyoproof: false, score: 100, gravity: true, edgeTurn: false, flat: null, harmful: true }, cfg);
+      // art files may add more frames than a class lists: ['e_tot1','e_tot2'] picks up e_tot3, e_tot4... if drawn
+      { const last = this.frames[this.frames.length - 1], m = /^(.*?)(\d+)$/.exec(last || ''); if (m && this.frames.length === +m[2]) for (let k = +m[2] + 1; A.defs[m[1] + k]; k++) this.frames.push(m[1] + k); }
       this.dir = cfg.dir || -1;
       this.flash = 0; this.stunT = 0; this.dying = false; this.flatT = 0;
     }

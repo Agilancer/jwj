@@ -35,7 +35,7 @@
       this.setScene('play');
       if (document.hidden) this.pause(); // backgrounded during the fade: come back paused
     },
-    restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; this.go('intro', { index: this.levelIndex, retry: true }); },
+    restartLevel() { this.checkpoint = null; this.secrets = []; J.session.power = null; J.session.power2 = null; this.go('intro', { index: this.levelIndex, retry: true }); },
     resume() { this.sceneName = 'play'; this.scene = playScene; document.body.classList.remove('menu'); J.audio.duck(false); J.input.clear(); },
     // fade straight back into play (retry after a miss: no title card, ~1.5 s total)
     retry() { if (this.fade) return; this.fade = { t: 0, dur: 14, then: () => this.beginPlay() }; },
