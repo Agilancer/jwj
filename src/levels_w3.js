@@ -41,6 +41,7 @@
     m.set(0, 13, '+'); m.placed(1, 13, '1up'); m.coins(0, 11, 2);
     m.coins(4, 13, 2);                            // the coin pair runs into the soft face
     m.set(8, 13, '@');
+    m.e(11, 10, 'seerblock');                     // first level of the world: the eye peeks at the soft trunk
 
     // ---- [B] calm: a hummock and a frog ----
     m.ground(12, 14, 13);
@@ -113,7 +114,7 @@
     // low road (safer, slower): a stream, a heart block, a frog, a hidden 1UP (the gap in the coin row), a vine up the tower
     m.set(176, 10, 'o'); m.set(177, 10, 'o'); m.hidden(178, 10, '1up'); m.set(179, 10, 'o');
     m.coins(186, 13, 2);
-    m.str(189, 10, 'b'); m.lucky(190, 10, 'heart'); m.str(191, 10, 'b');
+    m.str(189, 10, 'b'); m.e(190, 10, 'heartblock'); m.str(191, 10, 'b');
     m.e(194, 13, 'frog');
     // the tower both roads meet on
     m.fill(199, 7, 206, 13, '#');
@@ -234,18 +235,20 @@
 
     // ---- [H] the mud mound: its soft face hides the bog-cellar door (secret, gem 2) ----
     m.fill(118, 10, 123, 13, '#');
-    m.fill(119, 11, 122, 13, '.');
-    m.fill(118, 11, 118, 13, 'f');
-    m.door(121, 13, { to: 'cellar', door: 0, secret: true });
+    m.fill(118, 11, 122, 13, 'f');                // soft mud: walk into it and the door shimmers into view
+    m.door(121, 13, { to: 'cellar', door: 0, secret: true, hidden: true });
     m.coins(114, 13, 3);                          // the coin line runs into the soft face
     m.door(127, 13, { hidden: true });            // the cellar's way back out
-    // bogglobs again, now two of them, and a heart
-    m.e(132, 13, 'bogglob'); m.e(140, 13, 'bogglob');
+    // a heart before the planks
+    // balloon block (World 3's new block): float up the coin trail to a hidden snag with a 1UP (secret)
+    m.e(129, 10, 'balloonblock'); m.coinCol(128, 6, 3);
+    m.str(126, 5, '----'); m.placed(127, 4, '1up'); m.set(128, 4, '+');
     m.lucky(136, 10, 'heart');
 
     // ---- [I] falling planks over a short bog, then CP2 ----
     m.e(144, 13, 'plat:fall::2'); m.e(147, 13, 'plat:fall::2');
-    m.coins(144, 11, 6);
+    m.e(143, 11, 'bridgeblock:r:6');               // ...or bonk the bridge block and walk its planks (7 s)
+    m.coins(144, 10, 6);                          // on the bridge line
     m.set(153, 13, 'k');
 
     // ---- [K] SET PIECE: the turtle ferry - three shellbacks in relay across the great bog ----
@@ -256,8 +259,8 @@
     m.str(171, 6, '--'); m.e(172, 5, 'owl');
     m.str(182, 6, '--'); m.e(183, 5, 'owl');
 
-    // ---- [L] the far bank: a snapvine and the Surf Board block ----
-    m.e(196, 13, 'snap');
+    // ---- [L] the far bank: two bogglobs now, then the Surf Board block ----
+    m.e(195, 13, 'bogglob'); m.e(200, 13, 'bogglob');
     m.str(204, 10, '?'); m.lucky(205, 10, 'surf'); m.str(206, 10, '?');
 
     // ---- [M] safe first surf: a small pool you could also jump ----
@@ -290,15 +293,15 @@
     const b = new R(30, 15, { theme: 'swamp', indoor: true, bgwall: 'all', music: 'wilds' });
     b.fill(0, 0, 29, 1, '#'); b.ground(0, 29, 13); b.fill(0, 0, 0, 14, '#'); b.fill(29, 0, 29, 14, '#');
     b.door(2, 12, { to: 'main', door: 0 });
-    b.e(5, 12, 'pswitch:8');
-    for (const [x, y] of [[8, 11], [10, 9], [12, 7], [14, 5]]) b.str(x, y, 'oo'); // coin stairs
-    b.fill(16, 5, 26, 5, '#'); b.fill(17, 2, 17, 4, 'b'); b.set(22, 4, '2'); b.coins(19, 4, 2); b.coins(24, 4, 2);
+    b.e(5, 12, 'pswitch:10');
+    for (const [x, y] of [[8, 11], [11, 9], [14, 7]]) b.str(x, y, 'ooo'); // coin stairs
+    b.fill(17, 7, 26, 7, '#'); b.fill(18, 2, 18, 6, 'b'); b.set(23, 6, '2');
     b.fill(18, 11, 23, 12, 'b');                  // brick heaps: a coin rush while the switch runs
     b.door(26, 12, { to: 'main', door: 1 });
-    const cellar = b.room({ reachHints: [[5, 12, 22, 4]] });
+    const cellar = b.room({ reachHints: [[5, 12, 23, 6]] });
 
     J.addLevel(12, {
-      name: 'Murkmire Swamp', short: '12 MURKMIRE SWAMP', theme: 'swamp', music: 'wilds', tagline: 'KEEP MOVING IN THE MURK!', secrets: 4, par: 260,
+      name: 'Murkmire Swamp', short: '12 MURKMIRE SWAMP', theme: 'swamp', music: 'wilds', tagline: 'KEEP MOVING IN THE MURK!', secrets: 5, par: 260,
       rooms: { main, cellar },
     });
   })();
