@@ -281,3 +281,69 @@ Ordered roughly by value.
 2. Play the Velscour fight and one level per world on a real phone.
 3. Do a balancing pass on par times and the difficulty curve, using real play data if possible.
 4. Close items 3-7 in section 9.
+
+## 11. Part 3 (critic round 2): what landed, what is left
+
+Round 2 scores: art 8/10 (was 6), design 7/10 (was 6), feel 8.5/10 (was 7). All three
+still said REVISE. The feel critic said "close: 3 quick fixes, then I would approve". The
+full reports were summarised in the PR for part 3.
+
+**Landed:**
+* `tools/reach.js` now treats Blink, Seed and laser grids at locks the way the game does.
+* Art readability:
+  * L23 toy-block terrain without icons.
+  * L22 background mesas without drip caps.
+  * Dimmed veins in L27 and L36.
+  * An olive-brown bog with its fog behind the terrain.
+  * Danger edges on pits and deadly liquids.
+  * A clockwork background for L19, an open starfield for L28, and a new shooter stage-4
+    background.
+  * Echo shards kept high in L39.
+* Polish:
+  * Stacked score pops.
+  * Four-frame walks for acorn, imp, cactus and spider.
+  * Lit rims and pickups in dark rooms.
+  * The phone left-edge margin is filled.
+  * Thunder impact flare.
+* Bosses:
+  * Fixed a Phantasmo crash on every hit.
+  * Fast retries skip the intro card and roar.
+  * Reduced-flash fixes in the boss files.
+  * A win counts from the final hit, and boss hazards stop at defeat.
+  * Replays in `tools/replays/boss_*.txt` for King, Baron, Thornelia, Phantasmo and Jangles.
+* L14 Thunder Falls was rebuilt as a tall branching climb.
+
+**Left (work was stopped early, at the owner's request, to save usage).** Do these next, then
+run critic round 3:
+1. **Design** (all in `levels_w*.js`; the full list is in the design report):
+   * Close the debut skips:
+     * L11 grapple cliff;
+     * L18 Ward → laser grid;
+     * L24 pegs vs Tiny;
+     * L26 Bowl/Gulf;
+     * L28 robot tunnel → conduit gate;
+     * L32 bulkhead vs hammer/bomb.
+   * Close the Blink skips through 1-tile walls in L20 (column 45), L25 (column 17),
+     L28 (column 25) and L40 (column 22).
+   * Make the forks exclusive from World 5 on (L22, L27).
+   * Give every World 8 level a critical-path beat that needs two abilities at once.
+   * Raise enemy density to 8-12 per main room in Worlds 4-8.
+   * Give every new enemy 2+ levels (tiki is in none).
+   * Rebuild L32 around crushers and L34 around gravity zones.
+   * Smaller items:
+     * L2 gem 1 is under the HUD.
+     * The abilities Worlds 1-2 hand out get no lesson.
+     * L40's Blink secret has no Blink block.
+2. **Flow:**
+   * Offer mini games only on the first clear of 10 chosen levels, with a skip option.
+   * The first map visit freezes for about 1 s.
+   * On phones, the map's info panel covers the current node.
+   * `tools/songcheck.js` falsely reports the run-time `thumbs` sound as missing.
+   * The ending's castle collapse is thin.
+   * The reduced-flash option is still ignored in `src/shmup.js:1080` and
+     `src/props2.js:1001`.
+3. **Art:**
+   * Velscour's stage-3 arms are flat tubes.
+   * On phones, the HUD covers his head in stage 3.
+4. **L15:** still the lean build.
+5. **Bosses:** Zorb, Kraken and Velscour have no winning replay yet.
