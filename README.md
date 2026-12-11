@@ -24,8 +24,9 @@ a keyboard or gamepad.
 * 3 Star Gems and several secrets in every level: hidden blocks, fake walls, ability locks,
   secret doors and bonus rooms.
 * Everything is drawn and composed in code: pixel art, tiles, parallax backgrounds, the bitmap
-  font, 87 sound effects and 31 chiptune songs. The only image is the title logo, which is
-  embedded as data. There is no build step.
+  font, 87 sound effects and 31 chiptune songs. The only images are the title logo, which is
+  embedded as data, and the app icons, which `node tools/icon.js` renders from the game's own
+  sprites. There is no build step.
 
 ## Play
 
@@ -51,6 +52,7 @@ Progress (unlocked levels, gems, secrets, options) is saved in `localStorage`.
 
 ```
 index.html               page, touch controls, boot (script order matters)
+icon.svg, icons/         favicon and home screen icons (made by tools/icon.js)
 src/core.js              namespace, helpers, save data, options
 src/input.js             keyboard, touch d-pad/buttons, gamepad
 src/audio.js             Web Audio SFX + chiptune tracker; songs2.js, songs3.js have more songs
@@ -83,6 +85,7 @@ tools/drive.js           plays the game headless with scripted keys and saves sc
 tools/replays/*.txt      drive.js scripts proving the routes reach.js cannot simulate
 tools/songcheck.js       checks every song's channels stay in sync
 tools/sheet.html         sprite sheet viewer
+tools/icon.html, icon.js app icon: preview every size, then write icons/ and icon.svg
 ```
 
 `node tools/reach.js` checks all levels. Debug URL parameters:
