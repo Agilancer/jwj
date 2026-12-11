@@ -104,6 +104,7 @@ the levels, UI, then `main.js`). `tools/sheet.html` loads the art files the same
 | `node tools/shot.js <url> out.png w h` | Screenshots any page, e.g. the sprite sheet. |
 | `tools/sheet.html?f=<filter>&s=<scale>` | Sprite sheet viewer. |
 | `node tools/songcheck.js` | Checks that every song's channels stay in sync. |
+| `tools/icon.html`, `node tools/icon.js` | The app icon, drawn with the game's sprites (Jamie springing off a spring towards a Star Gem, with meadow grass and a sunburst behind him). The page previews every size; the script writes `icons/*.png` (manifest, maskable, Apple touch, favicons) and `icon.svg`. Layout knobs can be tried as URL parameters, e.g. `?jx=-4&gem=13,-6`. |
 
 Debug query parameters on `index.html`:
 

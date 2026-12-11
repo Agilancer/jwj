@@ -1,0 +1,154 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jump World Jamie: app icon</title>
+<style>
+  body { margin: 0; padding: 16px; background: #3d4658; color: #fff; font: 12px monospace; }
+  .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px; margin-bottom: 18px; }
+  figure { margin: 0; text-align: center; }
+  canvas { image-rendering: pixelated; display: block; margin-bottom: 4px; }
+  .squircle canvas { border-radius: 22.5%; }
+  .circle canvas { border-radius: 50%; }
+</style></head>
+<body><canvas id="game" style="display:none"></canvas><div id="sheet"></div>
+<script src="../src/core.js"></script><script src="../src/font.js"></script><script src="../src/art.js"></script><script src="../src/art_jamie.js"></script><script src="../src/art_things.js"></script><script src="../src/tiles.js"></script>
+<script>
+/* The app icon, drawn with the game's own sprites: Jamie springs off a red spring towards a Star Gem,
+   over Sunny Isles meadow grass, with a sunburst behind him.
+   The scene is composed in game pixels around its centre and scaled up by a whole number, so every
+   size stays crisp; bigger frames just show more sky and grass at the edges.
+     J.icon(size, 'any')       full-bleed square (iOS / Android round its corners themselves)
+     J.icon(size, 'maskable')  zoomed out so everything that matters sits in the central 80% circle
+     J.icon(size, 'favicon')   Jamie's head on a rounded tile, for 16 / 32 / 48 px tabs
+   Open this page to preview every size; node tools/icon.js writes the files. */
+(() => {
+  const A = J.art;
+  const SKY = ['#3e9ae8', '#6cc0f4', '#a6e0ff'], SUN = '#fff8d0', CLOUD = ['#b8d4f4', '#e4f0ff', '#ffffff'];
+  // sky: n flat bands from y0 (top) to y1 (horizon); the last row of each band is a checker of it and the next
+  const band = (b, n) => { const u = b / (n - 1) * (SKY.length - 1), i = Math.min(SKY.length - 2, Math.floor(u)); return J.mixHex(SKY[i], SKY[i + 1], u - i); };
+  const skyAt = (x, y, y0, y1, n) => {
+    const of = (yy) => Math.max(0, Math.min(n - 1, Math.floor((yy - y0) / (y1 - y0) * n)));
+    const b = of(y), b2 = of(y + 1);
+    return band(b2 > b && (x + y) & 1 ? b2 : b, n);
+  };
+  // a puffy pixel cloud: overlapping discs, lit from the top left, flat shaded underside
+  function cloud(ctx, x0, y0, puffs) {
+    const on = new Set(), pts = [];
+    for (const [px, py, r] of puffs) for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      if (x * x + y * y > r * r + r * 0.6 || y > 1) continue;
+      const k = (x0 + px + x) + ',' + (y0 + py + y); if (on.has(k)) continue;
+      on.add(k); pts.push([x0 + px + x, y0 + py + y, x, y, r]);
+    }
+    for (const [x, y, dx, dy, r] of pts) {
+      ctx.fillStyle = !on.has(x + ',' + (y + 1)) ? CLOUD[0] : dx + dy * 1.4 < -r * 0.45 ? CLOUD[2] : CLOUD[1];
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  // 4-point twinkle (r = arm length)
+  function twinkle(ctx, x, y, r) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, y - r, 1, 2 * r + 1); ctx.fillRect(x - r, y, 2 * r + 1, 1);
+    if (r > 1) { ctx.fillStyle = SUN; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1); }
+  }
+  // the meadow ground (grass cap, soil, tufts and flowers), painted by the game's own tile painter
+  function ground(cols) {
+    const T = J.tiles.T;
+    const room = { w: cols, h: 3, theme: 'meadow', tileAt: (tx, ty) => (ty >= 1 ? T.GROUND : T.EMPTY), bgAt: () => false };
+    J.tiles.prerender(room);
+    return room.terrainCanvas;
+  }
+
+  // layout, in game pixels from the icon's centre
+  const L = {
+    gy: 18,               // top of the grass
+    spring: 'spring0', sx: -14, // the spring (bottom centre on the grass)
+    pose: 'jump', jx: -4, jy: 9, // Jamie's pose and feet
+    gem: [13, -6],        // Star Gem (bottom centre)
+    sun: [-2, -6],        // centre of the glow and the sunburst
+  };
+  const q = new URLSearchParams(location.search);
+  for (const k of Object.keys(L)) if (q.has(k)) L[k] = Array.isArray(L[k]) ? q.get(k).split(',').map(Number) : isNaN(+q.get(k)) ? q.get(k) : +q.get(k);
+
+  // the scene, w x h game pixels; (cx, cy) is the icon's centre
+  function scene(w, h, o = L) {
+    const c = J.makeCanvas(w, h), ctx = c.ctx;
+    const cx = Math.floor(w / 2), cy = Math.floor(h / 2), GY = cy + o.gy;
+    // ---- sky, sun glow and sunburst, per pixel ----
+    const sx = cx + o.sun[0], sy = cy + o.sun[1], img = ctx.createImageData(w, h), d = img.data;
+    const RAYS = 14, ROT = 0.02;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let col = skyAt(x, y, cy - 22, GY, 6);
+      const dx = x - sx, dy = y - sy, r = Math.hypot(dx, dy), e = (x + y) & 1 ? 0.7 : -0.3;
+      if (Math.floor(((Math.atan2(dy, dx) / (Math.PI * 2) + 1 + ROT) % 1) * RAYS) % 2 === 0) col = J.mixHex(col, SUN, r < 21 + e ? 0.34 : 0.22);
+      if (r < 13.5 + e) col = J.mixHex(col, SUN, 0.35);
+      if (r < 8.5 + e) col = J.mixHex(col, SUN, 0.6);
+      const [R, G, B] = J.hex(col), i = (y * w + x) * 4;
+      d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    // ---- clouds ----
+    cloud(ctx, cx - 17, cy - 13, [[0, 0, 3], [4, -2, 4], [9, 0, 3], [-4, 1, 2]]);
+    cloud(ctx, cx + 20, cy + 7, [[0, 0, 2], [3, -1, 3], [7, 0, 2]]);
+    // ---- ground ----
+    const g = ground(Math.ceil(w / 16) + 2);
+    ctx.drawImage(g, cx - 5 - 16 * Math.ceil(w / 32), GY - 16);
+    // ---- the spring Jamie just launched from ----
+    A.draw(ctx, o.spring, cx + o.sx, GY);
+    // ---- Jamie, mid-leap, fist up; the scarf streams down and back ----
+    const jx = cx + o.jx, jy = cy + o.jy, lay = J.jamiePose(o.pose), ny = jy + lay.neckY + 1;
+    J.drawScarfTail(ctx, [[jx - 3, ny], [jx - 6, ny + 1], [jx - 9, ny + 3], [jx - 11, ny + 6], [jx - 13, ny + 7]], 1);
+    J.drawJamie(ctx, o.pose, jx, jy);
+    J.drawScarfKnotAt(ctx, jx, ny, 1);
+    // ---- Star Gem, glinting, just out of reach ----
+    A.draw(ctx, 'gem1', cx + o.gem[0], cy + o.gem[1]);
+    twinkle(ctx, cx + o.gem[0] - 6, cy + o.gem[1] - 14, 2);
+    twinkle(ctx, cx + o.gem[0] + 7, cy + o.gem[1] + 3, 1);
+    return c;
+  }
+
+  // favicon: Jamie's HUD head on a sky tile, 16 x 16 game pixels, rounded corners
+  function favScene() {
+    const c = J.makeCanvas(16, 16), ctx = c.ctx;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      ctx.fillStyle = y >= 13 ? (y === 13 ? '#86dc52' : '#46b23e') : skyAt(x, y, 0, 13, 4);
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.drawImage(A.get('j_head'), 1, 2);
+    // round the corners (radius 3)
+    for (const [x, y] of [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]]) for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) ctx.clearRect(fx ? 15 - x : x, fy ? 15 - y : y, 1, 1);
+    return c;
+  }
+
+  // J.icon(size, kind) -> a size x size canvas
+  J.icon = (size, kind = 'any') => {
+    const out = J.makeCanvas(size, size);
+    if (kind === 'favicon') {
+      const k = Math.max(1, Math.round(size / 16)), f = favScene(), o = Math.round((size - 16 * k) / 2);
+      out.ctx.drawImage(f, o, o, 16 * k, 16 * k);
+      return out;
+    }
+    // game pixels across the frame: ~47 for the full icon, ~57 for the maskable one (safe zone)
+    const k = Math.max(1, Math.round(size / (kind === 'maskable' ? 57 : 47)));
+    const n = Math.ceil(size / k) + 2, s = scene(n, n), c = Math.floor(n / 2);
+    out.ctx.drawImage(s, Math.round(size / 2 - (c + 0.5) * k), Math.round(size / 2 - (c + 0.5) * k), n * k, n * k);
+    return out;
+  };
+  J.iconScene = scene; J.favScene = favScene;
+
+  // ---- preview sheet ----
+  const sheet = document.getElementById('sheet');
+  if (new URLSearchParams(location.search).get('sheet') === '0') return;
+  const row = (title, items) => {
+    const r = document.createElement('div'); r.className = 'row';
+    const h = document.createElement('div'); h.textContent = title; h.style.width = '100%'; r.appendChild(h);
+    for (const [size, kind, cls, show] of items) {
+      const f = document.createElement('figure'); if (cls) f.className = cls;
+      const cv = J.icon(size, kind);
+      if (show && show !== size) { cv.style.width = show + 'px'; cv.style.height = show + 'px'; }
+      f.appendChild(cv);
+      const cap = document.createElement('figcaption'); cap.textContent = size + ' ' + kind + (cls ? ' (' + cls + ')' : '');
+      f.appendChild(cap); r.appendChild(f);
+    }
+    sheet.appendChild(r);
+  };
+  row('home screen', [[512, 'any', 'squircle', 0], [180, 'any', 'squircle', 0], [192, 'maskable', 'circle', 0], [60, 'any', 'squircle', 0]]);
+  row('raw squares, favicons', [[192, 'any', '', 0], [192, 'maskable', '', 0], [48, 'favicon', '', 0], [32, 'favicon', '', 0], [16, 'favicon', '', 0], [16, 'favicon', '', 64]]);
+})();
+</script></body></html>
