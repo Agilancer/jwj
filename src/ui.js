@@ -1470,7 +1470,7 @@
   const RANK_COL = { S: ['#ffe27a', 'gold'], A: ['#ff8a5a', 'ruby'], B: ['#8ee0ff', 'sky'], C: ['#9be466', 'mint'] };
   ui.results = {
     enter(arg) {
-      this.t = 0; this.L = arg.level; this.fx = new Pool(90); this.shake = 0;
+      this.t = 0; this.L = arg.level; this.fx = new Pool(90); this.shake = 0; this.leaving = false;
       const L = this.L, d = L.def, secs = Math.floor(L.time / 60), par = d.par || 240;
       const gemN = L.gemsThisRun.reduce((a, b) => a + b, 0), ms = d.secrets || 3, sec = Math.min(L.secretsFound.size, ms);
       const hurt = L.tookDamage !== undefined ? !!L.tookDamage : !!(J.game && J.game.hurtThisRun);
