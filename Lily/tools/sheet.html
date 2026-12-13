@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="background:#2a3550;margin:0"><canvas id="c" style="image-rendering:pixelated"></canvas>
+<script src="../src/core.js"></script><script src="../src/art_jamie.js"></script><script src="../src/art_tiles.js"></script><script src="../src/art_sprites.js"></script>
+<script>
+const L=LILY,c=document.getElementById('c'),x=c.getContext('2d'),Z=4;c.width=1600;c.height=1100;x.imageSmoothingEnabled=false;
+const T=L.buildTiles(),P=L.buildPickups(),E=L.buildEnemies();
+let px=4,py=4;const put=(cv,w)=>{x.drawImage(cv,px,py,cv.width*Z,cv.height*Z);px+=(cv.width+3)*Z;if(px>1500){px=4;py+=rowH;rowH=0}rowH=Math.max(rowH,(cv.height+3)*Z)};let rowH=0;const nl=()=>{px=4;py+=rowH;rowH=0};
+for(const th of ['meadow','cave','citadel']){for(const m of [0,8,2,10,1,9,3,11,5,7,15])put(T.solid[th][m][0]);put(T.oneway[th][0]);put(T.brick[th]);put(T.spikes[th]);put(T.crumble[th]);nl()}
+T.q.forEach(put);put(T.used);put(T.pipe.tl);put(T.pipe.tr);put(T.pipe.bl);put(T.pipe.br);T.spring.forEach(put);P.coin.forEach(put);P.petal.forEach(put);nl();
+for(const k in P.icons)put(P.icons[k]);nl();
+for(const k of ['chomplet','snail','bee','snap','frog','bat','spiky','gloop','spider']){E[k].f.forEach(f=>put(f.l));}
+nl();put(E.bat.hang.l);put(E.snail.shell[0].l);put(E.chomplet.flat.l);E.wisp.shy.forEach(f=>put(f.l));E.wisp.mad.forEach(f=>put(f.l));E.slammer.f.forEach(f=>put(f.l));put(E.cannon.l);put(E.ball.l);E.lily.forEach(f=>put(f.l));E.flag.forEach(put);E.checkpoint.forEach(put);E.fire.forEach(put);E.ice.forEach(put);E.boom.forEach(put);put(E.bombS);nl();
+E.moth.f.forEach(f=>put(f.l));put(E.moth.hurt[0].l);put(E.cage[0].l);
+</script>
