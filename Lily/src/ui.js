@@ -144,7 +144,7 @@ ui.gameoverDraw = function (ctx) {
 };
 // ---- ending
 ui.endingDraw = function (ctx) {
-  const lily = G.ents.find(e => e.k === 'lily'), p = G.p;
+  const lily = G.ents.find(e => e.k === 'captive'), p = G.p;
   if (G.endT === undefined) G.endT = 0; G.endT++;
   if (lily && G.endT < 200) { lily.free = true; const tx = p.x + 18; if (lily.x < tx - 14 || lily.x > tx + 14) lily.x += Math.sign(tx - lily.x) * 0.9; }
   p.vx = 0; p.face = lily && lily.x < p.x ? -1 : 1;

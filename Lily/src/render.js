@@ -110,7 +110,7 @@ function drawEnt(ctx, e, cx, cy) {
     case 'warp': break;
     case 'cannon': { ctx.drawImage(E.cannon[e.dir > 0 ? 'r' : 'l'], x + (e.recoil ? -e.dir * Math.min(2, e.recoil / 3) : 0), y); break; }
     case 'shroom': ctx.drawImage(art.shroom[e.c], x - 1 + 0, y - 2 + Math.sin(t * 0.05 + e.x) * 0.0 | 0); if ((t >> 4) % 6 === 0 && (e.x | 0) % 3 === 0) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y + 1, 1, 1); } break;
-    case 'lily': { const cg = E.cage[e.free ? 1 : 0]; ctx.drawImage(E.lily[(t >> 5) & 1].r, x - 1, y - 2); if (!e.free) { ctx.drawImage(cg.l, x + 8 - cg.w / 2, y + 28 - cg.h + 1); } else { ctx.drawImage(cg.l, x + 8 - cg.w / 2, y + 28 - cg.h + 1); } break; }
+    case 'captive': { const cg = E.cage[e.free ? 1 : 0], jm = L.jamieImg({ who: 'jamie', pose: e.free ? 'win' : 'idle', f: e.free ? (t >> 4) & 1 : (t >> 5) & 1, t, face: -1, ph: 0, speed: 0, big: true }); ctx.drawImage(jm, x + 8 - 22, y + 26 - 52); ctx.drawImage(cg.l, x + 8 - cg.w / 2, y + 28 - cg.h + 1); break; }
     case 'bossgate': break;
     case 'chomplet': flip(() => { if (e.dead && e.how === 'flat') ctx.drawImage(E.chomplet.flat[dir], x + e.w / 2 - 9, y + e.h - 5); else dfr(E.chomplet, (t >> 4) & 1); }); break;
     case 'snail': flip(() => { if (e.shell) ctx.drawImage(E.snail.shell[e.shellMove ? (t >> 2) & 1 : 0][dir], x - 1, y - 1 + 1); else dfr(E.snail, (t >> 4) & 1); }); break;
@@ -177,7 +177,7 @@ function hud(ctx) {
   // coins + petals
   ctx.drawImage(art.pick.coin[(G.t >> 3) & 3], 5, 22); T_(ctx, 'x' + String(G.coins).padStart(2, '0'), 17, 24, '#fff6dc');
   for (let i = 0; i < 3; i++) { ctx.globalAlpha = G.petals && G.petals[i] ? 1 : 0.35; ctx.drawImage(art.pick.petal[0], 46 + i * 15, 19, 14, 14); } ctx.globalAlpha = 1;
-  T_(ctx, 'JAMIE x' + Math.max(0, G.lives), 6, 37, '#cfe6ff', {});
+  T_(ctx, 'LILY x' + Math.max(0, G.lives), 6, 37, '#cfe6ff', {});
   T_(ctx, String(G.score).padStart(7, '0'), W / 2, 5, '#fff6dc', { align: 'center' });
   // active power icons (right)
   let rx = W - 20, ry = 48;

@@ -7,6 +7,7 @@ const rows=[];
 const P=(pose,n,extra)=>{const r=[];for(let i=0;i<n;i++)r.push({pose,f:i,ph:i/n*Math.PI*2,t:i*5,speed:pose==='run'?1:pose==='walk'?.5:0,...extra});rows.push(r)};
 P('idle',4);P('walk',6);P('run',6);P('run',6,{big:true});
 P('jump',1);rows[rows.length-1].push({pose:'fall'},{pose:'skid',speed:.5},{pose:'crouch'},{pose:'hurt'},{pose:'dead'},{pose:'throw'},{pose:'glide',speed:.8},{pose:'pound'},{pose:'wall'},{pose:'win',f:0});
+P('idle',2,{who:'jamie'});P('run',6,{who:'jamie',big:true});
 rows.push([{pose:'idle',big:true},{pose:'jump',big:true},{pose:'fall',big:true},{pose:'crouch',big:true},{pose:'skid',big:true,speed:.5},{pose:'idle',form:'fire'},{pose:'run',form:'frost',ph:1,speed:1},{pose:'run',form:'boomerang',ph:2,speed:1},{pose:'idle',form:'bomb'},{pose:'run',wings:true,feather:true,springs:true,gloves:true,ph:.5,speed:1},{pose:'idle',iron:true,big:true}]);
 const Z=window.ZOOM||5,W=44,H=56;c.width=12*W*Z;c.height=rows.length*H*Z;x.imageSmoothingEnabled=false;
 rows.forEach((r,j)=>r.forEach((k,i)=>{x.fillStyle=(i+j)%2?'#34415f':'#2a3550';x.fillRect(i*W*Z,j*H*Z,W*Z,H*Z);x.drawImage(L.jamieImg(k),i*W*Z,j*H*Z,W*Z,H*Z)}));

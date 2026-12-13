@@ -116,7 +116,7 @@ G.hurt = function (src, force) {
   const p = G.p; if (p.dead || p.clear) return false;
   if (p.inv > 0 && !force) return false; if (p.timers.star > 0 && !force) return false;
   if (p.shield) { p.shield = 0; p.inv = 90; G.sfx('hurt'); G.spark(p.x + p.w / 2, p.y + p.h / 2, 18, ['#8fd0f4', '#c8ecff', '#fff'], 2, 0.02); G.pop(p.x, p.y - 8, 'POP!', '#bfe8ff'); G.hitstop = 5; return true; }
-  G.sfx('hurt'); G.hitstop = 6; G.shakeIt(4);
+  G.sfx('hurt'); G.hitstop = 6; G.shakeIt(4); I.rumble(0.7, 0.4, 180);
   if (p.form) { p.form = null; p.inv = 110; }
   else if (p.big) { p.big = false; const d = dims(p); setSize(p, d.w, d.h); p.inv = 110; }
   else { p.hearts--; p.inv = 110; if (p.hearts <= 0) { G.kill(); return true; } }
@@ -126,7 +126,7 @@ G.hurt = function (src, force) {
 };
 G.kill = function () {
   const p = G.p; if (p.dead) return; p.dead = 1; p.vy = -6; p.vx = 0; p.form = null; p.gear = {}; p.timers = {}; p.shield = 0; p.big = false;
-  L.audio.music(null); G.sfx('die'); G.state = 'dying'; G.deathT = 0;
+  L.audio.music(null); G.sfx('die'); I.rumble(1, 0.6, 350); G.state = 'dying'; G.deathT = 0;
 };
 G.addCoin = function (n, x, y) {
   const p = G.p, v = (p.timers.clover > 0 ? 2 : 1) * (n || 1);
@@ -188,7 +188,7 @@ function updatePlayer(p) {
     if (solid(r) && dir > 0) p.wall = 1; else if (solid(l) && dir < 0) p.wall = -1;
   }
   // jump
-  if (p.jbuf > 0 && p.pound === 0 && !p.crouch || (p.jbuf > 0 && p.crouch && p.ground && p.big === false)) {
+  if (p.jbuf > 0 && p.pound === 0 && !p.crouch || (p.jbuf > 0 && p.crouch && p.ground)) {
     if (p.coyote > 0) {
       p.vy = -(5.75 + Math.abs(p.vx) * 0.22 + (p.gear.springboots ? 2.1 : 0)); p.ground = false; p.coyote = 0; p.jbuf = 0; p.jumpHeld = true; G.sfx(p.gear.springboots ? 'spring' : p.big ? 'bigjump' : 'jump'); G.puff(p.x + p.w / 2, p.y + p.h, 4, '#fff6dc', 1);
       if (p.crouch) { p.crouch = false; const d = dims(p); setSize(p, d.w, d.h); }
@@ -294,7 +294,7 @@ G.packCarry = function () { const p = G.p; G.carry = { big: p.big, form: p.form,
 G.updateCamera = function (snap) {
   const p = G.p, z = G.zone = G.zoneAt(p.x + p.w / 2), c = G.cam;
   const lo = z.x0 * T, hi = (z.x1 + 1) * T - W;
-  let tx = p.x + p.w / 2 - W / 2 + p.face * 22 + p.vx * 8;
+  let tx = p.x + p.w / 2 - W / 2 + L.clamp(p.vx * 12, -30, 30);
   if (G.bossCam) tx = G.bossCam.x;
   tx = L.clamp(tx, lo, Math.max(lo, hi));
   const maxY = G.w.h * T - H; let ty = p.y + p.h - H * 0.62; ty = L.clamp(ty, 0, maxY);
@@ -307,7 +307,7 @@ G.updateCamera = function (snap) {
 
 // ------------------------------------------------------------------ main step
 G.step = function () {
-  if (G.hitstop > 0) { G.hitstop--; return; }
+  if (G.hitstop > 0) { G.hitstop--; if (I.jumpP && G.p) G.p.jbuf = 7; return; }
   G.t++; if (G.state === 'play') G.frames++;
   const p = G.p;
   // crumble timers & bumps

@@ -30,7 +30,7 @@ L.spawn = function (d) {
   else if (k === 'cannon') { e.w = 16; e.h = 16; e.x = d.x * T; e.y = (d.y - 1) * T; e.dir = d.dir || -1; e.t = 60 + (d.x * 7 % 50 | 0); G.w.g[(d.y - 1) * G.w.w + Math.floor(d.x)] = 1; }
   else if (k === 'shroom') { e.w = 12; e.h = 12; e.x = d.x * T - 6; e.y = d.y * T - 12; e.c = d.c || 0; }
   else if (k === 'bossgate') { e.w = 4; e.h = 4; e.x = d.x * T; e.y = d.y * T; }
-  else if (k === 'lily') { e.w = 16; e.h = 24; e.x = d.x * T - 8; e.y = d.y * T - 26; }
+  else if (k === 'captive') { e.w = 16; e.h = 24; e.x = d.x * T - 8; e.y = d.y * T - 26; }
   G.ents.push(e); return e;
 };
 L.spawnPower = function (id, x, y) {
@@ -142,7 +142,7 @@ function bossThink(e) {
   else if (e.st === 'hurt') { e.y -= 1.2; if (e.t > 40) { e.st = 'rise'; e.t = 0; } }
   else if (e.st === 'die') {
     e.t++; if (e.t % 6 === 0) { G.sfx('boom'); G.shakeIt(6); G.spark(e.x + Math.random() * e.w, e.y + Math.random() * e.h, 14, ['#ff9ad0', '#ffd452', '#fff', '#ff6a52'], 3); }
-    e.y += 0.6; if (e.t > 150) { e.dead = 1; e.how = 'gone'; G.bossDone = true; G.state = 'play'; G.bossCam = null; L.audio.music(null); G.sfx('fanfare'); const lily = G.ents.find(o => o.k === 'lily'); if (lily) lily.free = true; for (let x = 206; x <= 207; x++) for (let y = 0; y <= 11; y++) G.setTile(x, y, 0); G.flash = 10; }
+    e.y += 0.6; if (e.t > 150) { e.dead = 1; e.how = 'gone'; G.bossDone = true; G.state = 'play'; G.bossCam = null; L.audio.music(null); G.sfx('fanfare'); const lily = G.ents.find(o => o.k === 'captive'); if (lily) lily.free = true; for (let x = 206; x <= 207; x++) for (let y = 0; y <= 11; y++) G.setTile(x, y, 0); G.flash = 10; }
   }
 }
 function bossSpore(e) { const p = G.p; const dx = p.x - e.x, dy = p.y - e.y; const d = Math.hypot(dx, dy) || 1; G.shots.push({ k: 'spore', x: e.x + 17, y: e.y + 20, vx: dx / d * 1.8, vy: dy / d * 1.8, t: 0 }); G.sfx('shoot'); }
@@ -219,13 +219,13 @@ L.stepEnts = function () {
       case 'power': stepPower(e, p, slow); break;
       case 'mplat': { e.phase += e.sp * 0.03 * slow; const ox = (1 - Math.cos(e.phase)) / 2 * e.dx, oy = (1 - Math.cos(e.phase)) / 2 * e.dy; e.dx_ = e.x; e.dy_ = e.y; const nx = e.bx + ox, ny = e.by + oy; e.mx = nx - e.x; e.my = ny - e.y; e.x = nx; e.y = ny; e.dxf = e.mx; e.dyf = e.my; break; }
       case 'spring': if (e.comp > 0) e.comp--; if (p.vy >= 0 && !p.dead && p.x + p.w > e.x && p.x < e.x + e.w && p.y + p.h >= e.y + 2 && p.y + p.h <= e.y + 12 && e.comp === 0 && !p.clear) { p.vy = I.jump ? -8.3 : -7.1; p.ground = false; p.y = e.y - p.h; p.jumpHeld = true; e.comp = 10; G.sfx('spring'); G.puff(e.x + 7, e.y + 8, 5, '#fff', 1.2); } break;
-      case 'checkpoint': if (!e.on && Math.abs(p.x - e.x) < 14 && !p.dead) { e.on = true; G.checkpoint = { x: Math.floor(e.x / T), y: Math.floor((e.y + 28) / T) }; G.sfx('power'); G.pop(e.x - 10, e.y - 6, 'CHECKPOINT', '#ffb0d0'); G.spark(e.x + 8, e.y + 6, 14, ['#ff8fb0', '#fff', '#ffd452'], 2); } break;
+      case 'checkpoint': if (!e.on && Math.abs(p.x - e.x) < 14 && !p.dead) { e.on = true; G.checkpoint = { x: Math.floor(e.x / T), y: Math.floor((e.y + 28) / T) }; G.packCarry(); G.sfx('power'); G.pop(e.x - 10, e.y - 6, 'CHECKPOINT', '#ffb0d0'); G.spark(e.x + 8, e.y + 6, 14, ['#ff8fb0', '#fff', '#ffd452'], 2); } break;
       case 'goal': if (!e.hit && p.x + p.w > e.x + 4 && p.x < e.x + 12 && !p.dead && G.state === 'play') { e.hit = true; G.state = 'clear'; p.clear = 1; p.poleX = e.x; p.x = e.x + 8 - p.w / 2 - 6; p.vx = 0; p.vy = 0; p.face = 1; const h = (e.y + 9 * T - (p.y + p.h)) / (9 * T); G.pop(e.x, p.y - 10, '' + Math.round(h * 5000 / 100) * 100, '#fff7c0'); G.score += Math.round(h * 5000 / 100) * 100; G.sfx('flag'); L.audio.music(null); G.clearT = 0; G.packCarry(); } if (e.hit) e.flagY = Math.min(8 * T - 10, e.flagY + 2.2); break;
       case 'sign': e.show = Math.abs(p.x + p.w / 2 - (e.x + 8)) < 40 && Math.abs(p.y + p.h - (e.y + 16)) < 40; break;
       case 'warp': if (p.ground && !G.warp && p.x + p.w / 2 > e.cx - 10 && p.x + p.w / 2 < e.cx + 10 && Math.abs(p.y + p.h - (e.y + 3)) < 3 && I.down && !p.dead) { G.warp = { t: 0, ph: 'in', tx: e.def.tx, ty: e.def.ty, cx: e.cx }; G.sfx('warp'); p.vx = 0; } break;
       case 'cannon': e.t--; if (e.t <= 0 && onScreen(e, 0) && Math.abs(p.x - e.x) < 190 && ((p.x - e.x) * e.dir > 0)) { e.t = 150; G.shots.push({ k: 'ball', x: e.x + 8 + e.dir * 10, y: e.y + 10, vx: e.dir * 1.5, vy: 0, t: 0 }); G.sfx('bump'); G.spark(e.x + 8 + e.dir * 12, e.y + 9, 6, ['#a8a8bc', '#fff'], 1.2); e.recoil = 8; } if (e.recoil > 0) e.recoil--; break;
       case 'bossgate': if (!e.on && p.x > e.x + 20 && !G.bossDone) { e.on = true; for (let y = 0; y <= 11; y++) G.setTile(206, y, 1); G.sfx('bump'); G.shakeIt(5); G.boss = G.ents.find(o => o.k === 'boss'); G.bossFight = true; G.flash = 4; } break;
-      case 'lily': e.t++; if (e.free && !p.dead && Math.abs(p.x - e.x) < 40 && G.state === 'play') { G.state = 'ending'; G.endT = 0; G.sfx('fanfare'); G.packCarry(); G.save.done[3] = 1; G.persist(); } break;
+      case 'captive': e.t++; if (e.free && !p.dead && Math.abs(p.x - e.x) < 40 && G.state === 'play') { G.state = 'ending'; G.endT = 0; G.sfx('fanfare'); G.packCarry(); G.save.done[3] = 1; G.persist(); } break;
     }
   }
   if (G.warp) stepWarp();

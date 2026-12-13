@@ -34,7 +34,7 @@ L.LEVELS = [];
 
 // ====================================================================================================== 1  SUNLIT MEADOW
 (function () {
-  const v = new LB(1, 'Sunlit Meadow', 'meadow', 252, { music: 'meadow', sub: 'WORLD 1-1', par: 150, intro: 'The road to Lily begins in the meadow.' });
+  const v = new LB(1, 'Sunlit Meadow', 'meadow', 252, { music: 'meadow', sub: 'WORLD 1-1', par: 150, intro: 'Lily sets out to find her big brother Jamie.' });
   v.start = { x: 3, y: 12 };
   v.ground(0, 33);
   v.sign(5, 12, 'ARROWS MOVE  -  A JUMPS');
@@ -86,7 +86,7 @@ L.LEVELS = [];
 
 // ====================================================================================================== 2  GLOWCAP CAVERNS
 (function () {
-  const v = new LB(2, 'Glowcap Caverns', 'cave', 250, { music: 'cave', sub: 'WORLD 1-2', dark: 0.74, par: 170, intro: 'Under the hill, the glowcaps burn.' });
+  const v = new LB(2, 'Glowcap Caverns', 'cave', 250, { music: 'cave', sub: 'WORLD 1-2', dark: 0.74, par: 170, intro: 'Down the rabbit hole, the glowcaps burn.' });
   v.start = { x: 3, y: 12 };
   v.rect(0, 0, 249, 3, 1);                                   // the ceiling
   const shroom = (x, c) => v.e('shroom', x, 12, { c });
@@ -102,7 +102,7 @@ L.LEVELS = [];
   v.e('checkpoint', 75, 12); v.sign(77, 12, 'GECKO GLOVES AHEAD. WALLS ARE STAIRS NOW!');
   v.item(80, 11, 'gloves');
   // D: the wall-jump chimney
-  v.ground(81, 110); v.rect(81, 0, 110, 0, 1);
+  v.ground(81, 123); v.rect(81, 0, 123, 0, 1);
   v.rect(89, 5, 90, 9, 1); v.rect(94, 3, 95, 11, 1);         // pillars: left floats (open at the foot), right is solid
   v.petal(92, 2, 0); v.coins(92, 4, 3); v.coins(88, 4, 1); shroom(85, 0); shroom(98, 1);
   v.e('gloop', 100, 12); v.q(104, 8, 'tonic'); v.sign(102, 12, 'TINY TONIC. SHRINK TO SQUEEZE THROUGH.'); v.coins(106, 9, 3);
@@ -130,11 +130,11 @@ L.LEVELS = [];
 
 // ====================================================================================================== 3  SKYREACH CITADEL
 (function () {
-  const v = new LB(3, 'Skyreach Citadel', 'citadel', 262, { music: 'citadel', sub: 'WORLD 1-3', par: 190, intro: 'Queen Noctua keeps Lily at the top of the sky.' });
+  const v = new LB(3, 'Skyreach Citadel', 'citadel', 262, { music: 'citadel', sub: 'WORLD 1-3', par: 190, intro: 'Queen Noctua keeps Jamie, her big brother, at the top of the sky.' });
   v.start = { x: 3, y: 12 };
   v.ground(0, 26);
   v.sign(5, 12, 'THE CITADEL! BEWARE CANNONS.');
-  v.q(11, 8, 'wings'); v.coins(8, 10, 4); v.e('chomplet', 16, 12); v.q(18, 8, 'coin'); v.e('cannon', 24, 12, { dir: -1 }); v.sign(13, 12, 'WINGS: JUMP AGAIN IN MID-AIR');
+  v.q(11, 8, 'wings'); v.coins(8, 10, 4); v.e('chomplet', 16, 12); v.q(18, 8, 'coin'); v.e('cannon', 24, 12, { dir: -1 }); v.e('checkpoint', 21, 12); v.sign(13, 12, 'WINGS: JUMP AGAIN IN MID-AIR');
   // B: crumbling causeway
   v.crumble(28, 12, 3); v.crumble(33, 12, 3); v.crumble(38, 11, 3); v.crumble(43, 12, 3);
   v.e('wisp', 36, 9); v.coins(29, 9, 3); v.coins(34, 9, 2); v.coins(39, 8, 3); v.e('bee', 41, 6, { range: 30 });
@@ -158,7 +158,7 @@ L.LEVELS = [];
   v.ground(187, 205); v.e('checkpoint', 188, 12); v.e('chomplet', 192, 12); v.q(195, 8, 'bubble'); v.q(198, 8, 'oneup'); v.q(197, 8, 'coin');
   // G: the throne arena
   v.ground(206, 250); v.rect(206, 0, 250, 1, 1); v.rect(251, 0, 258, 15, 1);
-  v.e('bossgate', 207, 12); v.e('boss', 235, 12); v.e('lily', 247, 12);
+  v.e('bossgate', 207, 12); v.e('boss', 235, 12); v.e('captive', 247, 12);
   v.oneway(214, 8, 3); v.oneway(226, 8, 3); v.oneway(238, 8, 3);
   v.q(210, 9, 'heart'); v.q(242, 9, 'heart');
   v.zone(0, 205); v.zone(206, 252);
