@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#140c1c">
+<meta name="screen-orientation" content="landscape">
+<meta name="description" content="Leap World Lily: a 2D side-scrolling platformer. Play in landscape.">
+<title>Leap World Lily</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root { --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --u: 1; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #140c1c; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: ui-monospace, "Courier New", monospace; }
+  #game { position: fixed; image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #140c1c; touch-action: none; }
+  #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff4d6; font-size: 14px; letter-spacing: .15em; z-index: 1; }
+  /* ---- touch controls ---- */
+  #touch { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
+  body.touch:not(.menu) #touch { display: block; }
+  .dpad { position: absolute; left: calc(18px + var(--safe-l)); bottom: calc(14px + var(--safe-b)); width: calc(138px * var(--u)); height: calc(138px * var(--u)); pointer-events: auto; touch-action: none; opacity: .86; }
+  .dpad svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 0 rgba(10,4,24,.55)); }
+  .dpad .pad { fill: rgba(40, 26, 76, .62); stroke: #ffe9a8; stroke-width: 3; stroke-linejoin: round; }
+  .dpad .ar { fill: #ffe9a8; opacity: .85; }
+  .dpad .hl { fill: rgba(255, 212, 82, 0); }
+  .dpad.l .hl.l, .dpad.r .hl.r, .dpad.u .hl.u, .dpad.d .hl.d { fill: rgba(255, 212, 82, .55); }
+  .btn { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; color: #fff4d6; font-weight: 900; font-size: calc(26px * var(--u)); text-shadow: 0 2px 0 rgba(10,4,24,.7);
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), rgba(40, 26, 76, .62); border: 3px solid #ffe9a8; box-shadow: 0 4px 0 rgba(10,4,24,.55), inset 0 -4px 0 rgba(0,0,0,.28); opacity: .88; }
+  .btn small { position: absolute; bottom: 12%; font-size: calc(9px * var(--u)); letter-spacing: .1em; opacity: .85; }
+  .btn.on { transform: translateY(3px) scale(.95); box-shadow: 0 1px 0 rgba(10,4,24,.55), inset 0 -2px 0 rgba(0,0,0,.28); }
+  #btnA { width: calc(86px * var(--u)); height: calc(86px * var(--u)); right: calc(22px + var(--safe-r)); bottom: calc(40px + var(--safe-b)); }
+  #btnA.on { background-color: rgba(255, 150, 60, .8); }
+  #btnB { width: calc(70px * var(--u)); height: calc(70px * var(--u)); right: calc(22px + 86px * var(--u) + 14px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); }
+  #btnB.on { background-color: rgba(90, 180, 255, .8); }
+  .topbtn { position: absolute; top: calc(8px + var(--safe-t)); width: 38px; height: 38px; border-radius: 9px; pointer-events: auto; background: rgba(40,26,76,.55); border: 2px solid rgba(255,233,168,.7); display: flex; align-items: center; justify-content: center; gap: 5px; color: #ffe9a8; font-weight: 900; font-size: 15px; }
+  #btnPause { right: calc(10px + var(--safe-r)); } #btnPause i { display: block; width: 5px; height: 15px; background: #ffe9a8; border-radius: 1px; }
+  #btnFull { right: calc(54px + var(--safe-r)); opacity: .0; pointer-events: none; }
+  body.menu #btnFull, body.touch #btnFull { opacity: .0; }
+  #fsBtn { position: fixed; z-index: 6; left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); display: none; }
+  /* ---- rotate prompt ---- */
+  #rotate { position: fixed; inset: 0; z-index: 20; display: none; background: radial-gradient(ellipse at 50% 40%, #3b2a5c 0%, #140c1c 70%); color: #fff4d6; text-align: center; align-items: center; justify-content: center; flex-direction: column; padding: 24px; }
+  body.portrait #rotate { display: flex; }
+  #rotate .phone { width: 64px; height: 108px; border: 5px solid #fff4d6; border-radius: 12px; position: relative; animation: spin 2.4s ease-in-out infinite; margin-bottom: 30px; box-shadow: 0 0 30px rgba(255,170,200,.35); }
+  #rotate .phone:after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 12px; height: 4px; margin-left: -6px; background: #fff4d6; border-radius: 2px; }
+  #rotate h1 { font-size: 22px; margin: 0 0 10px; letter-spacing: .06em; color: #ff9ac0; text-shadow: 0 3px 0 #6a1a44; }
+  #rotate p { margin: 0; opacity: .85; font-size: 15px; max-width: 300px; line-height: 1.4; }
+  @keyframes spin { 0%, 20% { transform: rotate(0deg); } 50%, 75% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+</style>
+</head>
+<body>
+<div id="boot">LOADING...</div>
+<canvas id="game" aria-label="Leap World Lily game screen"></canvas>
+<div id="touch" aria-hidden="true">
+  <div class="dpad" id="dpad">
+    <svg viewBox="-60 -60 120 120">
+      <path class="pad" d="M-17,-56 h34 a4,4 0 0 1 4,4 v35 h35 a4,4 0 0 1 4,4 v34 a4,4 0 0 1 -4,4 h-35 v35 a4,4 0 0 1 -4,4 h-34 a4,4 0 0 1 -4,-4 v-35 h-35 a4,4 0 0 1 -4,-4 v-34 a4,4 0 0 1 4,-4 h35 v-35 a4,4 0 0 1 4,-4 z"/>
+      <rect class="hl u" x="-17" y="-56" width="34" height="38" rx="4"/><rect class="hl d" x="-17" y="18" width="34" height="38" rx="4"/>
+      <rect class="hl l" x="-56" y="-17" width="38" height="34" rx="4"/><rect class="hl r" x="18" y="-17" width="38" height="34" rx="4"/>
+      <circle r="9" fill="rgba(255,233,168,.18)"/>
+      <path class="ar" d="M0,-46 l11,14 h-22 z"/><path class="ar" d="M0,46 l11,-14 h-22 z"/><path class="ar" d="M-46,0 l14,-11 v22 z"/><path class="ar" d="M46,0 l-14,-11 v22 z"/>
+    </svg>
+  </div>
+  <div class="btn" id="btnB">B<small>RUN</small></div>
+  <div class="btn" id="btnA">A<small>JUMP</small></div>
+  <div class="topbtn" id="btnPause"><i></i><i></i></div>
+</div>
+<div id="btnFull"></div>
+<div id="rotate"><div class="phone"></div><h1>TURN YOUR PHONE</h1><p>Leap World Lily is played sideways. Rotate to landscape to jump in.</p></div>
+<script src="src/core.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/input.js"></script>
+<script src="src/font.js"></script>
+<script src="src/art_jamie.js"></script>
+<script src="src/art_tiles.js"></script>
+<script src="src/art_sprites.js"></script>
+<script src="src/bg.js"></script>
+<script src="src/levels.js"></script>
+<script src="src/game.js"></script>
+<script src="src/ents.js"></script>
+<script src="src/render.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
